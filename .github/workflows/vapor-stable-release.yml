@@ -533,7 +533,7 @@ jobs:
           name: vapor-standalone-candidate-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}\vapor-release-candidate
 
-      - name: Post-publication smoke: install from the signed setup executable only
+      - name: "Post-publication smoke: install from the signed setup executable only"
         shell: pwsh
         env:
           VAPOR_RELEASE_VERSION: ${{ needs.package-candidate.outputs.version }}
