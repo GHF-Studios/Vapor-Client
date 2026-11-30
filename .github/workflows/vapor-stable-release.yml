@@ -190,7 +190,7 @@ jobs:
           test -x "$role_installer"
           toolchain_status_exit=0
           toolchain_status="$("$role_installer" toolchain install --dry-run 2>&1)" || toolchain_status_exit=$?
-          if [[ "$toolchain_status_exit" -ne 0 ]] || ! grep -Fq 'would install Rust/Cargo and cross tools in Vapor User Data' <<<"$toolchain_status"; then
+          if [[ "$VAPOR_BOOTSTRAP_VERSION" == "0.5.0-pre-alpha-0.1.1" ]] || [[ "$toolchain_status_exit" -ne 0 ]] || ! grep -Fq 'would install Rust/Cargo and cross tools in Vapor User Data' <<<"$toolchain_status"; then
             echo 'The signed stable Installer predates build-only toolchain setup; using the pinned temporary bootstrap.'
             python - <<'PY'
           import hashlib
@@ -302,7 +302,16 @@ jobs:
             echo 'Selected Vapor Installer does not provide the required build-only toolchain contract.' >&2
             exit 1
           fi
-          "$role_installer" toolchain install
+          if [[ "$VAPOR_BOOTSTRAP_VERSION" == "0.5.0-pre-alpha-0.1.1" ]]; then
+            # The signed 0.1.1 bootstrap canonicalizes the user-data root to
+            # Win32's \\?\ spelling but constructs managed-tool paths from
+            # ordinary LOCALAPPDATA. Scope this compatibility spelling to
+            # toolchain setup only; the fixed release needs no shim.
+            local_app_data_windows="$(cygpath -aw "$LOCALAPPDATA")"
+            LOCALAPPDATA="\\\\?\\${local_app_data_windows}" "$role_installer" toolchain install
+          else
+            "$role_installer" toolchain install
+          fi
           "$role_installer" superworkspace create --app-root "$VAPOR_HOME"
           "$release_cli" --help >/dev/null
 
