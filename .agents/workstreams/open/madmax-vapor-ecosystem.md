@@ -1,6 +1,6 @@
 # Workstream — Mad Max on Vapor
 
-- State: foreground
+- State: suspended (2026-11-29; standalone client lifecycle and shared build snapshots take precedence)
 - Goal: deliver a standalone GUI-first Vapor distribution that manages a
   player-owned Mad Max installation and verified mod packages without Loo-Cast.
 - Ordered successor: none until the client/core slice and first package reach a
@@ -12,7 +12,8 @@
 - Semantic mutation claim: external installed-game targets, provider-neutral
   release acquisition, standalone Launcher distribution, one-process catalog
   hosting, and the first reversible Mad Max runtime package.
-- Path claims: `Vapor/**`, `Vapor-GUI/**`, `Vapor-Installer/**`,
+- Path claims: `Vapor/**`,
+  `Vapor-GUI/**`, `Vapor-Installer/**`,
   `C:\Users\David Jackson\Documents\GitHub\Vapor-Platform-Server-madmax\**`,
   `.agents/workstreams/README.md`,
   `.agents/workstreams/open/madmax-vapor-ecosystem.md`, and the three

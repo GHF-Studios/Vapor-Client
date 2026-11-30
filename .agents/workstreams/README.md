@@ -5,17 +5,23 @@ work. The governing behavior lives in [`AGENTS.md`](../../AGENTS.md).
 
 ## Ordered work
 
-1. `standalone-vapor-runtime` — foreground; includes the owner-folded Vapor#4 managed-Git/bootstrap work.
-2. `standalone-app-updater` — suspended as an implementation component of the runtime workstream.
-3. `workshop-content-superpass` — suspended; its content-authoring scope remains intact.
-4. `source-atomization-raw-info-dump` — suspended.
-5. corpus atomization under the unchanged global gate.
-6. `vapor-shell-exploration` — suspended.
+1. `standalone-vapor-runtime` — foreground integrated program: Client release/bootstrap, Vapor-managed tools, and Developer source setup. Player lifecycle does not wait on Developer Git or Build Cache.
+2. `shared-vapor-build-snapshots` — active component of the same program: one signed target-snapshot path for Developer setup and ephemeral CI, with production and portability proved empirically.
+3. `standalone-app-updater` — suspended as an implementation component of the runtime workstream.
+4. `alpha-v05-quest-journeys` — suspended; prior journey work and remaining validation are preserved.
+5. `madmax-vapor-ecosystem` — suspended; standalone Mad Max scope is preserved.
+6. `workshop-content-superpass` — suspended; its content-authoring scope remains intact.
+7. `source-atomization-raw-info-dump` — suspended.
+8. corpus atomization under the unchanged global gate.
+9. `vapor-shell-exploration` — suspended.
 
 ## Open workstreams
 
-- [`standalone-vapor-runtime`](open/standalone-vapor-runtime.md) — foreground.
+- [`standalone-vapor-runtime`](open/standalone-vapor-runtime.md) — foreground integrated program; includes Client release/bootstrap and Vapor#4 managed-Git bootstrap.
+- [`shared-vapor-build-snapshots`](open/shared-vapor-build-snapshots.md) — active component; shared by Developer setup and ephemeral CI, independent of the Player lifecycle gate.
 - [`standalone-app-updater`](open/standalone-app-updater.md) — suspended component; its existing work is preserved and owned by the runtime workstream.
+- [`alpha-v05-quest-journeys`](open/alpha-v05-quest-journeys.md) — suspended.
+- [`madmax-vapor-ecosystem`](open/madmax-vapor-ecosystem.md) — suspended.
 - [`workshop-content-superpass`](open/workshop-content-superpass.md) — suspended.
 - [`source-atomization-raw-info-dump`](open/source-atomization-raw-info-dump.md) — suspended.
 - [`planning-assertion-representation`](open/planning-assertion-representation.md) — complete, awaiting later commit/closure.

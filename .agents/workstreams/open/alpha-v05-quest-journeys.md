@@ -1,6 +1,6 @@
 # Workstream — Alpha v0.5 Quest Journeys
 
-- State: foreground
+- State: suspended (2026-11-29; standalone client lifecycle and shared build snapshots take precedence)
 - Goal: deliver shared, evidence-backed Player and Developer journeys that
   guide real Vapor, Spacetime Engine, and Loo Cast workflows through the
   Launcher and CLI.
