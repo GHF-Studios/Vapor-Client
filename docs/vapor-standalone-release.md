@@ -4,10 +4,11 @@ The `vapor-stable-release` workflow builds and stages the standalone Vapor
 client through Vapor's signed bootstrap and managed toolchain. It does not use
 Steam to build or publish the client.
 
-Pushes to `dev` create an unsigned candidate archive for Windows and Linux.
-The candidate is a short-lived GitHub Actions artifact, retained for one day;
-this path has no access to the release-signing or publisher credentials. The
-Windows package step checks that `vapor-setup.exe` has no dynamic
+Manually dispatching this workflow on `dev` creates an unsigned candidate
+archive for Windows and Linux. The candidate is a short-lived GitHub Actions
+artifact, retained for one day; this path has no access to the release-signing
+or publisher credentials. The Windows package step checks that
+`vapor-setup.exe` has no dynamic
 `libunwind.dll` import before the candidate can be uploaded. The Windows
 build-stage job also runs the staged setup executable from an isolated folder
 containing no sidecar DLLs and with a system-only `PATH`, exercising its help
