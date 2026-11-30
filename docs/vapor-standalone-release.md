@@ -14,9 +14,9 @@ build-stage job also runs the staged setup executable from an isolated folder
 containing no sidecar DLLs and with a system-only `PATH`, exercising its help
 path before publication. The Ubuntu 22.04 package job runs the Linux setup
 binary from a sidecar-free directory with a clean environment limited to OS
-tool paths before packaging. These are process-start checks; the detached
-Windows install and repeat-install smoke remains a separate post-publication
-check.
+tool paths before packaging. These are process-start checks only. They do not
+prove Windows install, update, repair, uninstall, or repeat-install behavior;
+those lifecycle paths remain unverified against the new candidate.
 
 Pushes to `main` run the same build and packaging path, then a separate job uses
 the `vapor-stable-release` protected environment to sign the immutable release
