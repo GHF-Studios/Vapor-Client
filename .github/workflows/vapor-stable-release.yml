@@ -148,17 +148,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          vapor_root="$($VAPOR_BOOTSTRAP_SETUP install --channel stable --print-root)"
-          vapor_root_shell="$(cygpath -u "$vapor_root")"
-          test -x "$vapor_root_shell/bin/x86_64-pc-windows-gnullvm/vapor-installer.exe"
-          test -x "$vapor_root_shell/bin/x86_64-pc-windows-gnullvm/vapor.exe"
-          test -f "$vapor_root_shell/bin/x86_64-pc-windows-gnullvm/vapor-client-service.exe"
-          test -f "$vapor_root_shell/bin/x86_64-pc-windows-gnullvm/steam_api64.dll"
+          "$VAPOR_BOOTSTRAP_SETUP" install --channel stable
+          vapor_data_root="$(cygpath -u "$LOCALAPPDATA")/Vapor"
+          app_root="$vapor_data_root/apps/vapor"
+          active_version="$(cat "$app_root/active.version")"
+          if [[ "$active_version" != "$VAPOR_BOOTSTRAP_VERSION" ]]; then
+            echo "Installed Vapor version '$active_version' differs from the verified bootstrap '$VAPOR_BOOTSTRAP_VERSION'." >&2
+            exit 1
+          fi
+          vapor_root_shell="$app_root/releases/$VAPOR_BOOTSTRAP_VERSION"
+          vapor_root="$(cygpath -w "$vapor_root_shell")"
+          vapor_bin_shell="$vapor_root_shell/bin/x86_64-pc-windows-gnullvm"
+          vapor_bin_windows="$(cygpath -w "$vapor_bin_shell")"
+          vapor_release_cli="$vapor_bin_shell/vapor.exe"
+          test -x "$vapor_bin_shell/vapor-installer.exe"
+          test -x "$vapor_release_cli"
+          test -f "$vapor_bin_shell/vapor-client-service.exe"
+          test -f "$vapor_bin_shell/steam_api64.dll"
           export VAPOR_HOME="$vapor_root"
           echo "VAPOR_HOME=$vapor_root" >> "$GITHUB_ENV"
-          echo "$vapor_root/bin/x86_64-pc-windows-gnullvm" >> "$GITHUB_PATH"
-          export PATH="$vapor_root_shell/bin/x86_64-pc-windows-gnullvm:$PATH"
-          echo "VAPOR_RELEASE_CLI=$vapor_root_shell/bin/x86_64-pc-windows-gnullvm/vapor.exe" >> "$GITHUB_ENV"
+          echo "$vapor_bin_windows" >> "$GITHUB_PATH"
+          export PATH="$vapor_bin_shell:$PATH"
+          echo "VAPOR_RELEASE_CLI=$vapor_release_cli" >> "$GITHUB_ENV"
 
       - name: Set up Developer tools through the pinned temporary bootstrap
         shell: bash
@@ -567,7 +578,7 @@ jobs:
           cp "$windows_archive" "$candidate/vapor-windows.tar.gz"
           cp "$platform/deploy/scripts/prepare-vapor-release-bundle.sh" "$candidate/prepare-vapor-release-bundle.sh"
           cp "$client/release/verify_published_windows_setup_install.py" "$candidate/verify_published_windows_setup_install.py"
-          python -m unittest "$client/release/test_verify_published_windows_setup_install.py"
+          python -m unittest discover -s "$client/release" -p 'test_verify_published_windows_setup_install.py'
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Upload short-lived standalone candidate

@@ -168,6 +168,22 @@ def run_setup_command(setup: Path, args: list[str], env: dict[str, str]) -> str:
     return result.stdout.strip()
 
 
+def install_root_from_setup(setup: Path, env: dict[str, str], output_file: Path) -> str:
+    output_file.unlink(missing_ok=True)
+    run_setup_command(
+        setup,
+        ["install", "--channel", "stable", "--print-root-file", str(output_file)],
+        env,
+    )
+    try:
+        root = output_file.read_text(encoding="utf-8").strip()
+    except OSError as error:
+        raise RuntimeError(f"vapor-setup did not write its installed root to {output_file}") from error
+    if not root:
+        raise RuntimeError("vapor-setup wrote an empty installation root")
+    return root
+
+
 def handoff_log_path(output: str) -> Path:
     match = re.search(r"^.*Result log:\s*(.+)$", output, re.MULTILINE)
     if match is None:
@@ -202,7 +218,8 @@ def run_install_smoke(setup: Path, expected_version: str, isolated_local_app_dat
     isolated_local_app_data.mkdir(parents=True, exist_ok=False)
     env = os.environ.copy()
     env["LOCALAPPDATA"] = str(isolated_local_app_data)
-    install_root = run_setup_command(setup, ["install", "--channel", "stable", "--print-root"], env)
+    root_output = isolated_local_app_data.parent / "vapor-installed-root.txt"
+    install_root = install_root_from_setup(setup, env, root_output)
     expected_root = isolated_local_app_data / "Vapor" / "apps" / "vapor" / "releases" / expected_version
     if Path(install_root).resolve() != expected_root.resolve():
         raise RuntimeError(f"setup installed outside isolated Vapor data: {install_root}")
@@ -213,7 +230,7 @@ def run_install_smoke(setup: Path, expected_version: str, isolated_local_app_dat
     if pointer.read_text(encoding="utf-8").strip() != expected_version:
         raise RuntimeError("the installed Vapor release was not activated")
 
-    second_root = run_setup_command(setup, ["install", "--channel", "stable", "--print-root"], env)
+    second_root = install_root_from_setup(setup, env, root_output)
     if Path(second_root).resolve() != expected_root.resolve():
         raise RuntimeError("repeated standalone setup did not remain on the signed stable release")
 
