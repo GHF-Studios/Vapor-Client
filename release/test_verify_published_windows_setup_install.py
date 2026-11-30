@@ -13,6 +13,7 @@ from verify_published_windows_setup_install import (
     verify_setup_payload,
     verify_signed_manifest,
     verify_stable_pointer,
+    handoff_log_path,
 )
 
 
@@ -102,6 +103,12 @@ class PublishedWindowsSetupInstallVerificationTests(unittest.TestCase):
             verify_setup_payload(setup_bytes + b"tampered", verified)
         with self.assertRaisesRegex(ValueError, "digest"):
             verify_setup_payload(b"MZtest Executable", verified)
+
+    def test_standalone_maintenance_reports_an_observable_result_log(self):
+        log = handoff_log_path("Repair was scheduled. Result log: C:\\Users\\test\\Vapor\\logs\\repair.log")
+        self.assertEqual(str(log), "C:\\Users\\test\\Vapor\\logs\\repair.log")
+        with self.assertRaisesRegex(RuntimeError, "did not report its result log"):
+            handoff_log_path("Repair was not scheduled")
 
 
 if __name__ == "__main__":

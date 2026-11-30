@@ -3,6 +3,12 @@
 **Status:** Draft for owner review
 **Date:** 2026-11-02
 
+> Historical draft. For current Client setup and shared snapshot direction,
+> use [the 2026-11-29 integrated specification](2026-11-29-vapor-standalone-and-shared-snapshots.md).
+> In particular, the old cache section's exact-release compatibility and VPS
+> builder assumptions are superseded; the current design treats producer
+> release as signed provenance and requires target-native capable builders.
+
 ## Goal
 
 Define a clean boundary between Vapor as an independently installed modding/content-management runtime and products that are locally acquired through Steam. Keep Steam responsible for installing and updating its app depots; keep Vapor responsible for its own installation and for managing modding workflows around locally available games and engines. Ensure that server policy, rather than an editable client manifest, decides which products may be published or accessed.

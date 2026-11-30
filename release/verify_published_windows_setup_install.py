@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 
 
@@ -167,6 +168,31 @@ def run_setup_command(setup: Path, args: list[str], env: dict[str, str]) -> str:
     return result.stdout.strip()
 
 
+def handoff_log_path(output: str) -> Path:
+    match = re.search(r"^.*Result log:\s*(.+)$", output, re.MULTILINE)
+    if match is None:
+        raise RuntimeError(f"standalone maintenance command did not report its result log:\n{output}")
+    return Path(match.group(1).strip())
+
+
+def wait_for_handoff(log_path: Path, expected_operation: str, timeout_seconds: int = 1200) -> None:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            contents = log_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            time.sleep(1)
+            continue
+        if "Vapor maintenance worker exit code:" in contents:
+            if "Vapor maintenance worker exit code: 0" not in contents:
+                raise RuntimeError(f"detached {expected_operation} failed:\n{contents}")
+            return
+        if "Vapor maintenance handoff failed:" in contents:
+            raise RuntimeError(f"detached {expected_operation} failed before the worker completed:\n{contents}")
+        time.sleep(1)
+    raise RuntimeError(f"detached {expected_operation} did not finish within {timeout_seconds} seconds")
+
+
 def run_install_smoke(setup: Path, expected_version: str, isolated_local_app_data: Path) -> None:
     if os.name != "nt":
         raise RuntimeError("the published Windows setup install smoke must run on Windows")
@@ -191,6 +217,25 @@ def run_install_smoke(setup: Path, expected_version: str, isolated_local_app_dat
     if Path(second_root).resolve() != expected_root.resolve():
         raise RuntimeError("repeated standalone setup did not remain on the signed stable release")
 
+    user_data = isolated_local_app_data / "Vapor"
+    sentinel = user_data / "state" / "maintenance-preserves-user-data.txt"
+    sentinel.parent.mkdir(parents=True, exist_ok=True)
+    sentinel.write_text("preserve through ordinary app removal", encoding="utf-8")
+    installed_setup = expected_root / "bin" / "x86_64-pc-windows-gnullvm" / "vapor-setup.exe"
+    repair_output = run_setup_command(installed_setup, ["repair"], env)
+    wait_for_handoff(handoff_log_path(repair_output), "repair")
+    if pointer.read_text(encoding="utf-8").strip() != expected_version:
+        raise RuntimeError("detached repair did not activate the signed stable release")
+    if not entrypoint.is_file():
+        raise RuntimeError("detached repair did not leave a usable Vapor entrypoint")
+
+    uninstall_output = run_setup_command(installed_setup, ["uninstall", "--confirm"], env)
+    wait_for_handoff(handoff_log_path(uninstall_output), "uninstall")
+    if expected_root.exists() or pointer.exists():
+        raise RuntimeError("detached uninstall left Vapor release files or the active pointer behind")
+    if sentinel.read_text(encoding="utf-8") != "preserve through ordinary app removal":
+        raise RuntimeError("ordinary standalone uninstall removed Vapor User Data")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -203,7 +248,7 @@ def main() -> int:
         print(f"Verified standalone setup for {args.version}: {args.output}")
         if args.smoke_root is not None:
             run_install_smoke(args.output, args.version, args.smoke_root / "LocalAppData")
-            print("Verified isolated Windows setup install and same-version repeat through detached setup.exe")
+            print("Verified isolated Windows install, same-version repeat, detached repair, and data-preserving uninstall")
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

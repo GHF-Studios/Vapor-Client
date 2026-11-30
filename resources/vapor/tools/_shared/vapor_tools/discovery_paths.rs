@@ -429,19 +429,6 @@ fn expected_rust_bin(user_data_root: &Path) -> Result<PathBuf, String> {
         .join("bin"))
 }
 
-fn steamcmd_path(vapor_home: &Path) -> PathBuf {
-    let directory = vapor_home.join("tools/steamcmd");
-    let candidates = if cfg!(windows) {
-        vec![directory.join("steamcmd.exe")]
-    } else {
-        vec![directory.join("steamcmd"), directory.join("steamcmd.sh")]
-    };
-    candidates
-        .into_iter()
-        .find(|path| is_executable(path))
-        .unwrap_or_else(|| directory.join(executable("steamcmd")))
-}
-
 fn rustup_init_url() -> Result<&'static str, String> {
     match (env::consts::ARCH, env::consts::OS) {
         ("x86_64", "linux") => Ok(RUSTUP_INIT_X86_64_LINUX),

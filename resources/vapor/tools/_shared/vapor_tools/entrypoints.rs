@@ -12,26 +12,48 @@ pub fn status_main() -> Result<(), String> {
     println!();
     let installation = vapor_core::VaporInstallation::from_explicit_root(vapor_home.clone())
         .map_err(|error| error.to_string())?;
-    let git_provider = vapor_core::git_provider::resolve(&tools_root, &installation.state_root());
-    let git_status = match &git_provider {
-        Ok(provider) => ComponentStatus {
-            label: "Git provider",
-            ready: true,
-            path: provider.path().to_path_buf(),
-            missing: Vec::new(),
-        },
-        Err(error) => ComponentStatus {
-            label: "Git provider",
-            ready: false,
-            path: tools_root.join("tools/git"),
-            missing: vec![error.clone()],
-        },
-    };
+    let developer = vapor_core::DeveloperEnvironment::discover_for_installation(&installation)
+        .map_err(|error| error.to_string())?;
+    let developer_status = developer.status();
     print_component(&directories_status());
-    print_component(&git_status);
-    print_component(&steamcmd_status(&tools_root));
-    print_component(&rust_status(&tools_root));
-    print_component(&cross_status(&tools_root));
+    print_developer_capability("Git provider", developer_status.git_installed, &tools_root);
+    print_developer_capability("SteamCMD", developer_status.steamcmd_installed, &tools_root);
+    print_developer_capability("Rust/Cargo", developer_status.rust_installed, &tools_root);
+    print_developer_capability(
+        "Rust Analyzer",
+        developer_status.rust_analyzer_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Linux GNU target",
+        developer_status.linux_gnu_target_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Linux GNU linker",
+        developer_status.linux_gnu_linker_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Windows GNU target",
+        developer_status.windows_gnu_target_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Windows GNU linker",
+        developer_status.windows_gnu_linker_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Tracy profiler",
+        developer_status.tracy_profiler_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Tracy analysis tools",
+        developer_status.tracy_analysis_installed,
+        &tools_root,
+    );
     println!();
     println!("Next");
     if !directories_status().ready {
@@ -40,11 +62,7 @@ pub fn status_main() -> Result<(), String> {
             shell_arg(&app_control_runner(&vapor_home)),
             shell_arg(&vapor_home)
         );
-    } else if !steamcmd_status(&tools_root).ready
-        || !git_status.ready
-        || !rust_status(&tools_root).ready
-        || !cross_status(&tools_root).ready
-    {
+    } else if !developer_status.is_ready() {
         println!(
             "  {} dev-env install --vapor-home {}",
             shell_arg(&app_control_runner(&vapor_home)),
@@ -67,6 +85,13 @@ pub fn status_main() -> Result<(), String> {
     Ok(())
 }
 
+fn print_developer_capability(label: &str, ready: bool, user_data_root: &Path) {
+    let state = if ready { "ready" } else { "missing" };
+    println!("{label}");
+    println!("  {state}");
+    println!("  Vapor User Data: {}", user_data_root.display());
+}
+
 pub fn setup_player_main() -> Result<(), String> {
     let vapor_home = resolve_vapor_home(arg_path("--vapor-home"))?;
     setup_player(&vapor_home)
@@ -75,10 +100,6 @@ pub fn setup_player_main() -> Result<(), String> {
 pub fn setup_development_main() -> Result<(), String> {
     let vapor_home = resolve_vapor_home(arg_path("--vapor-home"))?;
     setup_development(&vapor_home)
-}
-
-pub fn install_managed_toolchain_main() -> Result<(), String> {
-    install_managed_toolchain()
 }
 
 pub fn teardown_player_main() -> Result<(), String> {

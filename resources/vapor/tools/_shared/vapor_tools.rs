@@ -11,31 +11,14 @@ pub const VAPOR_HOME_ENV: &str = "VAPOR_HOME";
 pub const VAPOR_INSTALL_ROOT_ENV: &str = "VAPOR_INSTALL_ROOT";
 pub const SUPER_MANIFEST: &str = "Superworkspace.vapor.toml";
 pub const RUST_TOOLCHAIN: &str = "1.97.0";
-pub const ZIG_VERSION: &str = "0.16.0";
-pub const LLVM_MINGW_VERSION: &str = "20260616";
 pub const SOURCES_DIR: &str = "sources";
 
-const STEAMCMD_LINUX: &str =
-    "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz";
-const STEAMCMD_WINDOWS: &str = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip";
 const RUSTUP_INIT_X86_64_LINUX: &str =
     "https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init";
 const RUSTUP_INIT_AARCH64_LINUX: &str =
     "https://static.rust-lang.org/rustup/dist/aarch64-unknown-linux-gnu/rustup-init";
 const RUSTUP_INIT_X86_64_WINDOWS: &str =
     "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-gnu/rustup-init.exe";
-const ZIG_X86_64_LINUX: &str = "https://ziglang.org/download/0.16.0/zig-x86_64-linux-0.16.0.tar.xz";
-const ZIG_X86_64_WINDOWS: &str =
-    "https://ziglang.org/download/0.16.0/zig-x86_64-windows-0.16.0.zip";
-const LLVM_MINGW_X86_64_LINUX: &str = "https://github.com/mstorsjo/llvm-mingw/releases/download/20260616/llvm-mingw-20260616-ucrt-ubuntu-22.04-x86_64.tar.xz";
-const LLVM_MINGW_X86_64_LINUX_SHA256: &str =
-    "534b92e067b22a6b4441f48ae9240a3341b17825d04d577eab0cf85c44b4deda";
-const LLVM_MINGW_X86_64_WINDOWS: &str = "https://github.com/mstorsjo/llvm-mingw/releases/download/20260616/llvm-mingw-20260616-ucrt-x86_64.zip";
-const LLVM_MINGW_X86_64_WINDOWS_SHA256: &str =
-    "b9b68a4d276e16fa25802aaba458e4638f64b3884c290aaccdc2d87083b6ca35";
-
-const RUST_TARGETS: &[&str] = &["x86_64-unknown-linux-gnu", "x86_64-pc-windows-gnullvm"];
-const RUST_COMPONENTS: &[&str] = &["rustfmt", "clippy", "rust-src", "rust-analyzer"];
 const PLAYER_DIRS: &[&str] = &[
     "state/installer",
     "logs",

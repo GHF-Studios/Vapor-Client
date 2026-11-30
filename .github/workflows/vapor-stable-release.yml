@@ -453,6 +453,41 @@ jobs:
           cp "$HOME/Vapor/sources/Vapor-Platform-Server/deploy/scripts/prepare-vapor-release-bundle.sh" \
             "$context/platform/deploy/scripts/prepare-vapor-release-bundle.sh"
 
+      - name: Launch standalone setup without a runtime sidecar
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:VAPOR_STAGED_ROOT 'bin\x86_64-pc-windows-gnullvm\vapor-setup.exe'
+          if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+            throw "Staged vapor-setup.exe is missing: $source"
+          }
+          $smokeDirectory = Join-Path $env:RUNNER_TEMP 'vapor-setup-no-sidecar'
+          New-Item -ItemType Directory -Path $smokeDirectory -Force | Out-Null
+          $isolatedSetup = Join-Path $smokeDirectory 'vapor-setup.exe'
+          Copy-Item -LiteralPath $source -Destination $isolatedSetup
+          $siblings = @(Get-ChildItem -LiteralPath $smokeDirectory -Force)
+          if ($siblings.Count -ne 1 -or $siblings[0].Name -ne 'vapor-setup.exe') {
+            throw "Setup smoke directory contains unexpected sidecars: $($siblings.Name -join ', ')"
+          }
+          $originalPath = $env:PATH
+          $locationPushed = $false
+          try {
+            $env:PATH = Join-Path $env:SystemRoot 'System32'
+            Push-Location $smokeDirectory
+            $locationPushed = $true
+            & $isolatedSetup --help
+            $setupExitCode = $LASTEXITCODE
+          }
+          finally {
+            if ($locationPushed) {
+              Pop-Location
+            }
+            $env:PATH = $originalPath
+          }
+          if ($setupExitCode -ne 0) {
+            throw "Standalone vapor-setup.exe failed to start with system-only PATH and no sidecars (exit $setupExitCode)."
+          }
+          Write-Host 'Standalone vapor-setup.exe started with system-only PATH and no neighboring runtime DLLs.'
+
       - name: Upload staged files for Linux packaging and ABI validation
         uses: actions/upload-artifact@v7
         with:
@@ -479,6 +514,34 @@ jobs:
         with:
           name: vapor-standalone-stage-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/vapor-package-context
+
+      - name: Launch standalone Linux setup without a runtime sidecar
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/vapor-package-context/staged-app"
+          source="$stage/bin/x86_64-unknown-linux-gnu/vapor-setup"
+          test -f "$source" || { echo "Staged vapor-setup is missing: $source" >&2; exit 1; }
+          smoke_directory="$RUNNER_TEMP/vapor-setup-no-sidecar"
+          home="$RUNNER_TEMP/vapor-setup-smoke-home"
+          mkdir -p "$smoke_directory" "$home"
+          install -m 0755 "$source" "$smoke_directory/vapor-setup"
+          mapfile -t siblings < <(find "$smoke_directory" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
+          if [[ "${#siblings[@]}" -ne 1 || "${siblings[0]}" != vapor-setup ]]; then
+            printf 'Setup smoke directory contains unexpected sidecars: %s\n' "${siblings[*]}" >&2
+            exit 1
+          fi
+          (
+            cd "$smoke_directory"
+            env -i \
+              PATH=/usr/bin:/bin \
+              HOME="$home" \
+              XDG_DATA_HOME="$home/.local/share" \
+              XDG_CONFIG_HOME="$home/.config" \
+              XDG_CACHE_HOME="$home/.cache" \
+              ./vapor-setup --help
+          )
+          echo 'Standalone Linux vapor-setup started from a sidecar-free directory with only OS tool paths.'
 
       - name: Package and verify both platforms
         id: package

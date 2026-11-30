@@ -8,7 +8,14 @@ Pushes to `dev` create an unsigned candidate archive for Windows and Linux.
 The candidate is a short-lived GitHub Actions artifact, retained for one day;
 this path has no access to the release-signing or publisher credentials. The
 Windows package step checks that `vapor-setup.exe` has no dynamic
-`libunwind.dll` import before the candidate can be uploaded.
+`libunwind.dll` import before the candidate can be uploaded. The Windows
+build-stage job also runs the staged setup executable from an isolated folder
+containing no sidecar DLLs and with a system-only `PATH`, exercising its help
+path before publication. The Ubuntu 22.04 package job runs the Linux setup
+binary from a sidecar-free directory with a clean environment limited to OS
+tool paths before packaging. These are process-start checks; the detached
+Windows install and repeat-install smoke remains a separate post-publication
+check.
 
 Pushes to `main` run the same build and packaging path, then a separate job uses
 the `vapor-stable-release` protected environment to sign the immutable release
