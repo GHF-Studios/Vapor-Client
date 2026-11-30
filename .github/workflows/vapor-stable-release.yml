@@ -567,7 +567,7 @@ jobs:
           cp "$windows_archive" "$candidate/vapor-windows.tar.gz"
           cp "$platform/deploy/scripts/prepare-vapor-release-bundle.sh" "$candidate/prepare-vapor-release-bundle.sh"
           cp "$client/release/verify_published_windows_setup_install.py" "$candidate/verify_published_windows_setup_install.py"
-          python -m unittest "$client/release/test_verify_published_windows_setup_install.py"
+          python -m unittest discover -s "$client/release" -p 'test_verify_published_windows_setup_install.py'
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Upload short-lived standalone candidate
