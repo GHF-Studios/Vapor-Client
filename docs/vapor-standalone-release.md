@@ -4,10 +4,18 @@ The `vapor-stable-release` workflow builds and stages the standalone Vapor
 client through Vapor's signed bootstrap and managed toolchain. It does not use
 Steam to build or publish the client.
 
-Manually dispatching this workflow on `dev` creates an unsigned candidate
-archive for Windows and Linux. The candidate is a short-lived GitHub Actions
-artifact, retained for one day; this path has no access to the release-signing
-or publisher credentials. The Windows package step checks that
+Manual dispatch supports two modes. `candidate` (the default) builds and stages
+the unsigned Windows and Linux candidate archive. The candidate is a short-lived
+GitHub Actions artifact, retained for one day; this path has no access to the
+release-signing or publisher credentials. `workspace-check` uses the signed
+Vapor bootstrap, provisions its managed toolchain, acquires the same pinned
+sources through Vapor, and runs Vapor-managed locked workspace checks for Vapor,
+Vapor-GUI, Vapor-CLI, Vapor-Installer, and Vapor-Steam-Entrypoint. It skips
+staging, candidate packaging, publication, and post-publication smoke. This
+short mode is intended for dispatch on `dev` while iterating on lockfiles and
+workspace metadata; it is not a replacement for candidate packaging.
+
+In candidate mode, the Windows package step checks that
 `vapor-setup.exe` has no dynamic
 `libunwind.dll` import before the candidate can be uploaded. The Windows
 build-stage job also runs the staged setup executable from an isolated folder
@@ -24,8 +32,9 @@ lifecycle remain unverified.
 Pushes to `main` run the same build and packaging path, then a separate job uses
 the `vapor-stable-release` protected environment to sign the immutable release
 bundles and publish them through the restricted SSH publisher. Publication
-cannot start unless the candidate job succeeds. A workflow run on `dev` stops
-after candidate upload.
+cannot start unless the candidate job succeeds. A `candidate` run on `dev`
+stops after candidate upload. The `workspace-check` mode is non-publishing on
+every branch, including `main`.
 
 Source revisions are acquired through Vapor's source command. The runner's
 read-only `GITHUB_TOKEN` is exposed only to that acquisition step and is used

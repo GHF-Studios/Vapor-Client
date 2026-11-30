@@ -4,6 +4,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      validation:
+        description: Candidate packaging or the quicker Vapor-managed workspace checks
+        type: choice
+        options:
+          - candidate
+          - workspace-check
+        default: candidate
 
 permissions:
   contents: read
@@ -377,7 +385,22 @@ jobs:
           clone_pinned_source Vapor-Platform-Server https://github.com/GHF-Studios/Vapor-Platform-Server.git "$VAPOR_PLATFORM_REVISION"
           trap - EXIT
 
+      - name: Check release workspaces through Vapor
+        if: ${{ inputs.validation == 'workspace-check' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sources="$HOME/Vapor/sources"
+          for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint; do
+            workspace="$sources/Vapor-Client/$name"
+            test -f "$workspace/Cargo.toml"
+            workspace_windows="$(cygpath -w "$workspace")"
+            echo "Vapor-managed locked check: $name"
+            "$VAPOR_RELEASE_CLI" sdk --workspace "$workspace_windows" check
+          done
+
       - name: Build with Vapor
+        if: ${{ inputs.validation != 'workspace-check' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -390,6 +413,7 @@ jobs:
           VAPOR_DISTRIBUTION_JOB=steam-release-v1 VAPOR_WORKSPACE="$client_windows" "$VAPOR_RELEASE_CLI" root build --release --release-targets
 
       - name: Stage standalone with Vapor
+        if: ${{ inputs.validation != 'workspace-check' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -421,6 +445,7 @@ jobs:
           echo 'Removed the temporary CLI and installer after the build-stage step.'
 
       - name: Verify Windows setup and prepare the package job inputs
+        if: ${{ inputs.validation != 'workspace-check' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -437,6 +462,7 @@ jobs:
             "$context/platform/deploy/scripts/prepare-vapor-release-bundle.sh"
 
       - name: Launch standalone setup without a runtime sidecar
+        if: ${{ inputs.validation != 'workspace-check' }}
         shell: pwsh
         run: |
           $source = Join-Path $env:VAPOR_STAGED_ROOT 'bin\x86_64-pc-windows-gnullvm\vapor-setup.exe'
@@ -472,6 +498,7 @@ jobs:
           Write-Host 'Standalone vapor-setup.exe started with system-only PATH and no neighboring runtime DLLs.'
 
       - name: Upload staged files for Linux packaging and ABI validation
+        if: ${{ inputs.validation != 'workspace-check' }}
         uses: actions/upload-artifact@v7
         with:
           name: vapor-standalone-stage-${{ github.run_id }}-${{ github.run_attempt }}
@@ -482,6 +509,7 @@ jobs:
 
   package-candidate:
     name: Package and validate standalone Vapor
+    if: ${{ inputs.validation != 'workspace-check' }}
     needs: build-stage
     runs-on: ubuntu-22.04
     outputs:
@@ -564,7 +592,7 @@ jobs:
 
   windows-setup-smoke:
     name: Post-publication detached Windows setup install smoke
-    if: github.ref == 'refs/heads/main' && needs.publish.result == 'success'
+    if: ${{ github.ref == 'refs/heads/main' && inputs.validation != 'workspace-check' && needs.publish.result == 'success' }}
     needs: [publish, package-candidate]
     runs-on: windows-2022
     steps:
@@ -593,7 +621,7 @@ jobs:
 
   publish:
     name: Sign and publish standalone Vapor
-    if: github.ref == 'refs/heads/main'
+    if: ${{ github.ref == 'refs/heads/main' && inputs.validation != 'workspace-check' }}
     needs: package-candidate
     runs-on: ubuntu-22.04
     environment: vapor-stable-release
@@ -655,7 +683,7 @@ jobs:
 
   retire-temporary-role-bootstrap:
     name: Retire the temporary role bootstrap after stable publication
-    if: github.ref == 'refs/heads/main' && needs.publish.result == 'success'
+    if: ${{ github.ref == 'refs/heads/main' && inputs.validation != 'workspace-check' && needs.publish.result == 'success' }}
     needs: [publish, windows-setup-smoke]
     runs-on: ubuntu-22.04
     permissions:
