@@ -1,0 +1,51 @@
+name: Expire temporary Vapor role bootstrap
+
+on:
+  # Scheduled workflows run only from the repository's default branch. The
+  # stable release workflow also retires the exact bootstrap releases immediately after
+  # the first successful signed publication.
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  expire-bootstrap:
+    name: Retire the temporary bootstrap tags after their deadline
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Enforce the hard expiry
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          expiry='2026-12-11'
+          today="$(date -u +%F)"
+          if [[ "$today" < "$expiry" ]]; then
+            echo "Temporary bootstrap remains within its declared lifetime (expires $expiry UTC)."
+            exit 0
+          fi
+
+          repo='GHF-Studios/Vapor-Client'
+          tags=(temp-vapor-role-bootstrap-1a57a19f temp-vapor-role-bootstrap-382bedb temp-vapor-role-bootstrap-35300e47 temp-vapor-role-bootstrap-74a45cbe temp-vapor-role-bootstrap-26cdce1a temp-vapor-role-cli-bootstrap-d8268575 temp-vapor-role-cli-bootstrap-e258dbc7 temp-vapor-role-cli-bootstrap-b197e429 temp-vapor-role-cli-bootstrap-b1b56c2 temp-vapor-role-cli-bootstrap-466e640 temp-vapor-role-cli-bootstrap-2a4cc95 temp-vapor-role-cli-bootstrap-430abd0 temp-vapor-role-cli-bootstrap-c882131)
+          api="https://api.github.com/repos/$repo"
+          headers=(-H 'Accept: application/vnd.github+json' -H "Authorization: Bearer $GH_TOKEN" -H 'X-GitHub-Api-Version: 2022-11-28')
+          for tag in "${tags[@]}"; do
+            release_json="$RUNNER_TEMP/temporary-role-bootstrap-$tag.json"
+            status="$(curl -sS --retry 3 --retry-all-errors -o "$release_json" -w '%{http_code}' "${headers[@]}" "$api/releases/tags/$tag")"
+            case "$status" in
+              200)
+                release_id="$(jq -er '.id | select(type == "number")' "$release_json")"
+                status="$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' -X DELETE "${headers[@]}" "$api/releases/$release_id")"
+                [[ "$status" == '204' ]] || { echo "Could not delete temporary bootstrap release $tag (HTTP $status)." >&2; exit 1; }
+                ;;
+              404) echo "Temporary bootstrap release $tag is already absent." ;;
+              *) echo "Could not inspect temporary bootstrap release $tag (HTTP $status)." >&2; exit 1 ;;
+            esac
+
+            status="$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' -X DELETE "${headers[@]}" "$api/git/refs/tags/$tag")"
+            [[ "$status" == '204' || "$status" == '404' ]] || { echo "Could not delete temporary bootstrap tag $tag (HTTP $status)." >&2; exit 1; }
+          done
+          echo "Temporary role bootstrap releases and tags retired after their $expiry UTC hard expiry."

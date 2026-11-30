@@ -1,90 +1,134 @@
 pub fn status_main() -> Result<(), String> {
-    let app_root = resolve_app_root(arg_path("--app-root"))?;
+    let vapor_home = resolve_vapor_home(arg_path("--vapor-home"))?;
     let tools_root = user_data_root()?;
     println!("Vapor App Tool Status");
     println!();
-    println!("App root");
-    println!("  {}", app_root.display());
+    println!("Vapor home");
+    println!("  {}", vapor_home.display());
     if let Ok(super_root) = super_workspace_root() {
         println!("Super workspace");
         println!("  {}", super_root.display());
     }
     println!();
-    print_component(&directories_status(&app_root));
-    print_component(&steamcmd_status(&tools_root));
-    print_component(&rust_status(&tools_root));
-    print_component(&cross_status(&tools_root));
+    let installation = vapor_core::VaporInstallation::from_explicit_root(vapor_home.clone())
+        .map_err(|error| error.to_string())?;
+    let developer = vapor_core::DeveloperEnvironment::discover_for_installation(&installation)
+        .map_err(|error| error.to_string())?;
+    let developer_status = developer.status();
+    print_component(&directories_status());
+    print_developer_capability("Git provider", developer_status.git_installed, &tools_root);
+    print_developer_capability("SteamCMD", developer_status.steamcmd_installed, &tools_root);
+    print_developer_capability("Rust/Cargo", developer_status.rust_installed, &tools_root);
+    print_developer_capability(
+        "Rust Analyzer",
+        developer_status.rust_analyzer_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Linux GNU target",
+        developer_status.linux_gnu_target_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Linux GNU linker",
+        developer_status.linux_gnu_linker_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Windows GNU target",
+        developer_status.windows_gnu_target_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Windows GNU linker",
+        developer_status.windows_gnu_linker_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Tracy profiler",
+        developer_status.tracy_profiler_installed,
+        &tools_root,
+    );
+    print_developer_capability(
+        "Tracy analysis tools",
+        developer_status.tracy_analysis_installed,
+        &tools_root,
+    );
     println!();
     println!("Next");
-    if !directories_status(&app_root).ready {
+    if !directories_status().ready {
         println!(
-            "  {} install --app-root {}",
-            shell_arg(&app_control_runner(&app_root)),
-            shell_arg(&app_root)
+            "  {} install --vapor-home {}",
+            shell_arg(&app_control_runner(&vapor_home)),
+            shell_arg(&vapor_home)
         );
-    } else if !steamcmd_status(&tools_root).ready
-        || !rust_status(&tools_root).ready
-        || !cross_status(&tools_root).ready
-    {
+    } else if !developer_status.is_ready() {
         println!(
-            "  {} dev-env install --app-root {}",
-            shell_arg(&app_control_runner(&app_root)),
-            shell_arg(&app_root)
+            "  {} dev-env install --vapor-home {}",
+            shell_arg(&app_control_runner(&vapor_home)),
+            shell_arg(&vapor_home)
         );
     } else if let Ok(super_root) = super_workspace_root() {
         println!(
-            "  {} ide patch-rustrover --super-workspace {} --app-root {}",
-            shell_arg(&app_control_runner(&app_root)),
+            "  {} ide patch-rustrover --super-workspace {} --vapor-home {}",
+            shell_arg(&app_control_runner(&vapor_home)),
             shell_arg(&super_root),
-            shell_arg(&app_root)
+            shell_arg(&vapor_home)
         );
     } else {
         println!(
-            "  {} ide patch-rustrover --super-workspace /path/to/SuperWorkspace --app-root {}",
-            shell_arg(&app_control_runner(&app_root)),
-            shell_arg(&app_root)
+            "  {} ide patch-rustrover --super-workspace /path/to/SuperWorkspace --vapor-home {}",
+            shell_arg(&app_control_runner(&vapor_home)),
+            shell_arg(&vapor_home)
         );
     }
     Ok(())
 }
 
+fn print_developer_capability(label: &str, ready: bool, user_data_root: &Path) {
+    let state = if ready { "ready" } else { "missing" };
+    println!("{label}");
+    println!("  {state}");
+    println!("  Vapor User Data: {}", user_data_root.display());
+}
+
 pub fn setup_player_main() -> Result<(), String> {
-    let app_root = resolve_app_root(arg_path("--app-root"))?;
-    setup_player(&app_root)
+    let vapor_home = resolve_vapor_home(arg_path("--vapor-home"))?;
+    setup_player(&vapor_home)
 }
 
 pub fn setup_development_main() -> Result<(), String> {
-    let app_root = resolve_app_root(arg_path("--app-root"))?;
-    setup_development(&app_root)
+    let vapor_home = resolve_vapor_home(arg_path("--vapor-home"))?;
+    setup_development(&vapor_home)
 }
 
 pub fn teardown_player_main() -> Result<(), String> {
-    let app_root = resolve_app_root(arg_path("--app-root"))?;
-    teardown_player(&app_root)
+    let vapor_home = resolve_vapor_home(arg_path("--vapor-home"))?;
+    teardown_player(&vapor_home)
 }
 
 pub fn teardown_development_main() -> Result<(), String> {
-    let app_root = resolve_app_root(arg_path("--app-root"))?;
-    teardown_development(&app_root)
+    let vapor_home = resolve_vapor_home(arg_path("--vapor-home"))?;
+    teardown_development(&vapor_home)
 }
 
 pub fn post_install_main() -> Result<(), String> {
-    let app_root = resolve_app_root(arg_path("--app-root").or_else(candidate_app_root_from_exe))?;
-    write_app_root_anchor(&app_root)?;
+    let vapor_home = resolve_vapor_home(arg_path("--vapor-home").or_else(candidate_vapor_home_from_exe))?;
+    write_vapor_home_anchor(&vapor_home)?;
     println!("Post Install");
     println!();
-    println!("App root anchor");
-    println!("  {APP_ROOT_ENV}={}", app_root.display());
-    println!("  {}", app_root_anchor_file().display());
+    println!("Vapor home anchor");
+    println!("  {VAPOR_HOME_ENV}={}", vapor_home.display());
+    println!("  {}", vapor_home_anchor_file().display());
     Ok(())
 }
 
 pub fn pre_uninstall_main() -> Result<(), String> {
-    let removed = remove_app_root_anchor()?;
+    let removed = remove_vapor_home_anchor()?;
     println!("Pre Uninstall");
     println!();
     println!(
-        "App root anchor: {}",
+        "Vapor home anchor: {}",
         if removed { "removed" } else { "already absent" }
     );
     Ok(())
@@ -94,17 +138,17 @@ pub fn create_superworkspace_main() -> Result<(), String> {
     let root = arg_path("--path")
         .or_else(positional_path)
         .ok_or_else(|| "usage: create.rs --path /path/to/SuperWorkspace".to_owned())?;
-    create_superworkspace_at(&root, arg_path("--app-root").as_deref())
+    create_superworkspace_at(&root, arg_path("--vapor-home").as_deref())
 }
 
 pub fn create_superworkspace_at(
     root: &Path,
     explicit_app_root: Option<&Path>,
 ) -> Result<(), String> {
-    let app_root = resolve_app_root(
+    let vapor_home = resolve_vapor_home(
         explicit_app_root
             .map(Path::to_path_buf)
-            .or_else(candidate_app_root_from_exe),
+            .or_else(candidate_vapor_home_from_exe),
     )?;
     let root = root.to_path_buf();
     let root = absolute_from_current(root)?;
@@ -129,27 +173,27 @@ pub fn create_superworkspace_at(
         .map(|name| name.to_string_lossy().into_owned())
         .filter(|name| !name.trim().is_empty())
         .unwrap_or_else(|| "vapor-superworkspace".to_owned());
-    write(&manifest, &superworkspace_manifest(&name, &app_root, &[]))?;
+    write(&manifest, &superworkspace_manifest(&name, &vapor_home, &[]))?;
     println!("SuperWorkspace created");
     println!();
     println!("root:    {}", root.display());
     println!("manifest: {}", manifest.display());
     println!("sources: {}", sources.display());
-    println!("app root: {}", app_root.display());
+    println!("Vapor home: {}", vapor_home.display());
     println!();
     println!("Next");
     println!(
-        "  {} source clone SOURCE_NAME --super-workspace {} --app-root {}",
-        shell_arg(&app_control_runner(&app_root)),
+        "  {} source clone SOURCE_NAME --super-workspace {} --vapor-home {}",
+        shell_arg(&app_control_runner(&vapor_home)),
         shell_arg(&root),
-        shell_arg(&app_root)
+        shell_arg(&vapor_home)
     );
     println!("  clone only the source you want to work on");
     println!(
-        "  {} ide patch-rustrover --super-workspace {} --app-root {}",
-        shell_arg(&app_control_runner(&app_root)),
+        "  {} ide patch-rustrover --super-workspace {} --vapor-home {}",
+        shell_arg(&app_control_runner(&vapor_home)),
         shell_arg(&root),
-        shell_arg(&app_root)
+        shell_arg(&vapor_home)
     );
     Ok(())
 }
@@ -164,7 +208,7 @@ pub fn clone_source_main() -> Result<(), String> {
     let requested = positional_values();
     if requested.len() != 1 {
         return Err(format!(
-            "usage: clone.rs --super-workspace /path/to/SuperWorkspace SOURCE_NAME\nknown sources: {}",
+            "usage: clone.rs --super-workspace /path/to/SuperWorkspace SOURCE_NAME [--revision COMMIT_SHA]\nknown sources: {}",
             SOURCE_PRESETS
                 .iter()
                 .map(|source| source.name)
@@ -172,26 +216,47 @@ pub fn clone_source_main() -> Result<(), String> {
                 .join("|")
         ));
     }
-    clone_source_into_superworkspace(None, arg_path("--app-root").as_deref(), &requested[0])
+    let revision = arg_value("--revision");
+    clone_source_into_superworkspace(
+        None,
+        arg_path("--vapor-home").as_deref(),
+        &requested[0],
+        revision.as_deref(),
+    )
 }
 
 pub fn clone_source_into_superworkspace(
     explicit_super_root: Option<&Path>,
     explicit_app_root: Option<&Path>,
     source_name: &str,
+    revision: Option<&str>,
 ) -> Result<(), String> {
-    let app_root = resolve_app_root(
+    let vapor_home = resolve_vapor_home(
         explicit_app_root
             .map(Path::to_path_buf)
-            .or_else(candidate_app_root_from_exe),
+            .or_else(candidate_vapor_home_from_exe),
     )?;
-    let super_root = resolve_super_workspace_root(explicit_super_root)?;
+    let super_root = match explicit_super_root {
+        Some(root) => canonical_dir(root.to_path_buf())?,
+        None => match super_workspace_root() {
+            Ok(root) => root,
+            Err(_) => {
+                let root = canonical_superworkspace_root()?;
+                fs::create_dir_all(&root).map_err(io("create canonical Vapor source home", &root))?;
+                let root = fs::canonicalize(&root).map_err(io("resolve canonical Vapor source home", &root))?;
+                let sources = root.join(SOURCES_DIR);
+                fs::create_dir_all(&sources).map_err(io("create canonical Vapor sources directory", &sources))?;
+                write(&root.join(SUPER_MANIFEST), &superworkspace_manifest(&superworkspace_name(&root), &vapor_home, &[]))?;
+                root
+            }
+        },
+    };
     let source = source_preset(source_name)?;
     let sources_root = super_root.join(SOURCES_DIR);
     fs::create_dir_all(&sources_root)
         .map_err(io("create source clone directory", &sources_root))?;
-    clone_source(&sources_root, source)?;
-    record_source_clone(&super_root, &app_root, source)?;
+    clone_source(&vapor_home, &sources_root, source, revision)?;
+    record_source_clone(&super_root, &vapor_home, source)?;
     println!();
     println!("Source clone ready under {}", sources_root.display());
     Ok(())
@@ -200,9 +265,9 @@ pub fn clone_source_into_superworkspace(
 pub fn ide_run_main() -> Result<(), String> {
     let workflow = arg_value("--workflow")
         .ok_or_else(|| "usage: run.rs --workflow WORKFLOW --super-workspace PATH".to_owned())?;
-    let app_root = resolve_app_root(arg_path("--app-root").or_else(candidate_app_root_from_exe))?;
+    let vapor_home = resolve_vapor_home(arg_path("--vapor-home").or_else(candidate_vapor_home_from_exe))?;
     let super_root = super_workspace_root()?;
-    let workdir = arg_path("--workdir").unwrap_or_else(|| app_root.clone());
+    let workdir = arg_path("--workdir").unwrap_or_else(|| vapor_home.clone());
     let config_name = arg_value("--config-name").unwrap_or_else(|| workflow.clone());
     let open_konsole = arg_value("--open-konsole").is_some_and(|value| value == "true");
 
@@ -229,21 +294,24 @@ pub fn ide_run_main() -> Result<(), String> {
         println!("Konsole is not available; running inside the current terminal.");
     }
 
-    let host_target = host_rust_target().unwrap_or("x86_64-unknown-linux-gnu");
+    let host_target = host_runtime_target().unwrap_or("x86_64-unknown-linux-gnu");
+    let rust_host_target = host_rust_target().unwrap_or("x86_64-unknown-linux-gnu");
     let tools_root = user_data_root()?;
+    let app_root = resolve_install_root()?;
     let app_bin_dir = app_root.join("bin").join(host_target);
     let vapor = app_bin_dir.join(executable("vapor"));
-    let installer = app_control_runner(&app_root);
+    let installer = app_control_runner(&vapor_home);
     let entrypoint = app_bin_dir.join(executable("vapor-entrypoint"));
 
-    set_env_var(APP_ROOT_ENV, &app_root);
-    set_env_var("RUSTUP_HOME", tools_root.join("rustup-home"));
-    set_env_var("CARGO_HOME", tools_root.join("cargo-home"));
+    set_env_var(VAPOR_INSTALL_ROOT_ENV, &app_root);
+    set_env_var("VAPOR_USER_DATA_ROOT", &tools_root);
+    set_env_var("RUSTUP_HOME", tools_root.join("tools/rustup/home"));
+    set_env_var("CARGO_HOME", tools_root.join("tools/cargo/home"));
     prepend_path(&[
         app_bin_dir.clone(),
         tools_root
-            .join("rustup-home/toolchains")
-            .join(format!("{RUST_TOOLCHAIN}-{host_target}"))
+            .join("tools/rustup/home/toolchains")
+            .join(format!("{RUST_TOOLCHAIN}-{rust_host_target}"))
             .join("bin"),
         tools_root.join("rustup/bin"),
         tools_root.join("tools/zig"),
@@ -252,7 +320,7 @@ pub fn ide_run_main() -> Result<(), String> {
 
     println!("== {config_name} ==");
     println!("workspace: {}", super_root.display());
-    println!("app root:  {}", app_root.display());
+    println!("Vapor home:  {}", vapor_home.display());
     println!("app bin:   {}", app_bin_dir.display());
     println!();
 
@@ -263,14 +331,14 @@ pub fn ide_run_main() -> Result<(), String> {
         "app-status" => status_main(),
         "setup-development" => {
             println!(
-                "This installs/reconciles app-local Rust/Cargo, Zig, llvm-mingw, and app-root tools."
+                "This installs/reconciles app-local Rust/Cargo, Zig, llvm-mingw, and Vapor-home tools."
             );
             let answer = prompt("Proceed with setup_development.rs? [y/N] ")?;
             if !is_yes(&answer) {
                 println!("cancelled");
                 return Ok(());
             }
-            setup_development(&app_root)
+            setup_development(&vapor_home)
         }
         "source-status" => source_status_main(),
         workflow if workflow.starts_with("source-clone:") => {
@@ -291,7 +359,12 @@ pub fn ide_run_main() -> Result<(), String> {
                 println!("cancelled");
                 return Ok(());
             }
-            clone_source_into_superworkspace(Some(&super_root), Some(&app_root), source.name)
+            clone_source_into_superworkspace(
+                Some(&super_root),
+                Some(&vapor_home),
+                source.name,
+                None,
+            )
         }
         "source-init-basic-content" => {
             require_executable(&vapor, "app-local Vapor shell")?;
@@ -352,12 +425,12 @@ pub fn ide_run_main() -> Result<(), String> {
         }
         "content-build-host" => {
             require_executable(&vapor, "app-local Vapor shell")?;
-            println!("Build the active content workspace into app-root build outputs.");
+            println!("Build the active content workspace into Vapor-home build outputs.");
             run_status(Command::new(&vapor).args(["content", "build", "--host-only"]))
         }
         "content-deploy-artifact" => {
             require_executable(&vapor, "app-local Vapor shell")?;
-            println!("Build and publish content locally into the installed app root.");
+            println!("Build and publish content locally into the installed Vapor home.");
             run_status(Command::new(&vapor).args(["content", "list"]))?;
             let artifact = prompt("\nArtifact to publish locally: ")?;
             if artifact.trim().is_empty() {
@@ -374,13 +447,13 @@ pub fn ide_run_main() -> Result<(), String> {
         }
         "root-build-host" => {
             require_executable(&vapor, "app-local Vapor shell")?;
-            println!("Build the app/root host target into app-root build outputs.");
+            println!("Build the app/root host target into Vapor-home build outputs.");
             run_status(Command::new(&vapor).args(["root", "build", "--host-only"]))
         }
         "root-deploy-host" => {
             require_executable(&vapor, "app-local Vapor shell")?;
             println!(
-                "Publish already-built app/root host-target outputs locally into the installed app root."
+                "Publish already-built app/root host-target outputs locally into the installed Vapor home."
             );
             run_status(Command::new(&vapor).args(["root", "deploy", "--host-only", "--skip-docs"]))
         }
@@ -461,7 +534,7 @@ pub fn ide_run_main() -> Result<(), String> {
             ]);
             run_status(&mut command)
         }
-        other => Err(format!("unknown app-root IDE workflow: {other}")),
+        other => Err(format!("unknown Vapor-home IDE workflow: {other}")),
     }
 }
 
@@ -486,7 +559,8 @@ fn ide_runner_executable() -> Result<PathBuf, String> {
 
 pub fn patch_rustrover_main() -> Result<(), String> {
     let super_root = super_workspace_root()?;
-    let app_root = resolve_app_root(arg_path("--app-root"))?;
+    let vapor_home = resolve_vapor_home(arg_path("--vapor-home"))?;
+    let app_root = resolve_install_root()?;
     let tools_root = user_data_root()?;
     let rust = rust_status(&tools_root);
     if !rust.ready {
@@ -494,8 +568,8 @@ pub fn patch_rustrover_main() -> Result<(), String> {
             "Vapor Rust/Cargo is not ready at {}\nmissing:\n  - {}\nrun: {} dev-env install --app-root {}",
             rust.path.display(),
             rust.missing.join("\n  - "),
-            shell_arg(&app_control_runner(&app_root)),
-            shell_arg(&app_root)
+            shell_arg(&app_control_runner(&vapor_home)),
+            shell_arg(&vapor_home)
         ));
     }
     let rust_bin = rust.path;
@@ -505,16 +579,16 @@ pub fn patch_rustrover_main() -> Result<(), String> {
     let stdlib = rust_stdlib_source(&rustc)?;
     let cargo_projects = discover_cargo_project_registrations(&super_root)?;
     let run_configurations = rustrover_run_configurations();
-    let ide_runner = app_control_runner(&app_root);
+    let ide_runner = app_control_runner(&vapor_home);
     if !is_executable(&ide_runner) {
         return Err(format!(
-            "app-root IDE runner is missing or not executable: {}\nrefresh the installed app-root binaries from Vapor Client before patching RustRover",
+            "Vapor-home IDE runner is missing or not executable: {}\nrefresh the installed Vapor-home binaries from Vapor Client before patching RustRover",
             ide_runner.display()
         ));
     }
     let idea = super_root.join(".idea");
     fs::create_dir_all(&idea).map_err(io("create IDE directory", &idea))?;
-    let toolchain_shim = install_rustrover_toolchain_shim(&idea, &app_root, &rust_bin, &rustup)?;
+    let toolchain_shim = install_rustrover_toolchain_shim(&idea, &vapor_home, &rust_bin, &rustup)?;
 
     write(
         &idea.join("cargoProjects.xml"),
@@ -545,11 +619,18 @@ pub fn patch_rustrover_main() -> Result<(), String> {
         &rust_workspace_component(&toolchain_shim.bin, &stdlib),
         &run_manager_component(&run_configurations),
     )?;
-    write_run_configurations(&idea, &super_root, &app_root, &tools_root, &run_configurations)?;
+    write_run_configurations(
+        &idea,
+        &super_root,
+        &app_root,
+        &vapor_home,
+        &tools_root,
+        &run_configurations,
+    )?;
     let verification = verify_rustrover_setup(
         &super_root,
         &idea,
-        &app_root,
+        &vapor_home,
         &toolchain_shim,
         &cargo_projects,
     )?;
@@ -557,7 +638,7 @@ pub fn patch_rustrover_main() -> Result<(), String> {
     println!("RustRover Setup");
     println!();
     println!("Super workspace: {}", super_root.display());
-    println!("App root:        {}", app_root.display());
+    println!("Vapor home:        {}", vapor_home.display());
     println!("Rust/Cargo bin:  {}", rust_bin.display());
     println!("RustRover shim:  {}", toolchain_shim.bin.display());
     println!("Stdlib source:   {}", stdlib.display());
@@ -592,15 +673,12 @@ pub fn source_status_at(
     explicit_app_root: Option<&Path>,
 ) -> Result<(), String> {
     let super_root = resolve_super_workspace_root(explicit_super_root)?;
-    let app_root = explicit_app_root
-        .map(Path::to_path_buf)
-        .or_else(candidate_app_root_from_exe)
-        .and_then(|path| resolve_app_root(Some(path)).ok());
-    let control = app_root
-        .as_deref()
-        .map(app_control_runner)
-        .map(|path| shell_arg(&path))
-        .unwrap_or_else(|| "vapor-installer".to_owned());
+    let vapor_home = resolve_vapor_home(
+        explicit_app_root
+            .map(Path::to_path_buf)
+            .or_else(candidate_vapor_home_from_exe),
+    )?;
+    let control = shell_arg(&app_control_runner(&vapor_home));
     println!("Vapor Source Status");
     println!();
     println!("Super workspace: {}", super_root.display());
@@ -622,18 +700,25 @@ pub fn source_status_at(
                 source.name,
                 shell_arg(&super_root)
             );
-            if let Some(app_root) = &app_root {
-                command.push_str(&format!(" --app-root {}", shell_arg(app_root)));
-            }
+            command.push_str(&format!(" --vapor-home {}", shell_arg(&vapor_home)));
             println!("  clone: {command}");
             continue;
         }
-        match Command::new("git")
-            .arg("-C")
-            .arg(&root)
-            .args(["status", "--short", "--branch"])
-            .output()
-        {
+        match vapor_git_command(
+            &vapor_home,
+            [
+                std::ffi::OsString::from("-C"),
+                git_worktree_path(&root).into_os_string(),
+                "status".into(),
+                "--short".into(),
+                "--branch".into(),
+            ],
+        )
+        .and_then(|mut command| {
+            command
+                .output()
+                .map_err(|error| format!("Vapor Git provider could not start: {error}"))
+        }) {
             Ok(output) if output.status.success() => {
                 let text = String::from_utf8_lossy(&output.stdout);
                 for line in text.lines() {
@@ -641,10 +726,10 @@ pub fn source_status_at(
                 }
             }
             Ok(output) => {
-                println!("  git status failed: {}", output.status);
+                println!("  Vapor Git provider status failed: {}", output.status);
             }
             Err(error) => {
-                println!("  git unavailable: {error}");
+                println!("  Vapor Git provider status unavailable: {error}");
             }
         }
         println!();

@@ -1,0 +1,37 @@
+# Shared local-developer and ephemeral-CI Cargo target bootstrap recipe.
+# Workspace membership follows the Vapor-Client container's .gitmodules;
+# missing or incompatible entries are capture errors, never silently omitted.
+schema = 1
+source_container_repository_id = "GHF-Studios/Vapor-Client"
+workspace_paths = [
+  "Vapor",
+  "Vapor-CLI",
+  "Vapor-Examples",
+  "Vapor-GUI",
+  "Vapor-Installer",
+  "Vapor-Steam-Entrypoint",
+  "Vapor-Studio",
+]
+profiles = ["debug", "release"]
+runtime_targets = [
+  "x86_64-pc-windows-gnullvm",
+  "x86_64-unknown-linux-gnu",
+]
+build_operation = "vapor-managed-registered-workspace-build"
+# This shared developer/CI snapshot recipe owns its target matrix. It is not a
+# Loo-Cast Steam deployment manifest or a general App runtime declaration.
+target_policy = "recipe-declared-native-target-per-host"
+root_policy = "registered-workspace-projects-only"
+environment_policy = "vapor-managed-rust-and-native-provider-v1"
+output_layout = "cargo-target-roots-v1"
+# Snapshot eligibility is narrower than build eligibility. Linux snapshots
+# are built and consumed only on this proven OS/ABI identity. Windows can still
+# run ordinary Vapor-managed builds, but remains ineligible for snapshots
+# until a minimum baseline and cross-install portability are demonstrated.
+[[snapshot_baselines]]
+target_triple = "x86_64-unknown-linux-gnu"
+builder_os = "ubuntu"
+builder_os_version = "22.04"
+abi = "glibc"
+abi_version = "2.35"
+native_provider_identity = "zig-0.16.0-linux-x86_64-sha256-70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00-wrapper-x86_64-linux-gnu-v1"

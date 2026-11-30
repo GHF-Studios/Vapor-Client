@@ -1,5 +1,5 @@
-fn reset_dir(app_root: &Path, path: &Path) -> Result<(), String> {
-    ensure_contained(app_root, path)?;
+fn reset_dir(vapor_home: &Path, path: &Path) -> Result<(), String> {
+    ensure_contained(vapor_home, path)?;
     reset_plain_dir(path)
 }
 
@@ -47,18 +47,8 @@ fn remove_empty_dir(root: &Path, path: &Path) -> Result<(), String> {
 }
 
 fn user_data_root() -> Result<PathBuf, String> {
-    let root = if cfg!(windows) {
-        env::var_os("LOCALAPPDATA")
-            .or_else(|| env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("AppData/Local").into_os_string()))
-            .map(|base| PathBuf::from(base).join("Vapor"))
-    } else if cfg!(target_os = "macos") {
-        env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support/Vapor"))
-    } else {
-        env::var_os("XDG_DATA_HOME").filter(|value| !value.is_empty())
-            .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share").into_os_string()))
-            .map(|base| PathBuf::from(base).join("vapor"))
-    };
-    root.ok_or_else(|| "cannot locate Vapor User Data; set the platform home directory".to_owned())
+    vapor_core::user_data_root()
+        .ok_or_else(|| "cannot locate Vapor User Data; set the platform home directory".to_owned())
 }
 
 fn write_receipt(_app_root: &Path, name: &str, state: &str) -> Result<(), String> {
@@ -112,9 +102,9 @@ fn executable(name: &str) -> String {
     format!("{name}{}", env::consts::EXE_SUFFIX)
 }
 
-fn app_control_runner(app_root: &Path) -> PathBuf {
-    let host_target = host_rust_target().unwrap_or("x86_64-unknown-linux-gnu");
-    app_root
+fn app_control_runner(vapor_home: &Path) -> PathBuf {
+    let host_target = host_runtime_target().unwrap_or("x86_64-unknown-linux-gnu");
+    vapor_home
         .join("bin")
         .join(host_target)
         .join(executable("vapor-installer"))
@@ -132,7 +122,7 @@ fn canonical_dir(path: PathBuf) -> Result<PathBuf, String> {
 
 fn ensure_contained(root: &Path, path: &Path) -> Result<(), String> {
     let root = fs::canonicalize(root).map_err(io("resolve containment root", root))?;
-    let candidate = normalized_absolute(path)?;
+    let candidate = canonicalize_allow_missing(path)?;
     if candidate.starts_with(&root) {
         Ok(())
     } else {
@@ -141,6 +131,50 @@ fn ensure_contained(root: &Path, path: &Path) -> Result<(), String> {
             candidate.display(),
             root.display()
         ))
+    }
+}
+
+/// Resolve every existing path component before checking containment.
+///
+/// The final leaf often does not exist yet (for example, a tool being
+/// installed). Canonicalizing its nearest existing parent gives Windows paths
+/// the same extended-length prefix as the canonical root, while still
+/// resolving existing symlinks before the untrusted suffix is appended.
+fn canonicalize_allow_missing(path: &Path) -> Result<PathBuf, String> {
+    let absolute = normalized_absolute(path)?;
+    let mut ancestor = absolute.as_path();
+    let mut missing = Vec::new();
+
+    loop {
+        match fs::canonicalize(ancestor) {
+            Ok(mut resolved) => {
+                for component in missing.iter().rev() {
+                    resolved.push(component);
+                }
+                return Ok(resolved);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                if fs::symlink_metadata(ancestor).is_ok() {
+                    return Err(format!(
+                        "cannot resolve existing path component '{}' safely",
+                        ancestor.display()
+                    ));
+                }
+                let component = ancestor.file_name().ok_or_else(|| {
+                    format!("cannot find an existing parent for '{}': {error}", path.display())
+                })?;
+                missing.push(component.to_os_string());
+                ancestor = ancestor.parent().ok_or_else(|| {
+                    format!("cannot find an existing parent for '{}': {error}", path.display())
+                })?;
+            }
+            Err(error) => {
+                return Err(format!(
+                    "failed to resolve existing path component '{}': {error}",
+                    ancestor.display()
+                ));
+            }
+        }
     }
 }
 
@@ -199,7 +233,54 @@ fn shell_string_text(value: &str) -> String {
 }
 
 fn powershell_quote(value: &str) -> String {
-    value.replace('\'', "''")
+    // `canonicalize` produces Windows verbatim paths (`\\?\C:\...`).
+    // Windows PowerShell 5.1's filesystem provider rejects those in commands
+    // such as Invoke-WebRequest -OutFile even though Rust's filesystem APIs
+    // accept them. Keep the long-path form for Rust I/O, but normalize paths
+    // whenever they cross this PowerShell boundary.
+    value
+        .strip_prefix(r"\\?\")
+        .unwrap_or(value)
+        .replace('\'', "''")
+}
+
+fn powershell_compatible_path_text(value: &str) -> String {
+    if let Some(unc_path) = value.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{unc_path}");
+    }
+
+    let bytes = value.as_bytes();
+    if bytes.len() >= 7
+        && value.starts_with(r"\\?\")
+        && bytes[4].is_ascii_alphabetic()
+        && bytes[5] == b':'
+        && matches!(bytes[6], b'\\' | b'/')
+    {
+        return value[4..].to_owned();
+    }
+
+    value.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::powershell_compatible_path_text;
+
+    #[test]
+    fn powershell_paths_drop_extended_drive_prefixes() {
+        assert_eq!(
+            powershell_compatible_path_text(r"\\?\C:\Users\Leslie\Vapor\data\downloads\tool.zip"),
+            r"C:\Users\Leslie\Vapor\data\downloads\tool.zip"
+        );
+    }
+
+    #[test]
+    fn powershell_paths_convert_extended_unc_prefixes() {
+        assert_eq!(
+            powershell_compatible_path_text(r"\\?\UNC\server\share\Vapor\tool.zip"),
+            r"\\server\share\Vapor\tool.zip"
+        );
+    }
 }
 
 fn xml_escape(value: &str) -> String {

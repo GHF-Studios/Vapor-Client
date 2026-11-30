@@ -5,6 +5,15 @@ aliases:
   - Vapor Lockfile
 ---
 
+**Snapshot workstream clarification (2026-11-30):** the broader glossary
+questions below remain unsettled for the general package/content graph. For
+Client #12's shared Cargo target snapshot, the current contract is narrower:
+one canonical ecosystem build-input lock names stable registered workspace
+identities and their exact per-workspace `Cargo.lock` digests. It excludes Git
+and submodule revisions, which remain signed build provenance. See the current
+[standalone and shared-snapshot specification](../../../superpowers/specs/2026-11-29-vapor-standalone-and-shared-snapshots.md).
+This scoped decision does not resolve every future `Vapor.lock` use.
+
 Vapor.lock is the current pressure term for resolved dependency, fingerprint, and hash state in the [[Vapor Ecosystem]].
 It is the lockfile counterpart to [[Vapor.toml]].
 
