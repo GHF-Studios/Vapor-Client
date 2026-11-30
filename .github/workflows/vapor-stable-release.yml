@@ -171,7 +171,7 @@ jobs:
           export PATH="$vapor_bin_shell:$PATH"
           echo "VAPOR_RELEASE_CLI=$vapor_release_cli" >> "$GITHUB_ENV"
 
-      - name: Set up Developer tools through the pinned temporary bootstrap
+      - name: Prepare the Vapor-managed release build toolchain
         shell: bash
         run: |
           set -euo pipefail
@@ -180,14 +180,10 @@ jobs:
           release_cli="$vapor_root_shell/bin/x86_64-pc-windows-gnullvm/vapor.exe"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           test -x "$role_installer"
-          role_status_exit=0
-          role_status="$("$role_installer" role status 2>&1)" || role_status_exit=$?
-          if [[ "$role_status_exit" -ne 0 ]]; then
-            if ! grep -Fq "unknown command 'role'" <<<"$role_status"; then
-              printf '%s\n' "$role_status" >&2
-              exit "$role_status_exit"
-            fi
-            echo 'The signed stable installation predates role management; using the pinned temporary bootstrap.'
+          toolchain_status_exit=0
+          toolchain_status="$("$role_installer" toolchain install --dry-run 2>&1)" || toolchain_status_exit=$?
+          if [[ "$toolchain_status_exit" -ne 0 ]] || ! grep -Fq 'would install Rust/Cargo and cross tools in Vapor User Data' <<<"$toolchain_status"; then
+            echo 'The signed stable Installer predates build-only toolchain setup; using the pinned temporary bootstrap.'
             python - <<'PY'
           import hashlib
           import io
@@ -289,41 +285,16 @@ jobs:
             helper_bin_windows="$(cygpath -w "$helper_bin")"
             echo "$helper_bin_windows" >> "$GITHUB_PATH"
             echo "VAPOR_RELEASE_CLI=$release_cli" >> "$GITHUB_ENV"
-            role_status="$("$role_installer" role status)"
           else
-            echo 'The signed stable installation provides role management; skipping the temporary bootstrap.'
+            echo 'The signed stable Installer provides build-only toolchain setup.'
           fi
 
-          case "$role_status" in
-            *"Installed role: Developer"*) echo 'Vapor is already set up as Developer.' ;;
-            *"Installed role: Player"*)
-              promotion_log="$runner_temp/vapor-role-promotion.log"
-              if "$role_installer" role promote developer >"$promotion_log" 2>&1; then
-                cat "$promotion_log"
-              else
-                promotion_status=$?
-                cat "$promotion_log" >&2
-                if ! grep -Fq 'signed stable Vapor release does not include a distributable Git payload' "$promotion_log"; then
-                  exit "$promotion_status"
-                fi
-
-                # This fallback is limited to the ephemeral hosted release
-                # job while the signed stable manifest has no eligible Git
-                # payload. Vapor owns and invokes the explicit provider; the
-                # runner executable is never packaged. Managed signed Git is
-                # always attempted first and remains authoritative when present.
-                runner_git="$(command -v git)"
-                test -n "$runner_git"
-                runner_git_windows="$(cygpath -w "$runner_git")"
-                echo "VAPOR_GIT=$runner_git_windows" >> "$GITHUB_ENV"
-                echo 'VAPOR_RELEASE_CI_GIT_OVERRIDE_SELECTED=true' >> "$GITHUB_ENV"
-                echo 'Using the explicit VAPOR_GIT provider for this ephemeral release job.'
-                VAPOR_GIT="$runner_git_windows" "$role_installer" role promote developer
-              fi
-              ;;
-            *) printf '%s\n' "$role_status" >&2; echo 'Unexpected Vapor role state' >&2; exit 1 ;;
-          esac
-          "$role_installer" role status
+          toolchain_status="$("$role_installer" toolchain install --dry-run)"
+          if ! grep -Fq 'would install Rust/Cargo and cross tools in Vapor User Data' <<<"$toolchain_status"; then
+            echo 'Selected Vapor Installer does not provide the required build-only toolchain contract.' >&2
+            exit 1
+          fi
+          "$role_installer" toolchain install
           "$role_installer" superworkspace create --app-root "$VAPOR_HOME"
           "$release_cli" --help >/dev/null
 
@@ -334,6 +305,12 @@ jobs:
           VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # Use runner Git only as an explicit, process-local provider for the
+          # pinned source acquisition below. It does not satisfy Developer
+          # role setup, participate in toolchain provisioning, or get packaged.
+          runner_git="$(command -v git)"
+          test -n "$runner_git"
+          export VAPOR_GIT="$(cygpath -w "$runner_git")"
           # Pin the release-preparation API to the Platform revision currently
           # deployed on main. Updating this pin is an explicit release-pipeline
           # change; never resolve a mutable branch during a release build.
@@ -432,17 +409,12 @@ jobs:
               env.write(f"VAPOR_STAGED_ROOT={matches[0]}\n")
           PY
 
-      - name: Clear the temporary CI Git provider override
+      - name: Remove the temporary release bootstrap
         if: ${{ always() }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${VAPOR_RELEASE_CI_GIT_OVERRIDE_SELECTED:-}" == true ]]; then
-            echo 'VAPOR_GIT=' >> "$GITHUB_ENV"
-            echo 'Cleared the temporary explicit provider override for subsequent steps.'
-          else
-            echo 'No temporary runner Git provider override was selected.'
-          fi
+          echo 'The source-step-only Git provider has expired with its process environment.'
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           rm -rf -- "$runner_temp/vapor-temporary-role-bootstrap"
           echo 'VAPOR_RELEASE_CLI=' >> "$GITHUB_ENV"
