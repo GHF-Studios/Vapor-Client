@@ -389,7 +389,7 @@ jobs:
           clone_pinned_source Vapor-Platform-Server https://github.com/GHF-Studios/Vapor-Platform-Server.git "$VAPOR_PLATFORM_REVISION"
           trap - EXIT
 
-      - name: Build and stage with Vapor
+      - name: Build with Vapor
         shell: bash
         run: |
           set -euo pipefail
@@ -400,6 +400,13 @@ jobs:
           # for the one-shot managed build without changing saved user state.
           client_windows="$(cygpath -w "$client")"
           VAPOR_DISTRIBUTION_JOB=steam-release-v1 VAPOR_WORKSPACE="$client_windows" "$VAPOR_RELEASE_CLI" root build --release --release-targets
+
+      - name: Stage standalone with Vapor
+        shell: bash
+        run: |
+          set -euo pipefail
+          client="$HOME/Vapor/sources/Vapor-Client"
+          cd "$client"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           "$VAPOR_RELEASE_CLI" root stage-standalone --release-targets | tee "$runner_temp/vapor-stage.log"
           python - "$runner_temp/vapor-stage.log" "$GITHUB_ENV" <<'PY'
@@ -496,6 +503,8 @@ jobs:
           cp "$linux_archive" "$candidate/vapor-linux.tar.gz"
           cp "$windows_archive" "$candidate/vapor-windows.tar.gz"
           cp "$platform/deploy/scripts/prepare-vapor-release-bundle.sh" "$candidate/prepare-vapor-release-bundle.sh"
+          cp "$client/release/verify_published_windows_setup_install.py" "$candidate/verify_published_windows_setup_install.py"
+          python -m unittest "$client/release/test_verify_published_windows_setup_install.py"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Upload short-lived standalone candidate
@@ -506,6 +515,35 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
+
+  windows-setup-smoke:
+    name: Post-publication detached Windows setup install smoke
+    if: github.ref == 'refs/heads/main' && needs.publish.result == 'success'
+    needs: [publish, package-candidate]
+    runs-on: windows-2022
+    steps:
+      - name: Set up Python for signed bootstrap verification
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Download the verifier from this run's candidate
+        uses: actions/download-artifact@v8
+        with:
+          name: vapor-standalone-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}\vapor-release-candidate
+
+      - name: Post-publication smoke: install from the signed setup executable only
+        shell: pwsh
+        env:
+          VAPOR_RELEASE_VERSION: ${{ needs.package-candidate.outputs.version }}
+        run: |
+          $bootstrap = Join-Path $env:RUNNER_TEMP 'vapor-detached-setup'
+          $setup = Join-Path $bootstrap 'vapor-setup.exe'
+          $smoke = Join-Path $env:RUNNER_TEMP 'vapor-windows-setup-smoke'
+          New-Item -ItemType Directory -Path $bootstrap | Out-Null
+          $verifier = Join-Path $env:RUNNER_TEMP 'vapor-release-candidate\verify_published_windows_setup_install.py'
+          python $verifier --version $env:VAPOR_RELEASE_VERSION --output $setup --smoke-root $smoke
 
   publish:
     name: Sign and publish standalone Vapor
@@ -572,7 +610,7 @@ jobs:
   retire-temporary-role-bootstrap:
     name: Retire the temporary role bootstrap after stable publication
     if: github.ref == 'refs/heads/main' && needs.publish.result == 'success'
-    needs: [publish]
+    needs: [publish, windows-setup-smoke]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
