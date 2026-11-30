@@ -39,7 +39,10 @@ of Vapor's distribution guard.
 The build-stage runner is Windows so Vapor can start from the signed Windows
 setup bundle even when the currently published Linux setup is incompatible
 with the packaging baseline. Vapor provisions Rust and its managed Zig
-cross-linker, builds both runtime targets, and stages the payload. Ubuntu 22.04
-then packages the staged payload and checks every Linux ELF import against the
-glibc 2.35 ceiling. This catches a too-new Linux ABI before a candidate can be
-uploaded or signed; changing the packaging runner cannot relax that gate.
+cross-linker, builds both runtime targets, and stages the payload. Vapor's
+managed Linux linker targets `x86_64-linux-gnu.2.35`; that ABI floor is part of
+the managed linker contract and the Cargo snapshot provider identity. Ubuntu
+22.04 then packages the staged payload and checks every Linux ELF import
+against the same glibc 2.35 ceiling. This catches a too-new Linux ABI before a
+candidate can be uploaded or signed; changing the packaging runner cannot
+relax that gate.
