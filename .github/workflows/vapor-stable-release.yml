@@ -203,20 +203,20 @@ jobs:
           import urllib.request
           import zipfile
 
-          tag = "temp-vapor-role-cli-bootstrap-ee83782"
-          archive_url = f"https://github.com/GHF-Studios/Vapor-Client/releases/download/{tag}/vapor-role-cli-bootstrap-ee83782.zip"
-          expected_archive_size = 16381139
-          expected_archive_sha256 = "80a2a8d260baddac22b0794337685b3fbacbbefde0130717b202e9b0c2b52ab7"
-          expected_revision = "20343cfdd1cb44ce21376c97219dffb1883fe1de"
+          tag = "temp-vapor-role-cli-bootstrap-45412ba"
+          archive_url = f"https://github.com/GHF-Studios/Vapor-Client/releases/download/{tag}/vapor-role-cli-bootstrap-45412ba.zip"
+          expected_archive_size = 16406378
+          expected_archive_sha256 = "6d92041ba10d89359d065065dc6337cb3c4d7276190170f08f414188de626ffc"
+          expected_revision = "45412bafc1840c6557c17e2aa0a2721cbd9bab18"
           expected_vapor_repository = "GHF-Studios/Vapor"
-          expected_vapor_revision = "ee83782460f496880e9b6f2b8e1590780440ddd2"
+          expected_vapor_revision = "e9b60d7b82e3bfc0dd9df1f547bbd118da19e0a9"
           expected_vapor_cli_repository = "GHF-Studios/Vapor-CLI"
-          expected_vapor_cli_revision = "2cbfd96a56a90b31222ae050d0a8558ba19e1242"
+          expected_vapor_cli_revision = "ccde1a64e38c3762d4afa0abcc6825c5dac5d514"
           expected_target = "x86_64-pc-windows-gnullvm"
           expected_files = {
-              "bin/x86_64-pc-windows-gnullvm/vapor.exe": (16910336, "a0e3a87d9e5d8a7dea82b935656d8a608a871d816b77fa4356f29351985ccdc8"),
-              "bin/x86_64-pc-windows-gnullvm/vapor-installer.exe": (7508992, "d261833cf67f419bf9ea845d697c720b921a96fdfcef1acb1308457bef7bab8e"),
-              "bin/x86_64-pc-windows-gnullvm/vapor-client-service.exe": (23510016, "e4ade94641df83718905532acae4a4f6ed4dccbc06760db82baa823d92f0e4c7"),
+              "bin/x86_64-pc-windows-gnullvm/vapor.exe": (16931840, "7db1e35962ea3b2122829b5d285a31980cefeaf775e0f9d1cedeeb8cea5c6f57"),
+              "bin/x86_64-pc-windows-gnullvm/vapor-installer.exe": (7517184, "b8708a427c33c8bd7f27937f9df254a0bbee6347b1ceb754ceae9ef2f2b08b7c"),
+              "bin/x86_64-pc-windows-gnullvm/vapor-client-service.exe": (23534080, "1d631b184d208cac0a6a6dae14d11f1327ed69ec7daae500ddcc9be4ca32a0d3"),
               "bin/x86_64-pc-windows-gnullvm/libunwind.dll": (204288, "8d9f60801f50c0a6cb7beb7fd2e121f98bf39ebe40e6c7e07a8a39fccb817c03"),
           }
           with urllib.request.urlopen(archive_url, timeout=60) as response:
@@ -261,7 +261,7 @@ jobs:
                   manifest.get("vapor_repository") != expected_vapor_repository or
                   manifest.get("vapor_cli_repository") != expected_vapor_cli_repository or
                   manifest.get("target") != expected_target or
-                  manifest.get("profile") != "dev" or
+                  manifest.get("profile") != "release" or
                   set(manifest.get("files", {})) != set(expected_files)):
                   raise SystemExit("temporary role bootstrap manifest identity is invalid")
               if not valid_vapor_revision:
@@ -705,7 +705,7 @@ jobs:
         run: |
           set -euo pipefail
           repo='GHF-Studios/Vapor-Client'
-          tags=(temp-vapor-role-bootstrap-1a57a19f temp-vapor-role-bootstrap-382bedb temp-vapor-role-bootstrap-35300e47 temp-vapor-role-bootstrap-74a45cbe temp-vapor-role-bootstrap-26cdce1a temp-vapor-role-cli-bootstrap-d8268575 temp-vapor-role-cli-bootstrap-e258dbc7 temp-vapor-role-cli-bootstrap-b197e429 temp-vapor-role-cli-bootstrap-b1b56c2 temp-vapor-role-cli-bootstrap-466e640 temp-vapor-role-cli-bootstrap-2a4cc95 temp-vapor-role-cli-bootstrap-430abd0 temp-vapor-role-cli-bootstrap-c882131 temp-vapor-role-cli-bootstrap-d05818f temp-vapor-role-cli-bootstrap-ee83782)
+          tags=(temp-vapor-role-bootstrap-1a57a19f temp-vapor-role-bootstrap-382bedb temp-vapor-role-bootstrap-35300e47 temp-vapor-role-bootstrap-74a45cbe temp-vapor-role-bootstrap-26cdce1a temp-vapor-role-cli-bootstrap-d8268575 temp-vapor-role-cli-bootstrap-e258dbc7 temp-vapor-role-cli-bootstrap-b197e429 temp-vapor-role-cli-bootstrap-b1b56c2 temp-vapor-role-cli-bootstrap-466e640 temp-vapor-role-cli-bootstrap-2a4cc95 temp-vapor-role-cli-bootstrap-430abd0 temp-vapor-role-cli-bootstrap-c882131 temp-vapor-role-cli-bootstrap-d05818f temp-vapor-role-cli-bootstrap-ee83782 temp-vapor-role-cli-bootstrap-45412ba)
           api="https://api.github.com/repos/$repo"
           headers=(-H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" -H 'X-GitHub-Api-Version: 2022-11-28')
           for tag in "${tags[@]}"; do
