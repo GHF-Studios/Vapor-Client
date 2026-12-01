@@ -45,13 +45,11 @@ fi
 vapor="$app_root/bin/$target/vapor"
 installer="$app_root/bin/$target/vapor-installer"
 entrypoint="$app_root/bin/$target/vapor-entrypoint"
-if [ -n "${XDG_DATA_HOME:-}" ]; then
-    vapor_data_home="$XDG_DATA_HOME/vapor"
-elif [ -n "${HOME:-}" ]; then
-    vapor_data_home="$HOME/.local/share/vapor"
-else
-    vapor_data_home="${TMPDIR:-/tmp}/vapor-user-data"
-fi
+case "${VAPOR_USER_DATA_ROOT:-}" in
+    /*) vapor_data_home=$VAPOR_USER_DATA_ROOT ;;
+    *) vapor_data_home="${HOME:?HOME is required to locate Vapor User Data}/Vapor/user-data" ;;
+esac
+export VAPOR_USER_DATA_ROOT="$vapor_data_home"
 log_dir="$vapor_data_home/logs"
 launch_log="$log_dir/launch-wrapper.log"
 mkdir -p "$log_dir" 2>/dev/null || true
