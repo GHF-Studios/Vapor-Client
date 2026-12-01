@@ -1,5 +1,25 @@
 # Workstream — Shared Vapor Build Snapshots
 
+## Windows Cargo path correction — 2026-12-01
+
+- The live Windows release runner failed in MSVC `link.exe` before packaging:
+  its generated ICU build-script executable path was 264 characters under the
+  prior `%LOCALAPPDATA%/Vapor/cache/build/<host>/<target>/projects/<id>` tree.
+- Cargo target data now resolves under `<User Data>/targets/<host-label>/<target-label>/<full-workspace-id>`.
+  The current labels are `win-msvc`, `win-gnu`, and `linux-gnu`; these abbreviate
+  storage paths only. Exact triples remain in Vapor compatibility metadata,
+  Cargo invocations, and manifests. Host and runtime target stay separate.
+- The same failing Windows output path is now 215 characters under the shared
+  `%USERPROFILE%/Vapor/user-data` home. The dedicated target root omits the
+  redundant `cache/build/projects` layers and keeps the full 256-bit workspace
+  ID. Runtime targets created before this layout are still recognized by the
+  clean operation.
+- Vapor Core build snapshot activation and provider cleanup now use the same
+  canonical target-path resolver. Vapor-managed formatting and the full Vapor
+  workspace test suite pass locally. The first run exposed stale cleanup and
+  path assertions; those were corrected before the passing rerun. No Windows
+  workflow run has yet confirmed the linker succeeds with this path.
+
 - State: active component of the integrated standalone-runtime and CI bootstrap program. Snapshot production/restore can proceed alongside the Player release work; it is not a Player install gate.
 - Goal: distribute one signed, compatible Cargo `target/` snapshot per supported target so Vapor can seed both a developer workspace and an ephemeral CI runner, then continue with ordinary Vapor-managed Cargo operations. Persistent Developer installs attempt this at first workspace initialization or an explicit Vapor refresh/recovery action; ordinary builds do not poll or synchronize with the server. Each ephemeral CI workspace uses the same path as a fresh bootstrap.
 - User contract: an initialized developer workspace remains usable if the Build Cache Server is unavailable. CI treats the snapshot as an optional seed and falls back to a cold Vapor-managed build. No branch-specific or historical snapshot pool, compiler-result cache, or continuous synchronization is in scope.

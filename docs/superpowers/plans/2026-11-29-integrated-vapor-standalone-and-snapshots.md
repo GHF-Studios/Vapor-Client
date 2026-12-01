@@ -296,8 +296,9 @@ builder; do not compile on the low-capacity public VPS.
    linker, archive utility, SDK, and build dependency through pinned Vapor-owned
    providers. Existing runner installations do not satisfy this contract.
 2. Resolve the live output-layout mismatch with one snapshot parent at
-   `cache/build/<build-host-triple>/<runtime-target-triple>`. Keep isolated
-   Cargo roots under `projects/<project-id>` for the seven registered Client
+   `targets/<host-label>/<target-label>`, where Vapor maps supported compiler
+   host and runtime triples to short storage aliases. Keep isolated Cargo roots
+   under `<project-id>` for the seven registered Client
    workspaces in this recipe; do not add the separate `core/` root for ordinary
    native Core Cargo operations unless a real declared Developer/CI consumer
    and reproducible input contract require it. Do not share a Cargo output namespace

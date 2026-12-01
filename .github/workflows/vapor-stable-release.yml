@@ -157,7 +157,7 @@ jobs:
         run: |
           set -euo pipefail
           "$VAPOR_BOOTSTRAP_SETUP" install --channel stable
-          vapor_data_root="$(cygpath -u "$LOCALAPPDATA")/Vapor"
+          vapor_data_root="$(cygpath -u "$USERPROFILE")/Vapor/user-data"
           app_root="$vapor_data_root/apps/vapor"
           active_version="$(cat "$app_root/active.version")"
           if [[ "$active_version" != "$VAPOR_BOOTSTRAP_VERSION" ]]; then
