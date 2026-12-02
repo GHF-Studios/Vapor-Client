@@ -156,15 +156,33 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$VAPOR_BOOTSTRAP_SETUP" install --channel stable
-          vapor_data_root="$(cygpath -u "$USERPROFILE")/Vapor/user-data"
-          app_root="$vapor_data_root/apps/vapor"
-          active_version="$(cat "$app_root/active.version")"
-          if [[ "$active_version" != "$VAPOR_BOOTSTRAP_VERSION" ]]; then
-            echo "Installed Vapor version '$active_version' differs from the verified bootstrap '$VAPOR_BOOTSTRAP_VERSION'." >&2
+          install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --channel stable 2>&1)" || {
+            printf '%s\n' "$install_output" >&2
+            exit 1
+          }
+          printf '%s\n' "$install_output"
+          vapor_root_windows="$(VAPOR_INSTALL_OUTPUT="$install_output" python - "$VAPOR_BOOTSTRAP_VERSION" <<'PY'
+          import re
+          import sys
+          import os
+
+          version = re.escape(sys.argv[1])
+          text = os.environ["VAPOR_INSTALL_OUTPUT"]
+          match = re.search(
+              rf"^Vapor {version} is active from (.+) \(stable / windows-x86_64\)\.?$",
+              text,
+              re.MULTILINE,
+          )
+          if match is None:
+              raise SystemExit("setup did not report the expected verified stable App Instance")
+          print(match.group(1))
+          PY
+          )"
+          vapor_root_shell="$(cygpath -u "$vapor_root_windows")"
+          if [[ ! -d "$vapor_root_shell" ]]; then
+            echo "The stable Installer reported a missing App Instance path: $vapor_root_windows" >&2
             exit 1
           fi
-          vapor_root_shell="$app_root/releases/$VAPOR_BOOTSTRAP_VERSION"
           vapor_root="$(cygpath -w "$vapor_root_shell")"
           vapor_bin_shell="$vapor_root_shell/bin/x86_64-pc-windows-gnullvm"
           vapor_bin_windows="$(cygpath -w "$vapor_bin_shell")"
