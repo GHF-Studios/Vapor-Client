@@ -510,8 +510,8 @@ jobs:
             $env:PATH = Join-Path $env:SystemRoot 'System32'
             Push-Location $smokeDirectory
             $locationPushed = $true
-            & $isolatedSetup --help
-            $setupExitCode = $LASTEXITCODE
+            $setupProcess = Start-Process -FilePath $isolatedSetup -ArgumentList '--help' -Wait -PassThru -NoNewWindow -WorkingDirectory $smokeDirectory
+            $setupExitCode = $setupProcess.ExitCode
           }
           finally {
             if ($locationPushed) {
@@ -520,7 +520,7 @@ jobs:
             $env:PATH = $originalPath
           }
           if ($setupExitCode -ne 0) {
-            throw "Standalone vapor-setup.exe failed to start with system-only PATH and no sidecars (exit $setupExitCode)."
+            throw "Standalone vapor-setup.exe exited unsuccessfully with system-only PATH and no sidecars (exit $setupExitCode)."
           }
           Write-Host 'Standalone vapor-setup.exe started with system-only PATH and no neighboring runtime DLLs.'
 
