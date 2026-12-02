@@ -123,7 +123,7 @@ fn canonical_dir(path: PathBuf) -> Result<PathBuf, String> {
 fn ensure_contained(root: &Path, path: &Path) -> Result<(), String> {
     let root = fs::canonicalize(root).map_err(io("resolve containment root", root))?;
     let candidate = canonicalize_allow_missing(path)?;
-    if candidate.starts_with(&root) {
+    if path_is_within(&root, &candidate) {
         Ok(())
     } else {
         Err(format!(
@@ -131,6 +131,84 @@ fn ensure_contained(root: &Path, path: &Path) -> Result<(), String> {
             candidate.display(),
             root.display()
         ))
+    }
+}
+
+fn path_is_within(root: &Path, candidate: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        windows_path_is_within(root, candidate)
+    }
+    #[cfg(not(windows))]
+    {
+        candidate.starts_with(root)
+    }
+}
+
+/// Compare already-canonical Windows paths while treating ordinary DOS and
+/// Win32 verbatim spellings of the same drive or UNC path as equivalent.
+/// Keep native path components intact: folding path case could confuse two
+/// distinct entries in a case-sensitive Windows directory. Canonicalization
+/// remains responsible for resolving existing symlinks before this check.
+#[cfg(windows)]
+fn windows_path_is_within(root: &Path, candidate: &Path) -> bool {
+    let Some(root) = normalize_windows_namespace(root) else {
+        return false;
+    };
+    let Some(candidate) = normalize_windows_namespace(candidate) else {
+        return false;
+    };
+    candidate.starts_with(root)
+}
+
+#[cfg(windows)]
+fn normalize_windows_namespace(path: &Path) -> Option<PathBuf> {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+
+    const VERBATIM_PREFIX: [u16; 4] = [b'\\' as u16, b'\\' as u16, b'?' as u16, b'\\' as u16];
+    const UNC_MARKER: [u16; 3] = [b'U' as u16, b'N' as u16, b'C' as u16];
+
+    let wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    let normalized = if wide.starts_with(&VERBATIM_PREFIX) {
+        if wide.len() >= 8
+            && wide[4..7]
+                .iter()
+                .zip(UNC_MARKER)
+                .all(|(actual, expected)| *actual == expected || *actual == expected + 32)
+            && wide[7] == b'\\' as u16
+        {
+            let mut ordinary_unc = vec![b'\\' as u16, b'\\' as u16];
+            ordinary_unc.extend_from_slice(&wide[8..]);
+            ordinary_unc
+        } else if wide.len() >= 7
+            && matches!(wide[4], 65..=90 | 97..=122)
+            && wide[5] == b':' as u16
+            && wide[6] == b'\\' as u16
+        {
+            wide[4..].to_vec()
+        } else {
+            // Device, volume, and other verbatim namespaces are outside this
+            // helper's supported path contract. Keep the check fail-closed.
+            return None;
+        }
+    } else {
+        if wide.starts_with(&[b'\\' as u16, b'\\' as u16, b'.' as u16, b'\\' as u16]) {
+            return None;
+        }
+        wide
+    };
+
+    let ordinary = PathBuf::from(std::ffi::OsString::from_wide(&normalized));
+    if !ordinary.is_absolute() {
+        return None;
+    }
+    match ordinary.components().next() {
+        Some(std::path::Component::Prefix(prefix))
+            if matches!(prefix.kind(), std::path::Prefix::Disk(_) | std::path::Prefix::UNC(_, _)) =>
+        {
+            Some(ordinary)
+        }
+        _ => None,
     }
 }
 
@@ -265,6 +343,78 @@ fn powershell_compatible_path_text(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::powershell_compatible_path_text;
+
+    #[test]
+    #[cfg(windows)]
+    fn containment_accepts_mixed_extended_and_ordinary_drive_paths() {
+        use super::windows_path_is_within;
+        use std::path::Path;
+
+        assert!(windows_path_is_within(
+            Path::new(r"\\?\C:\Users\runneradmin\AppData\Local\Vapor"),
+            Path::new(r"C:\Users\runneradmin\AppData\Local\Vapor\tools\steamcmd")
+        ));
+        assert!(windows_path_is_within(
+            Path::new(r"C:\Users\runneradmin\AppData\Local\Vapor"),
+            Path::new(r"\\?\C:\Users\runneradmin\AppData\Local\Vapor\tools\steamcmd")
+        ));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn containment_rejects_sibling_paths_with_a_shared_text_prefix() {
+        use super::windows_path_is_within;
+        use std::path::Path;
+
+        assert!(!windows_path_is_within(
+            Path::new(r"\\?\C:\Users\runneradmin\AppData\Local\Vapor"),
+            Path::new(r"C:\Users\runneradmin\AppData\Local\Vapor-escape\payload")
+        ));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn containment_accepts_extended_unc_root_and_ordinary_unc_child() {
+        use super::windows_path_is_within;
+        use std::path::Path;
+
+        assert!(windows_path_is_within(
+            Path::new(r"\\?\UNC\server\share\Vapor"),
+            Path::new(r"\\server\share\Vapor\tools\steamcmd")
+        ));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn containment_preserves_drive_root_and_rejects_case_distinct_paths() {
+        use super::windows_path_is_within;
+        use std::path::Path;
+
+        assert!(windows_path_is_within(
+            Path::new(r"\\?\C:\"),
+            Path::new(r"C:\tools\steamcmd")
+        ));
+        assert!(!windows_path_is_within(
+            Path::new(r"C:\Vapor"),
+            Path::new(r"C:\vapor\tools")
+        ));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn containment_rejects_unrecognized_windows_device_namespaces() {
+        use super::windows_path_is_within;
+        use std::path::Path;
+
+        assert!(!windows_path_is_within(
+            Path::new(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\Vapor"),
+            Path::new(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\Vapor\tools")
+        ));
+        assert!(!windows_path_is_within(
+            Path::new(r"\\.\C:\Vapor"),
+            Path::new(r"\\.\C:\Vapor\tools")
+        ));
+    }
 
     #[test]
     fn powershell_paths_drop_extended_drive_prefixes() {

@@ -33,11 +33,20 @@ fn super_workspace_root() -> Result<PathBuf, String> {
 }
 
 fn canonical_superworkspace_root() -> Result<PathBuf, String> {
-    env::var_os("HOME")
-        .or_else(|| env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
+    canonical_user_home()
         .map(|home| home.join("Vapor"))
         .ok_or_else(|| "could not determine the canonical Vapor source home".to_owned())
+}
+
+fn canonical_user_home() -> Option<PathBuf> {
+    let (primary, fallback) = if cfg!(windows) {
+        ("USERPROFILE", "HOME")
+    } else {
+        ("HOME", "USERPROFILE")
+    };
+    env::var_os(primary)
+        .or_else(|| env::var_os(fallback))
+        .map(PathBuf::from)
 }
 
 fn resolve_super_workspace_root(explicit: Option<&Path>) -> Result<PathBuf, String> {
@@ -92,10 +101,7 @@ fn resolve_vapor_home(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
     if let Some(path) = candidate_vapor_home_from_exe() {
         candidates.push(("running executable".to_owned(), path));
     }
-    if let Some(home) = env::var_os("USERPROFILE")
-        .or_else(|| env::var_os("HOME"))
-        .map(PathBuf::from)
-    {
+    if let Some(home) = canonical_user_home() {
         candidates.push(("default Vapor home".to_owned(), home.join("Vapor")));
     }
     if let Ok(current) = env::current_dir() {
@@ -285,21 +291,9 @@ fn remove_vapor_home_anchor() -> Result<bool, String> {
 }
 
 fn vapor_home_anchor_file() -> PathBuf {
-    if cfg!(windows) {
-        env::var_os("APPDATA")
-            .map(PathBuf::from)
-            .or_else(|| {
-                env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("AppData/Roaming"))
-            })
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("Vapor/home.path")
-    } else {
-        env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
-            .unwrap_or_else(|| PathBuf::from(".config"))
-            .join("Vapor/home.path")
-    }
+    vapor_core::product_layout::user_data_root()
+        .unwrap_or_else(|| PathBuf::from("Vapor/user-data"))
+        .join("state/home.path")
 }
 
 fn arg_path(flag: &str) -> Option<PathBuf> {

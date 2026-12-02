@@ -10,11 +10,9 @@ set "APP_ROOT=%VAPOR_HOME%"
 set "VAPOR=%APP_ROOT%\bin\%TARGET%\vapor.exe"
 set "INSTALLER=%APP_ROOT%\bin\%TARGET%\vapor-installer.exe"
 set "ENTRYPOINT=%APP_ROOT%\bin\%TARGET%\vapor-entrypoint.exe"
-if defined LOCALAPPDATA (
-    set "VAPOR_DATA_HOME=%LOCALAPPDATA%\Vapor"
-) else (
-    set "VAPOR_DATA_HOME=%USERPROFILE%\AppData\Local\Vapor"
-)
+if not defined VAPOR_USER_DATA_ROOT set "VAPOR_USER_DATA_ROOT=%USERPROFILE%\Vapor\user-data"
+if not "%VAPOR_USER_DATA_ROOT:~1,2%"==":\" if not "%VAPOR_USER_DATA_ROOT:~0,2%"=="\\" set "VAPOR_USER_DATA_ROOT=%USERPROFILE%\Vapor\user-data"
+set "VAPOR_DATA_HOME=%VAPOR_USER_DATA_ROOT%"
 set "LOG_DIR=%VAPOR_DATA_HOME%\logs"
 set "LAUNCH_LOG=%LOG_DIR%\launch-wrapper.log"
 
