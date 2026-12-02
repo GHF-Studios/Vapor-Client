@@ -209,24 +209,24 @@ def wait_for_handoff(log_path: Path, expected_operation: str, timeout_seconds: i
     raise RuntimeError(f"detached {expected_operation} did not finish within {timeout_seconds} seconds")
 
 
-def run_install_smoke(setup: Path, expected_version: str, isolated_local_app_data: Path) -> None:
+def run_install_smoke(setup: Path, expected_version: str, smoke_root: Path) -> None:
     if os.name != "nt":
         raise RuntimeError("the published Windows setup install smoke must run on Windows")
     siblings = sorted(path.name for path in setup.parent.iterdir())
     if not setup.is_file() or siblings != [setup.name]:
         raise RuntimeError(f"bootstrap directory must contain only vapor-setup.exe: {siblings}")
-    isolated_local_app_data.mkdir(parents=True, exist_ok=False)
-    env = os.environ.copy()
+    isolated_local_app_data = smoke_root / "UserProfile" / "AppData" / "Local"; isolated_local_app_data.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy(); env["USERPROFILE"] = str(isolated_local_app_data.parents[1]); env.pop("VAPOR_USER_DATA_ROOT", None)
     env["LOCALAPPDATA"] = str(isolated_local_app_data)
-    root_output = isolated_local_app_data.parent / "vapor-installed-root.txt"
+    root_output = smoke_root / "vapor-installed-root.txt"
     install_root = install_root_from_setup(setup, env, root_output)
-    expected_root = isolated_local_app_data / "Vapor" / "apps" / "vapor" / "releases" / expected_version
+    expected_root = isolated_local_app_data.parents[1] / "Vapor" / "user-data" / "apps" / "vapor" / "releases" / expected_version
     if Path(install_root).resolve() != expected_root.resolve():
         raise RuntimeError(f"setup installed outside isolated Vapor data: {install_root}")
     entrypoint = expected_root / "bin" / "x86_64-pc-windows-gnullvm" / "vapor-entrypoint.exe"
     if not entrypoint.is_file():
         raise RuntimeError("the signed standalone install is missing its Windows entrypoint")
-    pointer = isolated_local_app_data / "Vapor" / "apps" / "vapor" / "active.version"
+    pointer = isolated_local_app_data.parents[1] / "Vapor" / "user-data" / "apps" / "vapor" / "active.version"
     if pointer.read_text(encoding="utf-8").strip() != expected_version:
         raise RuntimeError("the installed Vapor release was not activated")
 
@@ -234,7 +234,7 @@ def run_install_smoke(setup: Path, expected_version: str, isolated_local_app_dat
     if Path(second_root).resolve() != expected_root.resolve():
         raise RuntimeError("repeated standalone setup did not remain on the signed stable release")
 
-    user_data = isolated_local_app_data / "Vapor"
+    user_data = isolated_local_app_data.parents[1] / "Vapor" / "user-data"
     sentinel = user_data / "state" / "maintenance-preserves-user-data.txt"
     sentinel.parent.mkdir(parents=True, exist_ok=True)
     sentinel.write_text("preserve through ordinary app removal", encoding="utf-8")
@@ -264,7 +264,7 @@ def main() -> int:
         download_verified_setup(args.version, args.output)
         print(f"Verified standalone setup for {args.version}: {args.output}")
         if args.smoke_root is not None:
-            run_install_smoke(args.output, args.version, args.smoke_root / "LocalAppData")
+            run_install_smoke(args.output, args.version, args.smoke_root)
             print("Verified isolated Windows install, same-version repeat, detached repair, and data-preserving uninstall")
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         print(f"error: {error}", file=sys.stderr)
