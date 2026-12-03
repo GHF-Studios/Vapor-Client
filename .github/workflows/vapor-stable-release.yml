@@ -600,7 +600,7 @@ jobs:
           python "$client/release/package-managed-openssh.py" --platform windows-x86_64 --output-dir "$openssh/windows"
           find "$stage/bin/x86_64-unknown-linux-gnu" -type f -exec chmod a+x {} +
           chmod a+x "$stage/bin/vapor-launch.sh"
-          version="$(bash "$client/release/pre-alpha-version.sh" "$VAPOR_BOOTSTRAP_VERSION")"
+          version="$(python "$client/release/choose-next-stable-version.py")"
           linux_archive="$RUNNER_TEMP/vapor-linux.tar.gz"
           windows_archive="$RUNNER_TEMP/vapor-windows.tar.gz"
           bash "$client/release/package-vapor-standalone-archive.sh" "$stage" linux-x86_64 "$version" "$linux_archive"
