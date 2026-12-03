@@ -349,7 +349,7 @@ jobs:
           # Pin the release-preparation API to the Platform revision currently
           # deployed on main. Updating this pin is an explicit release-pipeline
           # change; never resolve a mutable branch during a release build.
-          VAPOR_PLATFORM_REVISION=5ad1adae67f9a3b527f03ab8f9737474e7e9fc9d
+          VAPOR_PLATFORM_REVISION=5c6631a7bbecdb00932ce8470eae22679760a646
           if [[ ! "$VAPOR_PLATFORM_REVISION" =~ ^[0-9a-f]{40}$ ]]; then
             echo 'Invalid pinned Platform source revision' >&2
             exit 1
@@ -592,6 +592,12 @@ jobs:
           client="$context/repo"
           stage="$context/staged-app"
           platform="$context/platform"
+          openssh="$RUNNER_TEMP/vapor-managed-openssh"
+          mkdir -p "$openssh/linux" "$openssh/windows"
+          sudo apt-get update
+          sudo apt-get install --yes build-essential libssl-dev
+          python "$client/release/package-managed-openssh.py" --platform linux-x86_64 --output-dir "$openssh/linux"
+          python "$client/release/package-managed-openssh.py" --platform windows-x86_64 --output-dir "$openssh/windows"
           find "$stage/bin/x86_64-unknown-linux-gnu" -type f -exec chmod a+x {} +
           chmod a+x "$stage/bin/vapor-launch.sh"
           version="$(bash "$client/release/pre-alpha-version.sh" "$VAPOR_BOOTSTRAP_VERSION")"
@@ -603,6 +609,12 @@ jobs:
           mkdir -p "$candidate"
           cp "$linux_archive" "$candidate/vapor-linux.tar.gz"
           cp "$windows_archive" "$candidate/vapor-windows.tar.gz"
+          cp "$openssh/linux/openssh.tar.gz" "$candidate/linux-openssh.tar.gz"
+          cp "$openssh/linux/openssh-source.tar.gz" "$candidate/linux-openssh-source.tar.gz"
+          cp "$openssh/linux/openssh-notices.tar.gz" "$candidate/linux-openssh-notices.tar.gz"
+          cp "$openssh/windows/openssh.tar.gz" "$candidate/windows-openssh.tar.gz"
+          cp "$openssh/windows/openssh-source.tar.gz" "$candidate/windows-openssh-source.tar.gz"
+          cp "$openssh/windows/openssh-notices.tar.gz" "$candidate/windows-openssh-notices.tar.gz"
           cp "$platform/deploy/scripts/prepare-vapor-release-bundle.sh" "$candidate/prepare-vapor-release-bundle.sh"
           cp "$client/release/verify_published_windows_setup_install.py" "$candidate/verify_published_windows_setup_install.py"
           python -m unittest discover -s "$client/release" -p 'test_verify_published_windows_setup_install.py'
@@ -676,8 +688,8 @@ jobs:
           test -f "$candidate/vapor-linux.tar.gz"
           test -f "$candidate/vapor-windows.tar.gz"
           test -f "$prep"
-          bash "$prep" "$candidate/vapor-linux.tar.gz" "$VAPOR_RELEASE_VERSION" stable linux-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$RUNNER_TEMP/vapor-release-linux"
-          bash "$prep" "$candidate/vapor-windows.tar.gz" "$VAPOR_RELEASE_VERSION" stable windows-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$RUNNER_TEMP/vapor-release-windows"
+          bash "$prep" "$candidate/vapor-linux.tar.gz" "$VAPOR_RELEASE_VERSION" stable linux-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$RUNNER_TEMP/vapor-release-linux" 'https://vapor.ghf-studios.site/docs/' '' '' '' '' 10.6p2 "$candidate/linux-openssh.tar.gz" "$candidate/linux-openssh-source.tar.gz" "$candidate/linux-openssh-notices.tar.gz"
+          bash "$prep" "$candidate/vapor-windows.tar.gz" "$VAPOR_RELEASE_VERSION" stable windows-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$RUNNER_TEMP/vapor-release-windows" 'https://vapor.ghf-studios.site/docs/' '' '' '' '' 10.4.0.0p1-Preview "$candidate/windows-openssh.tar.gz" "$candidate/windows-openssh-source.tar.gz" "$candidate/windows-openssh-notices.tar.gz"
 
       - name: Publish verified bundles through the restricted publisher key
         shell: bash
