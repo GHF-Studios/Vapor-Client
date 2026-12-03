@@ -1,5 +1,14 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+- Platform SSH client workflow (2026-12-03): implemented the approved shared
+  request/status/connect/exec service, CLI and Studio adapters, request-scoped
+  status proof, HTTPS-published host fingerprint review/pinning, and signed
+  managed OpenSSH acquisition for Linux and Windows. Platform and Artifact
+  contracts, release packaging, and docs are updated. Managed workspace tests
+  pass locally; release publication, deployment, Windows runtime proof, and a
+  live SSH round trip remain outstanding. See the current evidence at the end
+  of this record and `docs/superpowers/plans/2026-12-02-vapor-platform-ssh-operations.md`.
+
 - Provider lifecycle checkpoint (2026-12-01, current): `ManagedToolStage` owns staging and activation for Git, SteamCMD, Tracy profiler, Tracy csvexport, and LLVM-MinGW; each adapter retains its own acquisition and trust/readiness checks. Rustup/Cargo and Zig remain specialized for their different state/path contracts. The complete Vapor-managed workspace test passes: 182 passed, 0 failed. Independent code review found no concrete correctness blocker. Vapor code commit `1ffafe5` and follow-up checkpoint docs are pushed to `dev`; the Client parent pointer is committed locally but not pushed. No fresh-install or cross-machine candidate has been published. Next: owner review of the proposed one-home layout; do not begin root changes before that checkpoint is resolved.
 
 - State: foreground
@@ -172,3 +181,21 @@
 - Managed test invocation correction (2026-12-01): The shell in this environment exports `VAPOR_HOME` as the replaceable Steam app root. Calling that Steam-installed CLI's `sdk test` therefore reports `missing_rustup`, even though the pinned Rustup toolchain exists under canonical Vapor User Data. Running the immutable standalone release CLI with `VAPOR_HOME` set to its release directory and `VAPOR_USER_DATA_ROOT` set to `~/.local/share/vapor` completed the full suite: 182 passed, 0 failed. This is an entrypoint/environment mismatch, not evidence that the managed toolchain is missing. Use the standalone CLI and its managed environment for future local verification; the shared-provider changes are pushed to Vapor `dev`, but not released or validated on another machine.
 
 - Shared-home implementation checkpoint (2026-12-01): Owner approved one outer `~/Vapor` / `%USERPROFILE%\Vapor` home with `sources/` and `user-data/` as distinct owned children. Rust path policy, installation/source ownership checks, launch wrappers, activation scripts, and path documentation now use the shared home. Source cleanup filters out repositories under `user-data/`; explicit full erase previews and removes existing historical XDG/AppData data/config roots, but never silently adopts or migrates them. No files were moved or caches deleted. Vapor-managed tests pass: Vapor workspace 186, CLI workspace 22, Installer/UI 11. Linux wrapper syntax and `git diff --check` pass. Windows runtime, fresh-install, and published-candidate validation remain open; the previous `~/.local/share/vapor` install/toolchain remains available for current managed builds via an explicit test override. No release or Steam state changed.
+### Platform SSH requester operations checkpoint (2026-12-03)
+
+Implemented a shared requester-side SSH flow across Platform, signed managed
+OpenSSH packaging, Vapor Core, the client application service, CLI, and Studio.
+The service owns a dedicated User Data key and per-request status proofs,
+consumes the exact requester-only status route, requires an active unexpired
+grant, and pins only the HTTPS-published host fingerprint after explicit
+confirmation. Both frontends call the same application service. Linux and
+Windows OpenSSH runtime/source/notices payloads are staged for schema-3 signed
+releases; the Windows upstream payload is currently the upstream preview
+10.4.0.0p1 and remains a pre-alpha limitation.
+
+Local verification: Vapor and CLI managed workspace suites pass, Studio
+managed tests pass (19/19), Platform Server passes, Artifact Server passes
+(8/8), and the package helper passes (2/2). No Windows runtime test or live
+Platform SSH round trip has been performed. The source changes have not yet
+been released or deployed; the stable release workflow only publishes after
+the change is merged to `main` and its normal checks succeed.
