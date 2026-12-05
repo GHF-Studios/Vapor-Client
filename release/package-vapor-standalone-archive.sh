@@ -78,13 +78,14 @@ case "$platform" in
   windows-x86_64)
     required=(
       vapor-entrypoint.exe vapor.exe vapor-installer.exe vapor-gui.exe vapor-setup.exe
-      vapor-client-service.exe vapor-ide-host.exe steam_api64.dll libunwind.dll
+      vapor-client-service.exe vapor-ide-host.exe vapor-steam-provider.exe
+      steam_api64.dll libunwind.dll
     )
     ;;
   linux-x86_64)
     required=(
       vapor-entrypoint vapor vapor-installer vapor-gui vapor-setup vapor-client-service
-      vapor-ide-host libsteam_api.so
+      vapor-ide-host vapor-steam-provider libsteam_api.so
     )
     ;;
 esac

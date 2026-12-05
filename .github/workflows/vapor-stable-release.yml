@@ -340,9 +340,10 @@ jobs:
           VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Use runner Git only as an explicit, process-local provider for the
-          # pinned source acquisition below. It does not satisfy Developer
-          # role setup, participate in toolchain provisioning, or get packaged.
+          # The published bootstrap predates the system-Git-only provider
+          # contract and accepts an explicit executable path. Point it at the
+          # runner's system Git for this source-acquisition step only; this
+          # does not install or package Git.
           runner_git="$(command -v git)"
           test -n "$runner_git"
           export VAPOR_GIT="$(cygpath -w "$runner_git")"
@@ -381,10 +382,10 @@ jobs:
           export GIT_CONFIG_KEY_1=credential.helper
           export GIT_CONFIG_VALUE_1="!$credential_helper"
           export GIT_TERMINAL_PROMPT=0
-          # Source acquisition always uses Vapor's provider. The signed
-          # managed Git provider is preferred; if its payload is not yet
-          # distributable, the prior setup step explicitly selects the
-          # ephemeral runner's Git through VAPOR_GIT for this job only.
+          # Source acquisition goes through Vapor's Git provider. The pinned
+          # executable above is the host-installed runner Git, not a Vapor
+          # payload. Newer system-Git-only releases discover compatible Git
+          # directly from PATH.
           sources="$HOME/Vapor/sources"
           test -d "$sources"
           clone_pinned_source() {
@@ -465,7 +466,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo 'The source-step-only Git provider has expired with its process environment.'
+          echo 'The source-only Git executable selection has expired with its process environment.'
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           rm -rf -- "$runner_temp/vapor-temporary-role-bootstrap"
           echo 'VAPOR_RELEASE_CLI=' >> "$GITHUB_ENV"

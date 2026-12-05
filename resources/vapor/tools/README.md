@@ -18,7 +18,6 @@ Run these from the installed Vapor home:
 <vapor-home>/bin/<target>/vapor-installer superworkspace create --path /path/to/SuperWorkspace
 <vapor-home>/bin/<target>/vapor-installer source clone Vapor-Client --super-workspace /path/to/SuperWorkspace
 <vapor-home>/bin/<target>/vapor-installer source clone Vapor-Platform-Server --revision <full-commit-sha>
-<vapor-home>/bin/<target>/vapor-installer ide patch-rustrover --super-workspace /path/to/SuperWorkspace
 ```
 
 Clone only the sources needed for the current task. The SuperWorkspace stores
@@ -27,6 +26,13 @@ Vapor home that owns the toolchain and generated state.
 `--revision` fetches and checks out the requested full commit ID before
 initializing that revision's submodules, so detached CI checkouts stay under
 the same Vapor-owned source root.
+
+When Developer setup is installed, Vapor configures RustRover for the
+SuperWorkspace automatically. Source clones made while Developer setup is
+active refresh those project settings as well. To refresh them manually, run
+`vapor-installer ide repair --super-workspace PATH`. See
+[`docs/rustrover-setup.md`](../../../docs/rustrover-setup.md) for the one-time
+RustRover setup and managed-toolchain locations.
 
 ## Player and Developer setup
 
@@ -53,11 +59,14 @@ rust-script --force <app-root>/resources/vapor/tools/production/app_setup/teardo
 
 `setup_player.rs` creates Player state in Vapor User Data; it needs no developer toolchain.
 `setup_development.rs` delegates to the precompiled Installer, which
-installs/reconciles Vapor-managed Git, Rust/Cargo/rustup, Rust targets and
-components, SteamCMD, Zig, llvm-mingw, and cross-linker wrappers in Vapor User
-Data. Git comes from the signed stable Vapor release and is stored under
-`tools/git`; Player setup never provisions it. The Steam app root contains the
-launch and setup entry points.
+reconciles Vapor-managed Rust/Cargo/rustup, Rust targets and components,
+SteamCMD, Zig, llvm-mingw, and cross-linker wrappers in Vapor User Data. Git
+is a host prerequisite: Developer setup requires compatible system Git 2.30.0
+or newer, found on `PATH`. If unavailable, Vapor reports the OS package-manager
+install path and stops before acquiring the managed Developer toolset. Vapor
+does not download, build, store, activate, upgrade, or remove Git. Player setup
+does not require Git. The Steam app root contains only the product launch and
+setup entry points.
 
 ## RustRover
 

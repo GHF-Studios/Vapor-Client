@@ -68,19 +68,9 @@ pub fn status_main() -> Result<(), String> {
             shell_arg(&app_control_runner(&vapor_home)),
             shell_arg(&vapor_home)
         );
-    } else if let Ok(super_root) = super_workspace_root() {
-        println!(
-            "  {} ide patch-rustrover --super-workspace {} --vapor-home {}",
-            shell_arg(&app_control_runner(&vapor_home)),
-            shell_arg(&super_root),
-            shell_arg(&vapor_home)
-        );
     } else {
-        println!(
-            "  {} ide patch-rustrover --super-workspace /path/to/SuperWorkspace --vapor-home {}",
-            shell_arg(&app_control_runner(&vapor_home)),
-            shell_arg(&vapor_home)
-        );
+        println!("  RustRover project settings are maintained by Developer setup");
+        println!("  vapor-installer ide repair refreshes the current SuperWorkspace settings");
     }
     Ok(())
 }
@@ -114,12 +104,12 @@ pub fn teardown_development_main() -> Result<(), String> {
 
 pub fn post_install_main() -> Result<(), String> {
     let vapor_home = resolve_vapor_home(arg_path("--vapor-home").or_else(candidate_vapor_home_from_exe))?;
-    write_vapor_home_anchor(&vapor_home)?;
+    let anchor = write_vapor_home_anchor(&vapor_home)?;
     println!("Post Install");
     println!();
     println!("Vapor home anchor");
     println!("  {VAPOR_HOME_ENV}={}", vapor_home.display());
-    println!("  {}", vapor_home_anchor_file().display());
+    println!("  {}", anchor.display());
     Ok(())
 }
 
@@ -189,12 +179,7 @@ pub fn create_superworkspace_at(
         shell_arg(&vapor_home)
     );
     println!("  clone only the source you want to work on");
-    println!(
-        "  {} ide patch-rustrover --super-workspace {} --vapor-home {}",
-        shell_arg(&app_control_runner(&vapor_home)),
-        shell_arg(&root),
-        shell_arg(&vapor_home)
-    );
+    println!("  RustRover project settings are maintained by Developer setup");
     Ok(())
 }
 
@@ -561,107 +546,28 @@ pub fn patch_rustrover_main() -> Result<(), String> {
     let super_root = super_workspace_root()?;
     let vapor_home = resolve_vapor_home(arg_path("--vapor-home"))?;
     let app_root = resolve_install_root()?;
-    let tools_root = user_data_root()?;
-    let rust = rust_status(&tools_root);
-    if !rust.ready {
-        return Err(format!(
-            "Vapor Rust/Cargo is not ready at {}\nmissing:\n  - {}\nrun: {} dev-env install --app-root {}",
-            rust.path.display(),
-            rust.missing.join("\n  - "),
-            shell_arg(&app_control_runner(&vapor_home)),
-            shell_arg(&vapor_home)
-        ));
+    let installer = app_control_runner(&vapor_home);
+    let status = Command::new(&installer)
+        .arg("ide")
+        .arg("repair")
+        .arg("--super-workspace")
+        .arg(&super_root)
+        .arg("--app-root")
+        .arg(&vapor_home)
+        .status()
+        .map_err(|error| {
+            format!(
+                "failed to start the shared RustRover repair command {}: {error}",
+                installer.display()
+            )
+        })?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "shared RustRover repair failed with {status}; no separate IDE patch was applied"
+        ))
     }
-    let rust_bin = rust.path;
-    let cargo = rust_bin.join(executable("cargo"));
-    let rustc = rust_bin.join(executable("rustc"));
-    let rustup = tools_root.join("rustup/bin").join(executable("rustup"));
-    let stdlib = rust_stdlib_source(&rustc)?;
-    let cargo_projects = discover_cargo_project_registrations(&super_root)?;
-    let run_configurations = rustrover_run_configurations();
-    let ide_runner = app_control_runner(&vapor_home);
-    if !is_executable(&ide_runner) {
-        return Err(format!(
-            "Vapor-home IDE runner is missing or not executable: {}\nrefresh the installed Vapor-home binaries from Vapor Client before patching RustRover",
-            ide_runner.display()
-        ));
-    }
-    let idea = super_root.join(".idea");
-    fs::create_dir_all(&idea).map_err(io("create IDE directory", &idea))?;
-    let toolchain_shim = install_rustrover_toolchain_shim(&idea, &vapor_home, &rust_bin, &rustup)?;
-
-    write(
-        &idea.join("cargoProjects.xml"),
-        &cargo_projects_xml(&cargo_projects),
-    )?;
-    write(
-        &idea.join("Loo-Cast-Repos.iml"),
-        &module_xml(&super_root, &cargo_projects),
-    )?;
-    write(
-        &idea.join("rust.xml"),
-        &rust_xml(&toolchain_shim.bin, &stdlib),
-    )?;
-    write(
-        &idea.join("vapor.xml"),
-        &vapor_xml(
-            &super_root,
-            &app_root,
-            &tools_root,
-            &rust_bin,
-            &stdlib,
-            &toolchain_shim,
-        ),
-    )?;
-    patch_workspace_xml(
-        &idea.join("workspace.xml"),
-        &cargo_projects_component(&cargo_projects),
-        &rust_workspace_component(&toolchain_shim.bin, &stdlib),
-        &run_manager_component(&run_configurations),
-    )?;
-    write_run_configurations(
-        &idea,
-        &super_root,
-        &app_root,
-        &vapor_home,
-        &tools_root,
-        &run_configurations,
-    )?;
-    let verification = verify_rustrover_setup(
-        &super_root,
-        &idea,
-        &vapor_home,
-        &toolchain_shim,
-        &cargo_projects,
-    )?;
-
-    println!("RustRover Setup");
-    println!();
-    println!("Super workspace: {}", super_root.display());
-    println!("Vapor home:        {}", vapor_home.display());
-    println!("Rust/Cargo bin:  {}", rust_bin.display());
-    println!("RustRover shim:  {}", toolchain_shim.bin.display());
-    println!("Stdlib source:   {}", stdlib.display());
-    println!("Cargo projects:  {}", cargo_projects.len());
-    println!("Run configs:     {}", run_configurations.len());
-    println!("Wrote:");
-    println!("  {}", idea.join("cargoProjects.xml").display());
-    println!("  {}", idea.join("Loo-Cast-Repos.iml").display());
-    println!("  {}", idea.join("rust.xml").display());
-    println!("  {}", idea.join("vapor.xml").display());
-    println!("  {}", toolchain_shim.bin.display());
-    println!("  {}", idea.join("workspace.xml").display());
-    println!("  {}", idea.join("runConfigurations").display());
-    println!();
-    println!("Verified:");
-    for check in verification {
-        println!("  - {check}");
-    }
-    println!();
-    println!(
-        "If RustRover still shows stale editor-only dependency errors, close RustRover, rerun this patcher from a terminal, then reopen and reload Cargo projects."
-    );
-    Ok(())
 }
 
 pub fn source_status_main() -> Result<(), String> {
