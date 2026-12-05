@@ -1,0 +1,396 @@
+name: Vapor managed build
+
+on:
+  workflow_dispatch:
+    inputs:
+      execution_target:
+        description: Where this run executes; local requires an online Vapor build runner
+        type: choice
+        options:
+          - github-hosted
+          - local-build
+        default: github-hosted
+        required: true
+      target_os:
+        description: Build for Linux, Windows, or both (relative to this Linux runner)
+        type: choice
+        options:
+          - current
+          - other
+          - both
+        default: both
+        required: true
+      validation:
+        description: Build and stage the selected target(s), or run the faster workspace checks
+        type: choice
+        options:
+          - candidate
+          - workspace-check
+        default: candidate
+      source_revision:
+        description: Optional exact 40-character Vapor-Client commit SHA to build instead of the selected ref
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vapor-local-cargo-build
+  cancel-in-progress: false
+
+jobs:
+  build-stage:
+    name: Vapor-managed ${{ inputs.target_os }} build (${{ inputs.execution_target }})
+    if: ${{ github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') }}
+    runs-on: ${{ inputs.execution_target == 'local-build' && fromJSON('["self-hosted","linux","x64","vapor-build"]') || 'ubuntu-22.04' }}
+    timeout-minutes: 180
+    steps:
+      - name: Show persistent cache volume
+        id: paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${XDG_DATA_HOME:-}" == /* ]]; then
+            user_data_root="$XDG_DATA_HOME/vapor"
+          else
+            user_data_root="$HOME/.local/share/vapor"
+          fi
+          echo "VAPOR_CI_USER_DATA_ROOT=$user_data_root" >> "$GITHUB_ENV"
+          echo "VAPOR_USER_DATA_ROOT=$user_data_root" >> "$GITHUB_ENV"
+          echo "user_data_root=$user_data_root" >> "$GITHUB_OUTPUT"
+          install -d "$user_data_root"
+          df -h "$HOME" "$user_data_root"
+          printf 'Vapor User Data: %s\n' "$user_data_root"
+
+      - name: Resolve Linux-runner target selection
+        id: target
+        shell: bash
+        env:
+          TARGET_OS: ${{ inputs.target_os }}
+        run: |
+          set -euo pipefail
+          case "$TARGET_OS" in
+            current) args='--target x86_64-unknown-linux-gnu' ;;
+            other) args='--target x86_64-pc-windows-gnullvm' ;;
+            both) args='--release-targets' ;;
+            *) echo "Unsupported target_os: $TARGET_OS" >&2; exit 2 ;;
+          esac
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+          echo "VAPOR_TARGET_OS=$TARGET_OS" >> "$GITHUB_ENV"
+          echo "Vapor build targets: $args"
+
+      - name: Download and verify the signed Linux Vapor setup
+        if: ${{ inputs.execution_target == 'github-hosted' }}
+        id: bootstrap
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import urllib.request
+
+          origin = "https://vapor.ghf-studios.site"
+          platform = "linux-x86_64"
+          key_id = "vapor-release-2026-11-24"
+          raw_key = bytes.fromhex("1e3ab22c2cf6cb7c67cf92ca5a9e242e8fc697c15ed04589da4cbd7ed1842a43")
+          endpoint = f"{origin}/api/updates/v1/vapor/stable/{platform}/latest.json"
+          with urllib.request.urlopen(endpoint, timeout=30) as response:
+              manifest_bytes = response.read(64 * 1024 + 1)
+          if len(manifest_bytes) > 64 * 1024:
+              raise SystemExit("release manifest exceeds the size limit")
+          with urllib.request.urlopen(endpoint + ".sig", timeout=30) as response:
+              signature_hex = response.read(256).decode("ascii").strip()
+          if not re.fullmatch(r"[0-9a-f]{128}", signature_hex):
+              raise SystemExit("release signature is malformed")
+
+          temp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          public_der = temp / "vapor-release-public.der"
+          manifest_path = temp / "vapor-release-manifest.json"
+          signature_path = temp / "vapor-release-manifest.sig"
+          public_der.write_bytes(bytes.fromhex("302a300506032b6570032100") + raw_key)
+          manifest_path.write_bytes(manifest_bytes)
+          signature_path.write_bytes(bytes.fromhex(signature_hex))
+          subprocess.run([
+              "openssl", "pkeyutl", "-verify", "-pubin", "-keyform", "DER",
+              "-inkey", str(public_der), "-rawin", "-in", str(manifest_path),
+              "-sigfile", str(signature_path),
+          ], check=True, stdout=subprocess.DEVNULL)
+
+          manifest = json.loads(manifest_bytes)
+          if manifest.get("key_id") != key_id or manifest.get("channel") != "stable" or manifest.get("platform") != platform:
+              raise SystemExit("manifest does not match the pinned stable Linux release")
+          version = manifest.get("version")
+          if not isinstance(version, str) or not re.fullmatch(r"0\.5\.0-pre-alpha-(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version):
+              raise SystemExit("stable bootstrap version violates the pinned pre-alpha SemVer policy")
+          setup = manifest.get("setup")
+          if not isinstance(setup, dict):
+              raise SystemExit("signed manifest has no setup payload")
+          expected_url = f"{origin}/api/updates/v1/vapor/releases/{version}/{platform}/vapor-setup"
+          setup_url, setup_size, setup_digest = setup.get("url"), setup.get("size"), setup.get("sha256")
+          if setup_url != expected_url or not isinstance(setup_size, int) or not 0 < setup_size <= 512 * 1024 * 1024:
+              raise SystemExit("setup payload identity or size is invalid")
+          if not isinstance(setup_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", setup_digest):
+              raise SystemExit("setup payload digest is invalid")
+
+          with urllib.request.urlopen(setup_url, timeout=300) as response:
+              setup_bytes = response.read(setup_size + 1)
+          if len(setup_bytes) != setup_size or hashlib.sha256(setup_bytes).hexdigest() != setup_digest:
+              raise SystemExit("setup payload does not match its signed size and digest")
+          setup_path = temp / "vapor-setup"
+          setup_path.write_bytes(setup_bytes)
+          setup_path.chmod(0o700)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"VAPOR_SETUP={setup_path}\n")
+              env.write(f"VAPOR_BOOTSTRAP_VERSION={version}\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={version}\n")
+          PY
+
+      - name: Install or refresh the signed Vapor App Instance
+        if: ${{ inputs.execution_target == 'github-hosted' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          install_output="$("$VAPOR_SETUP" install --channel stable 2>&1)" || {
+            printf '%s\n' "$install_output" >&2
+            exit 1
+          }
+          printf '%s\n' "$install_output"
+          vapor_home="$(VAPOR_INSTALL_OUTPUT="$install_output" python3 - "$VAPOR_BOOTSTRAP_VERSION" <<'PY'
+          import os
+          import re
+          import sys
+          text = os.environ["VAPOR_INSTALL_OUTPUT"]
+          version = re.escape(sys.argv[1])
+          match = re.search(rf"^Vapor {version} is active from (.+) \(stable / linux-x86_64\)\.?$", text, re.MULTILINE)
+          if match is None:
+              raise SystemExit("setup did not report the expected verified stable App Instance")
+          print(match.group(1))
+          PY
+          )"
+          vapor_bin="$vapor_home/bin/x86_64-unknown-linux-gnu"
+          test -x "$vapor_bin/vapor"
+          test -x "$vapor_bin/vapor-installer"
+          echo "VAPOR_HOME=$vapor_home" >> "$GITHUB_ENV"
+          echo "$vapor_bin" >> "$GITHUB_PATH"
+          echo "VAPOR_RELEASE_CLI=$vapor_bin/vapor" >> "$GITHUB_ENV"
+
+      - name: Reuse the installed Vapor Developer environment
+        if: ${{ inputs.execution_target == 'local-build' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${XDG_DATA_HOME:-}" == /* ]]; then
+            user_data_root="$XDG_DATA_HOME/vapor"
+          else
+            user_data_root="$HOME/.local/share/vapor"
+          fi
+          active_version_file="$user_data_root/apps/vapor/active.version"
+          if [[ ! -f "$active_version_file" ]]; then
+            echo 'No standalone Vapor App Instance is installed for this runner account. Repair Developer setup in Vapor, then retry.' >&2
+            exit 1
+          fi
+          active_version="$(<"$active_version_file")"
+          [[ "$active_version" =~ ^[0-9A-Za-z][0-9A-Za-z.+-]*$ ]]
+          vapor_home="$user_data_root/apps/vapor/releases/$active_version"
+          vapor_bin="$vapor_home/bin/x86_64-unknown-linux-gnu"
+          vapor_cli="$vapor_bin/vapor"
+          if [[ ! -x "$vapor_cli" ]]; then
+            echo "The active Vapor App Instance is incomplete: $vapor_cli is missing. Repair Developer setup in Vapor, then retry." >&2
+            exit 1
+          fi
+          test -x "$vapor_bin/vapor-installer"
+          metadata="$RUNNER_TEMP/vapor-local-metadata.json"
+          VAPOR_HOME="$vapor_home" VAPOR_USER_DATA_ROOT="$user_data_root" \
+            "$vapor_cli" metadata --format json > "$metadata"
+          python3 - "$metadata" <<'PY'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as source:
+              report = json.load(source)
+          tools = report.get("app_local_tools", {})
+          if tools.get("complete") is not True:
+              raise SystemExit("The existing Vapor-managed build toolchain is incomplete; repair Developer setup in Vapor, then retry.")
+          PY
+          echo "VAPOR_HOME=$vapor_home" >> "$GITHUB_ENV"
+          echo "VAPOR_USER_DATA_ROOT=$user_data_root" >> "$GITHUB_ENV"
+          echo "VAPOR_RELEASE_CLI=$vapor_cli" >> "$GITHUB_ENV"
+          echo "Vapor Developer setup: $vapor_home"
+
+      - name: Provision the full Vapor-managed Developer environment
+        if: ${{ inputs.execution_target == 'github-hosted' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" dev-env install
+          "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --app-root "$VAPOR_HOME"
+          "$VAPOR_RELEASE_CLI" --help >/dev/null
+
+      - name: Resolve the exact Client revision through Vapor's system-Git provider
+        shell: bash
+        env:
+          VAPOR_CLIENT_REVISION: ${{ inputs.source_revision || github.sha }}
+          VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          export GIT_CONFIG_COUNT=2
+          export GIT_CONFIG_KEY_0=credential.https://github.com.useHttpPath
+          export GIT_CONFIG_VALUE_0=true
+          helper="$RUNNER_TEMP/vapor-git-credential"
+          cat > "$helper" <<'SH'
+          #!/bin/sh
+          protocol= host= path=
+          while IFS= read -r line; do
+            case "$line" in
+              protocol=*) protocol=${line#protocol=} ;;
+              host=*) host=${line#host=} ;;
+              path=*) path=${line#path=} ;;
+            esac
+          done
+          case "$protocol:$host:$path" in
+            https:github.com:GHF-Studios/*) printf 'username=x-access-token\npassword=%s\n' "$VAPOR_SOURCE_READ_TOKEN" ;;
+          esac
+          SH
+          chmod 0700 "$helper"
+          export GIT_CONFIG_KEY_1=credential.helper
+          export GIT_CONFIG_VALUE_1="!$helper"
+          sources="$HOME/Vapor/sources/.github-actions"
+          mkdir -p "$sources"
+          [[ "$VAPOR_CLIENT_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          sync_source() {
+            name="$1" remote="$2" revision="$3" destination="$sources/$1"
+            if [[ ! -d "$destination/.git" ]]; then
+              "$VAPOR_RELEASE_CLI" provider git run -- clone --no-tags --no-checkout --single-branch --branch main "$remote" "$destination"
+            fi
+            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" fetch --no-tags --depth=1 origin "$revision"
+            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" checkout --detach "$revision"
+            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" reset --hard "$revision"
+            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" clean -fdx
+            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" submodule sync --recursive
+            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" submodule update --init --recursive --depth=1
+          }
+          sync_source Vapor-Client https://github.com/GHF-Studios/Vapor-Client.git "$VAPOR_CLIENT_REVISION"
+          echo "VAPOR_CI_CLIENT_SOURCE=$sources/Vapor-Client" >> "$GITHUB_ENV"
+
+      - name: Check release workspaces through Vapor
+        if: ${{ inputs.validation == 'workspace-check' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint; do
+            workspace="$VAPOR_CI_CLIENT_SOURCE/$name"
+            test -f "$workspace/Cargo.toml"
+            "$VAPOR_RELEASE_CLI" sdk --workspace "$workspace" check
+          done
+
+      - name: Build and stage release targets through Vapor
+        if: ${{ inputs.validation != 'workspace-check' }}
+        shell: bash
+        env:
+          VAPOR_DISTRIBUTION_JOB: steam-release-v1
+        run: |
+          set -euo pipefail
+          cd "$VAPOR_CI_CLIENT_SOURCE"
+          read -r -a target_args <<< '${{ steps.target.outputs.args }}'
+          VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
+          VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root stage-standalone "${target_args[@]}"
+          stage="$VAPOR_CI_USER_DATA_ROOT/output/standalone/release"
+          test -d "$stage"
+          echo "VAPOR_STAGED_ROOT=$stage" >> "$GITHUB_ENV"
+          du -sh "$VAPOR_CI_USER_DATA_ROOT" "$stage"
+
+      - name: Upload staged output for inspection
+        if: ${{ inputs.validation != 'workspace-check' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: vapor-stage-${{ inputs.target_os }}-${{ inputs.source_revision || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.paths.outputs.user_data_root }}/output/standalone/release/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Remove temporary bootstrap credentials and setup payload
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f -- "$RUNNER_TEMP/vapor-git-credential" "$RUNNER_TEMP/vapor-setup" \
+            "$RUNNER_TEMP/vapor-release-public.der" "$RUNNER_TEMP/vapor-release-manifest.json" \
+            "$RUNNER_TEMP/vapor-release-manifest.sig"
+
+  linux-native-smoke:
+    name: Native Linux setup smoke
+    if: ${{ inputs.validation != 'workspace-check' && (inputs.target_os == 'current' || inputs.target_os == 'both') }}
+    needs: build-stage
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download staged candidate
+        uses: actions/download-artifact@v8
+        with:
+          name: vapor-stage-${{ inputs.target_os }}-${{ inputs.source_revision || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vapor-stage
+
+      - name: Run sidecar-free setup help on native Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/vapor-stage/bin/x86_64-unknown-linux-gnu/vapor-setup"
+          test -f "$source"
+          smoke="$RUNNER_TEMP/vapor-linux-native-smoke"
+          home="$RUNNER_TEMP/vapor-linux-native-home"
+          mkdir -p "$smoke" "$home"
+          install -m 0755 "$source" "$smoke/vapor-setup"
+          mapfile -t siblings < <(find "$smoke" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
+          [[ "${#siblings[@]}" -eq 1 && "${siblings[0]}" == vapor-setup ]]
+          (
+            cd "$smoke"
+            env -i PATH=/usr/bin:/bin HOME="$home" \
+              XDG_DATA_HOME="$home/.local/share" XDG_CONFIG_HOME="$home/.config" \
+              XDG_CACHE_HOME="$home/.cache" ./vapor-setup --help
+          )
+
+  windows-native-smoke:
+    name: Native Windows setup smoke
+    if: ${{ inputs.validation != 'workspace-check' && (inputs.target_os == 'other' || inputs.target_os == 'both') }}
+    needs: build-stage
+    runs-on: windows-2022
+    steps:
+      - name: Download staged candidate
+        uses: actions/download-artifact@v8
+        with:
+          name: vapor-stage-${{ inputs.target_os }}-${{ inputs.source_revision || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}\vapor-stage
+
+      - name: Run sidecar-free setup help on native Windows
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP 'vapor-stage\bin\x86_64-pc-windows-gnullvm\vapor-setup.exe'
+          if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+            throw "Staged Windows vapor-setup.exe is missing: $source"
+          }
+          $smoke = Join-Path $env:RUNNER_TEMP 'vapor-windows-native-smoke'
+          New-Item -ItemType Directory -Path $smoke | Out-Null
+          $setup = Join-Path $smoke 'vapor-setup.exe'
+          Copy-Item -LiteralPath $source -Destination $setup
+          $siblings = @(Get-ChildItem -LiteralPath $smoke -Force)
+          if ($siblings.Count -ne 1 -or $siblings[0].Name -ne 'vapor-setup.exe') {
+            throw "Unexpected sidecars in setup smoke directory: $($siblings.Name -join ', ')"
+          }
+          $oldPath = $env:PATH
+          try {
+            $env:PATH = Join-Path $env:SystemRoot 'System32'
+            $process = Start-Process -FilePath $setup -ArgumentList '--help' -Wait -PassThru -NoNewWindow -WorkingDirectory $smoke
+          }
+          finally {
+            $env:PATH = $oldPath
+          }
+          if ($process.ExitCode -ne 0) {
+            throw "Native Windows setup smoke failed with exit $($process.ExitCode)."
+          }
