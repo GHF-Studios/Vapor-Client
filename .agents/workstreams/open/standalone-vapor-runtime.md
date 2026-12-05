@@ -1,5 +1,429 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — system Git pivot and Developer setup — 2026-12-06
+
+- Git is a host prerequisite for Developer setup. Vapor detects compatible
+  system Git (minimum 2.30.0); if absent or too old, setup reports host package
+  manager guidance. Vapor does not build, download, bundle, activate, upgrade,
+  or uninstall Git. System package changes remain operator/OS-owned.
+- The managed-Git build, MinGit acquisition, release payload, and Git-only
+  cache/runtime work are retired. Their code, signed release production path,
+  and exact Git-only local cache were removed. The small legacy private-Git
+  cleanup remains so uninstall can remove copies made by older Vapor versions;
+  it never targets system Git. Cargo/Rust caches were preserved.
+- At the prior source checkpoint, Vapor built incrementally and staged the
+  standalone release output. Its `provider git status` reported `/usr/bin/git`
+  2.56.0 ready, and Developer setup inspection reported managed Rust/Cargo,
+  target/linker pairs, Tracy, and SteamCMD ready. OpenSSH was absent, and the
+  source inventory reported three nested Platform repo pins differing from
+  their parent pins. The runner was registered and online at that checkpoint;
+  see the live-state correction below for its current status.
+- The portable setup profile now exports the observed source/submodule pins,
+  excluding dirty contents and credentials; it explicitly marks Cargo outputs
+  non-transferable. This is a local export, not a clean-machine restore proof.
+- Vapor-managed `sdk test` passed across the complete Vapor workspace after the
+  pivot: 227 `vapor_core` tests passed, with all other workspace unit and doc
+  tests also passing. The first run exposed a wording mismatch in the missing-
+  Git guidance; it now clearly says “Install Git (`git`)” and the cached rerun
+  passed. Existing unrelated compiler warnings remain.
+- The old managed-Git inventory, source-build, redistribution, and MinGit
+  research checkpoints below are historical evidence only. They are not open
+  tasks or release gates. The stable release still needs the ordinary Linux
+  and Windows parity gates before publication; Windows cannot be inspected from
+  this Linux session, so no Windows readiness or cross-platform recovery claim
+  is made.
+- Audit confirmed there is no active Git builder, MinGit acquisition path, Git
+  release-payload producer, or Git-only cache/runtime left in the code path.
+  The remaining legacy manifest/schema readers preserve compatibility with
+  already published releases; uninstall cleanup only removes a prior
+  Vapor-managed Git copy. The stable-release bootstrap still selects the host
+  runner's Git for its older published CLI, without bundling or provisioning it.
+- Next setup work stays on the broader recovery bracket: continue Linux
+  recovery validation, close the OpenSSH/source-pin gaps, and verify the shared
+  RustRover reconciliation path. Keep the established Linux layout; do not move
+  or delete user data or broad Cargo caches.
+
+## Live-state correction — 2026-12-06
+
+- The older overview's “Git missing / immediate blocker” is superseded. Git is
+  now an explicit system prerequisite, the source pivot is recorded above, and
+  Vapor issue #4 is closed and retitled as retired history. Do not resume the
+  managed-Git build, MinGit, payload, or licensing work.
+- The installed Steam-depot `vapor` and `vapor-installer` are older than the
+  dirty source checkout. `vapor-installer status` reports the Steam app root,
+  Vapor User Data, SteamCMD, Rust/Cargo 1.97.0, and Zig as ready. The installed
+  `vapor` provider status reports `/usr/bin/git` ready from `PATH`; metadata
+  reports Developer tools ready and selects only the `Vapor` Core submodule as
+  its active workspace (17 Cargo packages). It does not expose detailed
+  OpenSSH or Actions lifecycle state, and its command list lacks the newer
+  Actions surface.
+- The installed source status selects the Core submodule, reports one Cargo
+  workspace, zero registered Vapor projects, and 18 saved sources. Its list
+  includes `/home/leslieghf/Vapor` and the Platform parent as “unavailable
+  source,” while the Client parent is identified as `loo-cast`; Core and nested
+  submodules are listed separately. Vapor's report-only `source repair` says
+  there are no metadata repairs to apply. Treat the mismatch as an unresolved
+  question about how the current CLI represents the whole Superworkspace, not
+  as proof of corrupt metadata or a reason to relocate checkouts.
+- `vapor validate` was attempted through the installed CLI but requires the
+  interactive Vapor shell, so no current validation result was obtained.
+- GitHub currently lists `vapor-linux-x64-host` as registered and **Idle** with
+  `self-hosted`, `Linux`, `X64`, and `vapor-build` labels. Registration is live;
+  this does not prove a job run or complete enable/disable/remove lifecycle.
+- The local Client superworkspace is on
+  `codex/local-cargo-runner-and-storagebox-2026-12-03` with authored changes
+  across the parent and nested repositories. Preserve those changes; this is
+  not a clean-tree or persistent-`dev` snapshot. Windows remains uninspected in
+  this Linux session, and portable restore is still not proven on a clean host.
+- The old overview called shared snapshots parked, but the live workstream
+  registry still marks `shared-vapor-build-snapshots` as an active component
+  of the integrated program. It is separate from the immediate Player install
+  gate; keep its actual status distinct from setup recovery.
+- Current next step: use the supported Vapor workflow to bring the local app
+  onto a build that can inspect the current Developer/source/provider state,
+  then continue Linux recovery checks without moving data or rebuilding clean
+  profiles. Keep Windows validation explicitly open for when that OS is
+  available.
+
+## Historical checkpoints (superseded by the current checkpoint above)
+
+## OpenSSH signed release transport checkpoint — 2026-12-05
+
+- Updated the Platform receiver for the signed OpenSSH asset trio: all three
+  files must be present, then the publisher verifies manifest signatures and
+  hashes. Focused tests cover complete and partial trios. Git assets are not
+  part of the current release contract.
+- No release, publication, or deployment occurred in this checkpoint.
+
+## Standalone package completeness checkpoint — 2026-12-05
+
+- The standalone release packager previously accepted Linux and Windows
+  archives without `vapor-steam-provider[.exe]`, although the app manifest,
+  distribution contract, and standalone updater require that provider. Added
+  it to both platform package gates so an incomplete app cannot become a
+  signed release candidate.
+- Added behavioral packaging checks for both targets. They failed before the
+  change because packaging succeeded without the provider, then passed after
+  the required-file gate was fixed. No Cargo build, release, publication,
+  deployment, role change, or data movement occurred.
+- Separate Platform publisher source already contains fixes for the observed
+  embedded-Python syntax failure and for preserving the incoming archive on
+  stdin; its focused syntax, receiver-stream, and manifest/publish tests passed
+  locally. Those Platform changes were already present and dirty before this
+  checkpoint; they were not edited here and remain unpublished.
+- Re-ran the Vapor-owned Git checks against the existing canonical cache: the
+  Linux Git 2.56.1 candidate is still a cache hit (25,409,663-byte payload,
+  68,682,713-byte source bundle), and the pinned Windows MinGit 2.56.1.windows.1
+  archive still hashes to `4a92850b…dfeafd`. MinGit remains inventory-only;
+  neither platform's provider was activated. The Linux candidate explicitly
+  remains ineligible for redistribution while its component/source/license
+  attribution is incomplete. A sandboxed runtime-dependency probe was blocked
+  by the sandbox; the same Vapor-managed cache check passed when escalated, so
+  no Git rebuild occurred.
+- Next: resolve Git's signed-release payload gate using the pinned Git/MinGit
+  sources and per-component attribution; do not activate or publish the
+  existing Linux candidate until its stated redistribution gate is cleared.
+
+
+## Player-role build bootstrap checkpoint — 2026-12-05
+
+- Rechecked the installed app through `vapor-installer`: it is still Player.
+  Managed Rust 1.97.0, both GNU target/linker pairs, SteamCMD, and Tracy report
+  ready; managed Git and OpenSSH are missing; the source graph is incomplete.
+- Revalidated the Linux Git candidate using `vapor sdk git build`. It reused
+  the existing cache entry `7b7c34dcc2f7b7d9a186a10b01cd67f1d18a87837662c85b339c9c969fb792a4`
+  (Git 2.56.1, static musl payload, 25,409,663 bytes; exact source bundle,
+  68,682,713 bytes). It remains cache-only and ineligible for redistribution.
+- `vapor source status`, `vapor source list`, the interactive Vapor shell, and
+  `vapor root build --project vapor-cli --host-only` all correctly refuse to
+  run in Player mode. No raw Cargo command or role-state bypass was used, so
+  the current source cannot yet be built/tested through the supported local
+  Developer workflow.
+- The source documents and tests a build-only release profile for Player, but
+  even `vapor root build --release --project vapor-cli --host-only` was refused
+  by the installed 0.1.1 Client service with the same Developer-role message.
+  The managed release target cache already exists, so this is not a missing
+  build-cache problem; the installed bootstrap/service is older than the source
+  contract or otherwise not exposing that build-only path.
+- Vapor's explicit Git-provider command reported no linked or managed Git.
+  The cached candidate was used only as a temporary explicit provider for
+  read-only checkout/submodule inspection; no provider link or managed
+  installation was persisted. Existing dirty root/submodule changes remain
+  untouched. Disk has about 38 GiB free; no cache/data cleanup ran.
+- **Next:** update the local bootstrap to a currently published compatible
+  Vapor build or establish the already documented Vapor-owned source-bootstrap
+  path. Then provision managed Git and enter Developer mode before attempting
+  source tests/builds. Keep the release signing/distribution gate separate from
+  local setup acquisition; preserve both Linux and Windows implementation
+  paths and do not publish one platform alone.
+
+## Portable Developer setup profile — 2026-12-04
+
+- `vapor setup export --portable` now emits a host-independent desired-state
+  profile distinct from the host-path diagnostic inventory. It records
+  relative source paths and exact committed repository/submodule pins, managed
+  tool versions, role/capability state, and cache presence without exporting
+  absolute roots or secrets. Dirty source contents are intentionally omitted;
+  Cargo outputs are marked non-transferable.
+- Missing, unsafe, or untrusted root pins remain reportable but prevent the
+  profile from claiming source completeness. Local inventory export remains
+  available for machine-specific diagnostics.
+- Added `vapor setup restore --profile PATH [--super-workspace PATH]` for
+  validated Developer profiles. It provisions the managed Developer toolchain,
+  restores only missing roots at exact commits via Vapor-managed Git, verifies
+  recursive submodule pins, registers source state, and reconciles RustRover
+  project files. Existing trees are preserved unchanged; host credentials and
+  runner registration are not copied.
+- Vapor-managed Linux format and full tests passed for Vapor Core. Vapor-CLI
+  format and its 29-test workspace suite passed. End-to-end restore remains
+  unverified because managed Git and Developer tools are absent in the current
+  local setup. No clean build, data move or deletion, runner registration,
+  publication, or deployment occurred. Windows-native setup and runner checks
+  remain unverified.
+
+## Installer and RustRover lifecycle — 2026-12-04
+
+- Developer setup now reconciles RustRover project settings after the managed
+  toolchain is ready. `vapor-installer ide repair` and the compatibility alias
+  use Core's reconciler; source clone refreshes the same settings. The
+  first-time global configuration guide is `docs/rustrover-setup.md`.
+- Ordinary app uninstall checks for a registered local Actions runner and
+  stops it through the installed Vapor CLI before Core removes runtime files.
+  A stop failure cancels uninstall. Authorization-only state does not trigger
+  the stop; runner registration and payload remain in preserved User Data.
+- Vapor-managed Installer format, tests (18 Installer, 7 UI), and incremental
+  build pass. No clean build, data removal, publish, or deploy occurred.
+- Still open: portable setup restore, native Windows inventory and runner
+  task verification, cross-host local workflow, and paired release validation.
+- The setup inventory now queries the Windows `Vapor Actions Runner` task
+  read-only, with an explicit unknown result if PowerShell cannot inspect it.
+  Linux managed Vapor tests and incremental build pass; native Windows
+  behavior remains unverified.
+
+## RustRover setup checkpoint — 2026-12-04
+
+- RustRover now belongs to the same Developer setup lifecycle. Installer setup
+  reconciles the canonical Superworkspace's `.idea/workspace.xml`, `.idea/vcs.xml`,
+  and supported `.run/Vapor` configurations after the Vapor-managed toolchain
+  is ready. Source clones into a Developer Superworkspace refresh those files.
+- The explicit `vapor-installer ide repair [--super-workspace PATH]` operation
+  uses Core's existing reconciler; `ide patch-rustrover` remains a compatibility
+  alias instead of a second implementation.
+- Added `docs/rustrover-setup.md` for first-time global preferences and the
+  managed Rust/Cargo locations. Vapor deliberately leaves RustRover's global
+  settings directory untouched; project-level files hold Vapor's toolchain and
+  environment configuration. Linux Installer tests pass (15 Installer, 7 UI);
+  native Windows behavior is still unverified.
+
+## Unified setup/repair lifecycle checkpoint — 2026-12-04
+
+- Treat this as a required sub-goal, not a UX polish item: Vapor Setup/Manager
+  must present one coherent install, repair, role promotion/demotion, and
+  uninstall experience. CLI, GUI, and installer/bootstrap are entrypoints into
+  the same Core-owned operations and state model.
+- Core Developer reconciliation is shared, and Installer role promotion and
+  setup use the same Developer setup boundary. The earlier split-brain status
+  issue is fixed: Installer and GUI status now render Core's managed inventory
+  against the selected canonical User Data root. Repair and ordinary app
+  uninstall now use the same Installer facade in CLI and GUI.
+- Current source-built Vapor setup inventory: role Developer; Rust 1.97.0,
+  rust-analyzer, Linux and Windows GNU targets/linkers, SteamCMD and Tracy are
+  ready. Vapor-managed Git and OpenSSH are missing; source graph is incomplete
+  (6 known roots, some absent from the graph). Git cannot be silently replaced
+  by ambient Git. The local Actions runner payload is present but no runner is
+  registered. `actions enable-runner` correctly refused because the complete
+  Developer readiness gate is not met.
+- The Installer's `dev-env status --app-root` diagnostic now reads the same
+  Core `inspect_developer_setup` inventory as Vapor CLI, using the explicit
+  installation to resolve canonical User Data. A stale app-local report that
+  contradicted the actual managed tool locations is removed. Vapor-managed
+  Installer CLI and GUI now share one status formatter over that inventory.
+  Vapor-managed Installer tests passed (12 unit tests plus 6 UI tests),
+  formatting passed, and the incremental development build passed. A live run
+  against the active `.1.1` release root now reports installed shared tools as
+  ready and Git/OpenSSH as missing.
+- Developer teardown now stops the optional local runner before removing
+  tools, records the Player role, and leaves source checkouts and Cargo targets
+  intact. GUI exposes Developer-tool removal as an explicit action. Continue
+  validating that role transitions and data-removal scopes are presented
+  consistently before treating the whole setup lifecycle as complete.
+- The Runner payload installer was exercised through the source-built Vapor
+  CLI and successfully verified/extracted the actual 2.338.2 archive. This is
+  local installation only; runner registration/start did not occur.
+- Vapor-managed Linux dev builds passed for CLI, Client service, and Installer.
+  Disk currently has about 44 GiB free. No clean/release build, source/cache
+  deletion, runner registration, publication, or deployment occurred.
+
+## Consolidation checkpoint — 2026-12-04 (latest)
+
+- The active goal remains end-to-end recovery of the Developer setup across
+  Linux and Windows, with the established Linux layout as the reference and
+  no unnecessary clean builds. Keep `~/Vapor/sources`, XDG
+  `~/.local/share/vapor`, and the separate small `~/Vapor/user-data` tree;
+  do not migrate or flatten them. Windows roots stay provisional until its
+  actual installation is inventoried.
+- The dirty recovery-profile implementation now records registered source
+  roots and recursive submodule pins, marks missing/external roots incomplete,
+  and omits local/unknown remote URLs. Its portable restore command is now
+  implemented but not yet exercised end to end because the current local
+  installation is missing Developer tools and managed Git. Absolute local
+  paths and partial tool and runner metadata remain intentionally host-local.
+- `vapor-installer role promote developer` now uses the same Installer setup
+  boundary as `dev-env install`: Player prerequisites first, Developer
+  reconciliation second. Sequence and failure-short-circuit tests pass via
+  Vapor-managed test. The code review found no important issue. GUI still adds
+  its PATH/machine integration before invoking the same Core reconciler.
+- Developer teardown now disables the optional Actions runner through the
+  installed Vapor CLI before removing Rust/Cargo/Git/toolchain paths. It keeps
+  the runner registration and payload for later re-enable; when Actions state
+  exists but the CLI is missing or shutdown fails, teardown refuses to remove
+  its prerequisites. Vapor-managed formatting and Installer tests pass with
+  the new ordering and failure-short-circuit cases.
+- Linux managed `fmt` and Installer tests passed incrementally. No clean build,
+  cache deletion, path move, runner enrollment, publication, or deployment ran.
+- The local Actions workflow still executes only on Linux (Bash, Linux
+  labels/paths). Windows lifecycle code exists but lacks a Windows workflow
+  adapter and native proof. The restore executor has no successful network
+  restore proof yet.
+  Vapor-managed Git provider is implemented, but no signed payload can be
+  shipped: Linux licensing/attribution review is incomplete, and Windows
+  MinGit lacks an activation-ready payload and complete source/notices mapping.
+  Tracy is also incomplete. Do not silently use ambient Git.
+- Integrated dependency order: unblock managed Git/Tracy; exercise portable
+  restore on a disposable target; finish lifecycle teardown and prove Linux
+  runner lifecycle;
+  inventory Windows before changing paths or implementing its workflow
+  adapter; run native parity checks on both OSes; then prepare a paired-gate
+  release candidate. The existing managed targets/output remain the cache
+  source of truth.
+
+## Developer setup recovery checkpoint — 2026-12-04 (previous)
+
+- The active recovery plan is
+  `docs/superpowers/plans/2026-12-04-vapor-developer-setup-recovery.md`.
+  Linux keeps its established `~/Vapor/sources`, XDG managed data, and
+  separate small `~/Vapor/user-data` tree. Existing source/data/build roots
+  remain untouched; no clean build or cache deletion was run.
+- Vapor-managed `toolchain install` repaired the Linux linker. Managed status
+  now confirms pinned Rust/Cargo, Rust Analyzer, Linux and Windows GNU targets
+  and matching linkers, and SteamCMD. Git and Tracy are still missing. Do not
+  use ambient system Git or an unverified payload as a fallback.
+- A separate read-only review found `vapor-installer dev-env install`
+  reconciles Developer tools but does not persist the Developer role;
+  `dev-env uninstall` removes those tools but leaves the role as Developer.
+  The intended fix is a shared idempotent Core ensure-Developer operation
+  (reconcile and verify before persisting), while keeping explicit
+  `role promote` strict. Teardown must demote before deleting tools and preserve
+  sources/Cargo build targets. This implementation has not started yet.
+- The current source test/build entrypoint is blocked: the stable feed lacks a
+  signed Git payload, Tracy is not installed, the installed `.1.1` shell cannot
+  parse the current `developer` role, and the source-built shell refuses its
+  task graph while Developer readiness is incomplete. Latest setup-profile
+  linker inventory changes are therefore unverified. No raw Cargo command was
+  used to build or test.
+- Windows-native layout, setup/repair, runner lifecycle, and release payload
+  checks remain unverified. No runner was registered, release published, or
+  machine data moved/deleted.
+- Immediate order: solve the Vapor-owned Git distribution/acquisition blocker
+  (including provenance/licensing and Windows activation); restore the managed
+  incremental build/test path; implement and validate shared role setup/repair
+  and teardown; connect runner stop before cleanup; run native Windows parity;
+  only then consider a candidate gated on Linux and Windows.
+
+## Developer setup recovery checkpoint (2026-12-04)
+
+- The recovery design and dependency plan are recorded at
+  `docs/superpowers/specs/2026-12-04-vapor-developer-setup-recovery-design.md`
+  and `docs/superpowers/plans/2026-12-04-vapor-developer-setup-recovery.md`.
+  The Linux source layout remains `~/Vapor/sources`; managed data remains in
+  XDG `~/.local/share/vapor`; the separate small `~/Vapor/user-data` tree is
+  preserved. Windows source and LocalAppData roots are represented in the
+  shared resolver but still need native verification.
+- Read-only setup inventory and secret-free recovery-profile export are
+  implemented in Vapor Core/CLI. Export records reproducible pins and managed
+  state; it is not an import/restore operation.
+- Runner lifecycle hardening and the Linux workflow are in source, but the
+  runner is not registered, local Windows dispatch is missing, Windows native
+  service/task behavior is unverified, and Developer teardown/full erase do
+  not yet coordinate with an enabled listener. Do not describe the local
+  Actions bridge as operational until those lifecycle and native-host gates
+  pass.
+- Vapor-managed Linux formatting and the full Vapor workspace test suite pass.
+  The suite first reproduced an absolute Windows path mismatch; all three CMD
+  entrypoints now normalize forward slashes before validating an override.
+  Native Windows testing is still required. No clean build, data migration,
+  cache deletion, release, or publication occurred. Approximately 49 GiB
+  remains free on the Linux development filesystem.
+
+## Actions dispatch bridge boundary — 2026-12-04
+
+GitHub Actions is a dispatch and status layer. Vapor remains the execution
+owner: source checkout, provider/tool selection, checks, builds, and persistent
+Cargo output all go through Vapor's existing local task graph. A self-hosted
+runner is an optional listener managed by Vapor, not another Developer
+toolchain. Runner files and authorization live in a separate Vapor User Data
+area; remove the bridge without removing Developer tools, source trees, or
+Cargo targets.
+
+A private GitHub App `Vapor Actions Bridge` has been created with Device Flow,
+no webhook, and only mandatory Metadata read plus repository Administration
+write permission. The owner installed it only on `GHF-Studios/Vapor-Client`.
+No device authorization has been completed, and no runner registration token
+has been requested. Implement local enable/disable/removal for Linux and
+Windows before registering the developer machine or relying on the local
+workflow.
+
+## Explicit local-build and cross-platform CI direction — 2026-12-04
+
+- Keep the task graph fixed and expose two independent per-run choices:
+  execution location (`github-hosted` by default, or explicit `local-build`)
+  and target OS (`current`, `other`, or `both`, relative to the runner). Linux
+  and Windows cross-compilation are both intended; macOS is out of scope.
+  Local mode is not a permanent setting and must not silently fall back to a
+  hosted runner. Do not create a tag name for every scenario.
+- CI must follow the actual repository graph: start from the exact
+  Vapor-Client root revision, honor its pinned `.gitmodules` graph recursively,
+  and build the declared root product through Vapor. Do not treat each
+  submodule as an unrelated checkout/workflow or bypass Vapor-managed
+  Git/Cargo.
+- Cross-compilation only establishes that a target payload was built. Release
+  acceptance still requires native Linux and Windows runtime/install
+  validation for their respective payloads. Signing/publication/deployment
+  depends on both target-native validations, regardless of where compilation
+  ran or which cross-target toolchain produced the payload.
+- Target-native checks can run on a matching physical host, a full VM running
+  the target OS, or a native hosted runner. A container sharing the host kernel
+  is not cross-OS runtime proof. A local `both` request must arrange both native
+  environments or fail the missing platform gate.
+- Current evidence: `.github/workflows/vapor-stable-release.yml` builds/stages
+  both targets from Windows (including Windows-to-Linux cross-compilation) and
+  packages both archives on Ubuntu, but its full setup-install smoke is
+  Windows-only and runs after publication. The local workflow now exposes
+  hosted/local execution and current/other/both targets on its Linux runner,
+  covering Linux-to-Windows cross-compilation. Its local runner is not
+  registered yet and is currently Linux-only. Each selected target's exact
+  staged artifact is handed to a matching native GitHub-hosted runner; these
+  jobs do not rebuild. They run only a sidecar-free setup `--help` startup
+  smoke, not a full setup/install test. The stable release workflow still lacks
+  pre-publication native install validation on both OSes. No
+  release/deploy/publish may proceed until both target-native validations
+  pass.
+- Existing untracked work on the local branch includes
+  `.github/workflows/vapor-local-build.yml` and `docs/ci/`; preserve and
+  reconcile these files as part of this workstream. `.idea/` is unrelated and
+  remains untouched. No GitHub Actions self-hosted runner is registered yet.
+- Cargo incremental outputs on a local runner stay in canonical Vapor User
+  Data. Vapor Developer setup already owns the toolchain and build machinery;
+  developers can invoke the same local build/check task graph directly without
+  Actions. A self-hosted Actions runner is only an optional dispatch bridge,
+  managed by Vapor with one-button enable/disable/removal. Unregistering and
+  removing that bridge must preserve Vapor tools, source checkouts, and Cargo
+  outputs. Local workflow jobs reuse the existing Developer setup rather than
+  bootstrapping/reconciling it each run. This does not change the signed shared-
+  snapshot design and does not add sccache or remote compiler caching. Do not
+  register a production runner, publish, or deploy before the platform gate is
+  implemented and satisfied.
+
 - Platform SSH client workflow (2026-12-03): implemented the approved shared
   request/status/connect/exec service, CLI and Studio adapters, request-scoped
   status proof, HTTPS-published host fingerprint review/pinning, and signed
@@ -16,7 +440,7 @@
 - Ordered successor: return to `workshop-content-superpass` after the standalone lifecycle and product-source boundaries reach an implementation checkpoint.
 - Depends on: current owner-approved lifecycle design in `docs/superpowers/specs/2026-11-24-vapor-standalone-lifecycle-design.md`, the earlier product-boundary design, Platform's signed Artifact release contract, and Vapor identity/source work.
 - Semantic mutation claim: Vapor-owned install/update/uninstall lifecycle, home paths, local setup role/tool readiness, managed Developer Git acquisition/build/provisioning and clean-machine source bootstrap, Steam locator handoff, and generic source/launch contracts. Loo Cast depot implementation belongs to Loo Cast/Steam owners; Mad Max adapter implementation belongs to MM-Building-System.
-- Path claims: `Vapor/**`, `Vapor-CLI/**`, `Vapor-GUI/**`, `Vapor-Installer/**`, `Vapor-Steam-Entrypoint/**`, `resources/vapor/tools/production/app_setup/**`, `resources/vapor/tools/_shared/vapor_tools/app_setup.rs`, `resources/vapor/tools/_shared/vapor_tools/entrypoints.rs`, `resources/vapor/shell-scripts/**`, `.github/workflows/vapor-stable-release.yml`, `release/pre-alpha-version.sh`, `release/package-vapor-standalone-archive.sh`, `release/verify_published_windows_setup_install.py`, `Standalone-App.vapor.toml`, `../Vapor-Platform-Server/.github/workflows/ci.yml`, `../Vapor-Platform-Server/deploy/scripts/prepare-vapor-release-bundle.sh`, `../Vapor-Platform-Server/deploy/scripts/publish-vapor-release-bundle.sh`, `../Vapor-Platform-Server/Vapor-Artifact-Server/src/lib.rs`, `../Vapor-Platform-Server/Vapor-Homepage-Server/**`, `../Vapor-Platform-Server/docs/vapor-app-release-api.md`, `../Vapor-Platform-Server/src/admin.rs`, `../Vapor-Platform-Server/Workspace.vapor.toml`, `../Vapor-Platform-Server/docs/superpowers/specs/2026-11-26-ssh-request-entry-points-design.md`, `../Vapor-Platform-Server/docs/superpowers/plans/2026-11-26-ssh-request-entry-points.md`, `AGENTS.md`, `README.md`, `App.vapor.toml`, `App-Source.vapor.toml`, `Vapor-Client.vapor.toml`, `.agents/workstreams/README.md`, `.agents/workstreams/open/standalone-vapor-runtime.md`, `docs/superpowers/specs/2026-11-03-vapor-standalone-runtime-and-products-design.md`, `docs/superpowers/plans/2026-11-03-vapor-standalone-runtime-and-products.md`, and the 2026-11-24 lifecycle spec/plan.
+- Path claims: `Vapor/**`, `Vapor-CLI/**`, `Vapor-GUI/**`, `Vapor-Installer/**`, `Vapor-Steam-Entrypoint/**`, `resources/vapor/tools/production/app_setup/**`, `resources/vapor/tools/_shared/vapor_tools/app_setup.rs`, `resources/vapor/tools/_shared/vapor_tools/entrypoints.rs`, `resources/vapor/shell-scripts/**`, `.github/workflows/vapor-stable-release.yml`, `.github/workflows/vapor-local-build.yml`, `docs/ci/**`, `release/pre-alpha-version.sh`, `release/package-vapor-standalone-archive.sh`, `release/test_package_vapor_steam_provider_required.py`, `release/verify_published_windows_setup_install.py`, `Standalone-App.vapor.toml`, `../Vapor-Platform-Server/.github/workflows/ci.yml`, `../Vapor-Platform-Server/deploy/scripts/prepare-vapor-release-bundle.sh`, `../Vapor-Platform-Server/deploy/scripts/publish-vapor-release-bundle.sh`, `../Vapor-Platform-Server/Vapor-Artifact-Server/src/lib.rs`, `../Vapor-Platform-Server/Vapor-Homepage-Server/**`, `../Vapor-Platform-Server/docs/vapor-app-release-api.md`, `../Vapor-Platform-Server/src/admin.rs`, `../Vapor-Platform-Server/Workspace.vapor.toml`, `../Vapor-Platform-Server/docs/superpowers/specs/2026-11-26-ssh-request-entry-points-design.md`, `../Vapor-Platform-Server/docs/superpowers/plans/2026-11-26-ssh-request-entry-points.md`, `AGENTS.md`, `README.md`, `App.vapor.toml`, `App-Source.vapor.toml`, `Vapor-Client.vapor.toml`, `.agents/workstreams/README.md`, `.agents/workstreams/open/standalone-vapor-runtime.md`, `docs/superpowers/specs/2026-11-03-vapor-standalone-runtime-and-products-design.md`, `docs/superpowers/plans/2026-11-03-vapor-standalone-runtime-and-products.md`, and the 2026-11-24 lifecycle spec/plan.
 - Current owner decisions (2026-11-24): versioned application files and mutable runtime data belong in the OS-appropriate Vapor data root; authored sources belong under `~/Vapor/sources` (and the Windows user-home equivalent). Ordinary uninstall preserves both. Explicit erase-all previews and removes registered Vapor roots while preserving unknown neighboring files. Steam Play stays a direct Loo Cast launch; creator handoff is separate.
 - Windows standalone setup proof (2026-11-30): independent ownership review confirmed the downloadable `vapor-setup` GUI already owns install/update/repair/version selection/ordinary uninstall/erase-all through shared Installer operations. No duplicate headless lifecycle commands were added. Client release CI now has a post-publication Windows smoke design that verifies the exact run's signed stable manifest and detached `vapor-setup.exe`, requires no neighboring DLL, and installs/repeats install under an isolated `LOCALAPPDATA`. A follow-up review caught a mutable `latest.json`/signature fetch race; the verifier now checks that the stable pointer byte-matches the signed immutable manifest for this run's version before downloading setup. Four Python verification tests pass locally and `git diff --check` passes. This has not run in GitHub Actions or on Windows; because it follows publication, failure detects an exposed bad pre-alpha build rather than preventing publication. No issue or GitHub state was updated.
 - Big-picture checkpoint (2026-11-30): independent reviews confirm this remains a narrow Client #3 Player release gate; keep Git/Developer bootstrap in Vapor #4 and shared Developer+CI snapshots in Client #12 / Platform #3. No snapshot candidate or restore consumer is available, so portability is still unproven and sccache remains unjustified. Keep the setup smoke labeled local-only until a hosted Windows run. The earlier 142-commit/70-file branch-delta warning is stale: after Client PR #14 merged, the live local graph has only two dev-only commits and one merge commit on main; the focused diff is the Vapor-GUI lockfile pin and one release-workflow test-discovery line. Re-evaluate this graph before future branch promotion.
@@ -199,3 +623,916 @@ managed tests pass (19/19), Platform Server passes, Artifact Server passes
 Platform SSH round trip has been performed. The source changes have not yet
 been released or deployed; the stable release workflow only publishes after
 the change is merged to `main` and its normal checks succeed.
+
+### Actions bridge implementation checkpoint (2026-12-04)
+
+The shared Client application API handles GitHub Device Flow and
+repository-scoped runner list/registration/removal-token endpoints. Windows
+refresh-token state is protected with DPAPI; Linux retains owner-only file
+permissions. Current dirty source also contains pinned official Linux/Windows
+runner payloads, CLI install/enable/disable/remove commands, and Studio
+authorization/status controls. Registration now records recoverable pending
+state before runner configuration, status surfaces local state and service
+manager errors, Linux service paths are validated/escaped, and short-lived
+runner tokens are passed through the pinned runner's input environment rather
+than process arguments.
+
+These additions have not yet been built or tested in this consolidation pass.
+The existing machine is not registered, no GitHub Device Flow authorization
+was performed, and the runner must not be described as operational. Studio's
+full runner lifecycle controls, native Linux and Windows service/task behavior,
+and the local Windows dispatch path remain to be verified. See
+`docs/superpowers/plans/2026-12-04-local-build-platform-parity.md` for the
+remaining gates.
+
+### Developer setup recovery and local runner consolidation — 2026-12-04
+
+This workstream now also owns reconciling fresh setup, repair, Developer
+promotion, managed tools, workspace identity, and the optional local Actions
+runner into one recoverable setup model. See
+`docs/superpowers/specs/2026-12-04-vapor-developer-setup-recovery-design.md`
+and the implementation plan of the same date.
+
+Owner clarification supersedes the older one-home checkpoint above for the
+Linux data root: preserve the established `~/Vapor/sources` workspace and the
+active `~/.local/share/vapor` runtime/tool/build tree. The small
+`~/Vapor/user-data` tree also contains unique SSH/Studio state and remains a
+separate owned root; do not merge or move it. The current dirty source checkout
+now resolves Linux managed data to absolute `VAPOR_USER_DATA_ROOT` when set,
+otherwise `XDG_DATA_HOME/vapor` (or `~/.local/share/vapor`). Windows resolves
+large managed data to `%LOCALAPPDATA%\Vapor`, sources to
+`%USERPROFILE%\Vapor\sources`, and reserves `%APPDATA%` for small settings.
+Launchers and generated environments have been updated in source; native
+Windows and fresh-install verification are still pending.
+
+Latest owner clarification (2026-12-04): the existing Linux layout is the
+desired reference and must remain intact; the current Windows layout looks
+fragmented and is not approved merely because the resolver implements it.
+Inventory the actual Windows Developer setup and reconcile it against the
+Linux reference before calling `%LOCALAPPDATA%\Vapor` canonical or changing
+roots. Do not move/delete existing files. The resolver also overloads
+`VAPOR_HOME` across outer source-home and active app-release meanings; track
+explicit source/superworkspace, app-instance, and managed-data names as a
+compatibility cleanup so one path decision cannot silently rewrite another.
+
+The runner is optional per-machine Developer capability. Preserve its dirty
+payload/lifecycle/API/UI/workflow changes; reconcile the stale notes that say
+the lifecycle does not exist. Recovery records the pinned runner capability but
+not a portable runner registration or secret. No runner registration,
+publication, deployment, or cleanup of current roots has occurred. Existing
+incremental build outputs must be retained, and at most one clean build per
+OS/profile is permitted.
+
+Managed Linux validation update (2026-12-04): Vapor workspace formatting and
+`check` pass; its full workspace tests pass after fixing the unloaded-systemd
+unit matcher and rejecting Windows drive/ADS colons in runner ZIP paths.
+Vapor-CLI formatting, `check`, full workspace tests, and an incremental debug
+build pass after an offline Vapor-managed lockfile refresh. Setup inventory and
+CLI inspect/export parser tests pass; export is a secret-free inventory, not a
+restore/import workflow. No Cargo clean ran; no data or build roots were moved
+or removed. Disk has 50 GiB free.
+
+Still open: setup and repair have shared pieces, including Core's
+`DeveloperEnvironment::reconcile`, but Player setup, app repair, role promotion,
+and the recovery profile are not yet one end-to-end reconciliation workflow.
+Developer teardown does not disable an enabled runner; Windows local dispatch
+and native Windows lifecycle checks are absent; Linux runner availability may
+depend on an interactive login. Windows CMD path guards now normalize
+forward-slash absolute overrides like the Rust resolver; that closes the
+source-level mismatch, while native CMD behavior remains unverified. The
+installed `.1.1` release cannot run the new setup command as a fresh-release
+test. Do not publish until the native Windows gate and remaining setup/runner
+lifecycle work are resolved.
+
+Later consolidation checkpoint (2026-12-04): Core/Installer role transitions
+now reconcile Developer capabilities before saving the role, and Developer
+teardown marks Player before tool removal. The optional anchor path is now
+reported by the shared writer rather than assumed non-optional. Vapor-managed
+Installer tests passed (13); the Vapor workspace passed after isolating both
+the production-service role gate and Core role unit tests from the host's live
+`VAPOR_USER_DATA_ROOT`. No clean build ran and no user data or caches were
+moved/deleted. Linux remains split as the owner prefers: `~/Vapor/sources`,
+XDG-managed Vapor tools/builds/state, and a distinct small `~/Vapor/user-data`
+for existing SSH/Studio state. A live Windows filesystem is not accessible in
+this session; old Windows path notes are untrusted history, so `%LOCALAPPDATA%`
+is still provisional. Windows local runner workflow support remains absent:
+the current local workflow uses Linux labels and Bash-only steps. See
+`docs/superpowers/plans/2026-12-04-vapor-developer-setup-recovery.md` for the
+updated dependency order and blockers.
+
+Latest shared-lifecycle checkpoint (2026-12-04): application Developer
+promotion now routes through Core's idempotent ensure operation, including the
+progress-aware service route. Installer Developer repair invokes that same
+operation. The role-readiness snapshot now includes managed Git and SteamCMD,
+and prior snapshots default those fields to not-ready. Vapor-managed tests
+passed for the Vapor and Installer workspaces; formatting passed. No clean
+build or release was run.
+
+Windows local-runner parity remains a workflow limitation rather than a runner
+payload limitation. The existing dispatch workflow assumes Linux labels,
+Bash, XDG storage, Linux binary paths and Linux-relative target names. Add a
+host selector independent of target OS and move the shared task orchestration
+behind Vapor-native commands or matching native wrappers before offering
+Windows local dispatch. Do not treat cross-compilation as native runtime
+validation. No live Windows filesystem is available here; source-tree
+`vapor setup export` is not present in the published client, so request a
+Windows export only after shipping it. Keep current Linux layout, source
+checkouts, and incremental Cargo outputs intact.
+
+Latest continuity checkpoint (2026-12-04): the owner reaffirmed the existing
+Linux split (`~/Vapor/sources`, XDG-managed apps/tools/builds, separate small
+`~/Vapor/user-data`) as the desired layout; do not flatten or move it. Windows
+`%LOCALAPPDATA%` remains unapproved pending live inventory. A read-only source
+list exposed two registered roots with identity `ghf-studios/loo-cast`
+(`Loo-Cast` and `Vapor-Client`); source-name resolution now errors with both
+paths and requires an explicit path instead of selecting the first silently.
+The hosted local-build workflow's initial disk check was also fixed to use
+existing paths. Remaining workflow blockers: local dispatch builds from a
+separate `.github-actions` clone (Cargo cache reuse unproven), recursive
+private submodule access via repo-scoped token is unverified, and local dispatch
+is Linux-only. Vapor-managed CLI formatting and 28 focused tests pass. No clean
+build, cache removal, source movement, runner registration, publish, or deploy
+occurred.
+
+Latest profile-accuracy checkpoint (2026-12-04): profile schema 3 calls the
+active immutable release root `app_instance_root`, distinguishes it from the
+Superworkspace, and names the derived-data flag `regenerable_locally` so it
+cannot be mistaken for cross-machine Cargo-cache portability. The CLI help now
+describes inspect/export as an inventory, and the profile module describes
+observed local state rather than a recoverable snapshot. Vapor-managed
+formatting and the full Vapor workspace tests passed. No clean build ran.
+The source-built debug CLI's read-only status reports the Linux runner
+`NotInstalled` and the bridge `not authorized`; the installed `.1.1` CLI has no
+`actions` command. Vapor's Device Flow has been started for the already
+installed/approved Actions Bridge, pending owner completion. No runner
+registration, source movement, cache deletion, publish, or deploy occurred.
+
+Latest installation lifecycle checkpoint (2026-12-04): the Installer's CLI and
+GUI now share the same Core-backed status inventory and Installer lifecycle
+facade for Player setup, ordinary installation repair, and ordinary app
+uninstall. `vapor-installer repair` now matches the GUI's repair sequence;
+`vapor-installer uninstall` now removes the selected Vapor app instance while
+preserving User Data and authored source, matching the GUI's ordinary
+uninstall. The old CLI uninstall path only removed legacy Player app-root
+state, so it was materially different. Developer role demotion remains
+non-destructive; explicit Developer-tool removal remains a separate CLI path
+and is now exposed as a clearly labeled, confirmed GUI action. That action
+stops the optional runner before removing managed Developer toolchains, then
+refreshes role status; source checkouts and Cargo build outputs are kept. The
+“erase all” flow remains separate and explicit. Installer formatting and tests
+passed through Vapor's managed workspace command; 14 Installer tests and 7 UI
+tests passed. No clean build, data deletion, publish, or deployment occurred.
+
+## Continuation checkpoint — 2026-12-05
+
+- RustRover is already in the Developer setup lifecycle. A live Linux
+  `vapor-installer ide repair` against the canonical Superworkspace reported
+  zero changed files; `.idea/workspace.xml`, `.idea/vcs.xml`, and generated
+  `.run/Vapor` configs point at the Vapor-managed toolchain. The existing
+  `docs/rustrover-setup.md` covers one-time global IDE preferences. Native
+  Windows behavior remains unverified.
+- A local `client deploy local` reused existing managed Cargo outputs and
+  completed to the active `.1.1` App Instance. No clean build ran. A subsequent
+  Developer setup attempt failed with `ReleaseHasNoGit`; current Installer
+  status therefore reports Player, Git missing, and OpenSSH missing, while the
+  pinned Rust toolchain, both target/linker pairs, SteamCMD, and Tracy are
+  ready.
+- The Player result is the implemented role policy, not an accidental write by
+  Player prerequisite setup: Core marks Player during Developer reconciliation
+  and only persists Developer after every required capability is ready. The
+  missing signed Git record causes reconciliation to return before promotion.
+  Core tests explicitly assert this. Do not patch this result without changing
+  the role/readiness contract deliberately.
+- Managed Git's consumer and schema are implemented; the stable release
+  producer is not. Current workflow packaging supplies no Git assets, and the
+  Platform receiver allowlist rejects Git assets. Linux candidate is still
+  marked non-distributable pending attribution/review; Windows MinGit has only
+  an archive inventory, not an activation-ready corresponding-source package.
+  This remains the direct Developer setup blocker; do not use ambient Git.
+- Runner source has Linux/Windows payload, CLI lifecycle, inventory, and
+  teardown hooks, but no GUI lifecycle controls, no registered operational
+  runner, no Windows local workflow adapter, and no native Windows proof.
+  Full User Data erase currently bypasses runner stop/deregistration, risking a
+  stale OS task/service and remote runner if that erase is invoked. This needs
+  to be reconciled before calling runner removal a complete Vapor lifecycle.
+- Existing authored parent and submodule changes remain untouched. No clean
+  rebuild, user-data move/deletion, release, or deployment occurred in this
+  checkpoint.
+
+### Owner decision — Steam independence (2026-12-05)
+
+Vapor must not depend on Steam as its distribution channel or require the
+Steam desktop client for core installation, update, setup, source, build, or
+local runtime workflows. SteamCMD remains a required, Vapor-managed tool in a
+Developer setup, alongside Git and Rust/Cargo. Steam-backed capabilities such
+as Workshop access and Steam publishing remain supported as provider-backed
+operations; they must not make ordinary Vapor startup depend on Steamworks
+runtime loading. Invoking a Steam-backed operation may require its relevant
+Steam session or publishing authority.
+
+The initial gap was that the standalone CLI and client-service binaries linked
+the Steamworks redistributable (`libsteam_api.so` / `steam_api64.dll`). The
+provider work below addresses that Linux baseline dependency; Windows parity is
+still unverified. Keep SteamCMD required in Developer setup. SteamCMD is a
+managed developer tool, separate from the Steam desktop client and from the
+on-demand Steamworks provider.
+
+- Steamworks isolation implementation checkpoint (2026-12-05): added a
+  versioned/bounded JSON protocol and split the Steamworks code into the new
+  `vapor-steam-provider` executable. The `vapor_steam` facade now invokes that
+  sibling on demand and stages Workshop downloads under Vapor User Data before
+  the helper exits. Root workspace manifests, release validation, Installer
+  validation, Steam depot validation, and distribution docs now include the
+  provider. The Client Service no longer has the Steamworks build script.
+- A Vapor-managed `client deploy local` compiled and deployed this change using
+  the existing incremental `dev` outputs. Linux ELF inspection confirms
+  `vapor` and `vapor-client-service` no longer need `libsteam_api.so`; only
+  `vapor-steam-provider` does. CLI, Client Service, and Installer startup
+  smokes passed from an isolated directory without the Steam API sidecar.
+- The protocol/provider unit tests have been added but are not yet executed:
+  the installed role is Player, and Vapor correctly blocks SDK tests until the
+  Developer environment is ready. `vapor sdk git build` has now produced a
+  pinned Git 2.56.1 Linux candidate (25.4 MB payload, 68.7 MB source bundle),
+  but it remains in the build cache and is marked `distribution eligible: false`
+  pending source/license inventory. It was not activated or published. The
+  normal Developer path still requires the signed Git release; Windows helper
+  build/package/runtime parity and both native acceptance gates remain open.
+- No clean build, data deletion/migration, or release publication occurred.
+  At the latest check, the filesystem had about 39 GB free.
+
+- The following historical runner/developer-readiness notes still apply, but
+  the initial Steamworks runtime gap and provider-design next action below are
+  superseded by the implementation and verification checkpoint later in this
+  record.
+- Vapor CLI commands that manage the runner require an installed Developer
+  role. The current `.1.1` setup inventory is Player, with Rust/Cargo,
+  Rust-Analyzer, both target/linker pairs, SteamCMD, and Tracy ready; managed
+  Git and OpenSSH are missing. Thus `vapor actions status` cannot run until the
+  Developer role is restored; its direct invocation is rejected outside the
+  interactive Vapor shell, and the shell itself correctly blocks Player.
+- A Vapor-managed `vapor client deploy local` attempt was run with the
+  canonical standalone app and User Data roots. It reused managed dev outputs
+  and compiled Vapor Core, CLI, Client Provider, SDK Core/CLI, and Client
+  Application in 12.21 seconds (dev profile); it emitted existing dead-code
+  and unused-variable warnings. The authority handoff reported the active
+  `.1.1` installation. No raw Cargo command or clean rebuild was used.
+
+### Owner clarification and Linux provider verification — 2026-12-05
+
+- SteamCMD is mandatory for every Developer setup, like Vapor-managed Git and
+  Rust/Cargo. Steam desktop installation is not a prerequisite for installing,
+  updating, repairing, opening, or building Vapor. Steamworks operations remain
+  available through the separately managed provider when invoked.
+- The latest incremental `vapor client deploy local` first exposed a compile
+  error in the provider child environment (`VaporInstallation.root` is a field,
+  not a method). Corrected the field access and reran the same Vapor-managed
+  deploy; it completed successfully in about 15 seconds using existing `dev`
+  outputs. No clean build ran.
+- On the installed Linux `.1.1` app instance, ELF dependency inspection shows
+  `vapor`, `vapor-client-service`, and `vapor-installer` need no Steamworks
+  library. Only `vapor-steam-provider` needs `libsteam_api.so` and has an
+  `$ORIGIN` runpath. CLI, Client Service, and Installer help/startup smokes
+  passed from an isolated directory without copying the Steam API sidecar.
+- The shell had `VAPOR_HOME` explicitly set to the Loo Cast Steam depot. With
+  that override removed, `vapor installation` resolves the standalone
+  `~/.local/share/vapor/apps/vapor/releases/0.5.0-pre-alpha-0.1.1` installation.
+  This observed environment override caused the earlier apparent Steam-root
+  resolution; it is not evidence that default installation resolution needs
+  Steam. Do not remove a user-set override without first determining who owns
+  it.
+- `vapor source status` correctly resolves the standalone installation but
+  refuses source workflows because the current role is Player. Protocol and
+  provider tests therefore remain unrun; do not bypass the Developer gate.
+  Managed Git remains absent, and the Linux Git candidate remains
+  non-distributable pending source/license inventory. Windows provider build,
+  package, and native startup parity remain unverified.
+- Current disk availability is about 38 GiB. No user data moved/deleted, no
+  cache cleaned, and no release publication or production deployment occurred.
+
+### Developer readiness and Git distribution gate — 2026-12-05
+
+- Rechecked readiness through the standalone Installer with inherited Steam
+  environment overrides removed. SteamCMD, pinned Rust/Cargo, both target
+  toolchains, Tracy, and Tracy analysis are ready. Managed Git and managed
+  OpenSSH are missing; role remains Player. Source inventory is incomplete
+  because Git is unavailable, and registered source roots are missing from the
+  discovered graph.
+- Ran Vapor's full Developer setup reconciliation once. Player setup remained
+  ready; reconciliation then stopped at its first required tool, reporting
+  that the signed stable release has no distributable Git payload. It did not
+  promote the role. No raw Git/Cargo command or role bypass was used.
+- The existing Linux Git candidate is a pinned Git 2.56.1 static-musl build
+  with exact source archives and license/notice texts in its source bundle.
+  Its machine-readable inventory explicitly marks redistribution review
+  incomplete: it does not map implicit compiler-sysroot inputs or selected
+  archive members, and does not establish license scope or corresponding-source
+  sufficiency. It remains `distribution_eligible = false`; do not activate or
+  publish it until the technical and license inventory is completed and the
+  Windows Git payload path is prepared.
+- Smallest resume action: complete that Git release gate (including Windows
+  MinGit source/notices), then run the same Developer reconciliation and
+  restore the authored source inventory. The current Steamworks provider
+  remains Linux-verified only; native Windows verification still follows.
+
+### Managed Git source-provenance checkpoint — 2026-12-05
+
+- The MinGit 2.56.1 archive's `etc/package-versions.txt` contains 67 rows,
+  including 39 `mingw-w64-ucrt-x86_64-*` package rows. These are package inputs,
+  not per-file ownership records.
+- The official `get-sources.sh --mingit` route remains useful, but the current
+  script does not normalize the UCRT package prefix: it strips only the older
+  `mingw-w64-x86_64-` and `mingw-w64-i686-` prefixes. For example, it would seek
+  `mingw-w64-ucrt-x86_64-git-2.56.1.1-1.src.tar.gz`, while the matching release
+  source asset is named `mingw-w64-git-2.56.1.1-1.src.tar.gz`. The source route
+  therefore needs a reviewed UCRT-to-source-package mapping or a release-pinned
+  collector that already handles it, plus matching sources for all actual
+  package inputs and the file-to-component map.
+- This corrects the earlier checkpoint that described the current source
+  collector as directly applicable. No source bundle was downloaded, no
+  provider was activated, and no release eligibility changed. Windows Git
+  remains an immediate Developer-setup blocker.
+- There is also a source archive format mismatch for current MSYS2 dependencies:
+  the collector constructs `.src.tar.gz` names and extracts gzip, while current
+  MSYS2 package records reference `.src.tar.zst` source archives (verified for
+  Brotli and GCC runtime). The matching Git source tarball is not the complete
+  MinGit dependency source closure. A usable source collection path must map
+  every shipped package to its actual owning source and support that source's
+  archive format.
+- References: [upstream source collector](https://github.com/git-for-windows/build-extra/blob/main/get-sources.sh),
+  [MinGit release source assets](https://sourceforge.net/projects/git-for-windows.mirror/files/v2.56.1.windows.1/),
+  [MSYS2 Brotli source record](https://packages.msys2.org/base/mingw-w64-brotli),
+  [MSYS2 GCC runtime source record](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc-libs).
+
+### MinGit source availability follow-up — 2026-12-05
+
+- The exact-version MSYS2 source archives for MinGit's Brotli 1.2.1-1,
+  mingw-w64 GCC 16.2.0-6, and curl 8.23.0-1 are present in the official
+  historical source indexes. These are `.src.tar.zst`; old source versions are
+  retained, so zstd is a format/integration issue rather than a general
+  availability dead end.
+- The exact `mingw-w64-git` 2.56.1.1-1 package-source archive is available in
+  an immutable Git for Windows package release (details below), separate from
+  the upstream Git source archive. The earlier 391 MB size attributed to an
+  MSYS2 MinGW source entry was a misidentification and is corrected below.
+- There is at least one exception to test in the complete 65-package set:
+  MinGit records MSYS Bash 5.3.015-2, while the current official MSYS source
+  index exposes 5.3.015-1 and later versions, but not the exact `-2` archive.
+  Git for Windows' collector routes `bash` sources through its Azure source
+  mirror at `https://wingit.blob.core.windows.net/sources/bash-5.3.015-2.src.tar.gz`.
+  A separate MinGit 2.56.0.2 source disclosure lists the same filename at
+  11,373,772 bytes and links a SHA-256 list. That third-party source page and
+  archive are not verified as official or checked against the pinned recipe;
+  the web reader could not open the archive/hash file and local network
+  resolution was unavailable. Treat these only as retrieval leads. The exact
+  official mirror object still needs hash and archive-content verification
+  against the pinned recipe. Do not silently substitute `-1`, or infer byte
+  identity from equal upstream project versions.
+- The official source indexes provide archive filenames, sizes, timestamps,
+  and detached-signature sidecar availability, but not source-archive SHA-256
+  values. A Vapor-generated source manifest must hash the exact retrieved
+  bytes; source archives should be streamed directly into final staging rather
+  than duplicated in a second download cache.
+- A downstream MinGit source disclosure demonstrates a practical pattern of
+  bundling source-only archives, hashes, and license files for the package
+  closure, but it describes MinGit 2.56.0.2 and has different package versions.
+  Treat it as a workflow example only, never as the source bundle for our
+  pinned 2.56.1 payload.
+- Spot-checking the official MinGW source index confirms exact-version source
+  archive entries for GCC 16.2.0-6, CA certificates 20260816-3, curl 8.23.0-1, expat 2.9.0-1,
+  gettext 1.0-1, libffi 3.8.0-1, libidn2 2.3.8-4, libpsl 0.21.5-3, libssh2
+  1.11.1-2, nghttp2 1.70.0-1, PCRE2 10.49-1, zlib 1.3.2-3, zstd 1.5.7-2,
+  libunistring 1.4.2-1, and libtasn1 4.21.0-1. Many entries have detached
+  `.sig` sidecars; their signatures have not been verified. This is an
+  availability spot-check, not the complete closure manifest.
+- The official MSYS source index also lists exact-version archives and
+  detached signature files for OpenSSH 10.6p1-1, MSYS2 runtime 3.6.10-4,
+  gawk 5.4.1-1, coreutils 8.32-5, dash 0.5.13.5-1, filesystem
+  2026.10.17-1, rebase 4.5.0-5, and MSYS zlib 1.3.2-1. Bash 5.3.015-2 is
+  still absent from this index; its exact package release is resolved below.
+- Bash retrieval follow-up: the official immutable Git for Windows package
+  release tagged
+  `2026-08-20T13-55-07.365148200Z` contains the exact
+  `bash-5.3.015-2.src.tar.gz` (11,373,772 bytes), its detached `.sig`, and a
+  GitHub release-asset SHA-256 digest `817a480aa08f0f112af9496a9335d3a48f4c479ef5e1b1740df6dcc76670d94a`.
+  This resolves exact-version source availability without substituting `-1`.
+  The archive has not been downloaded, locally rehashed, or signature-checked;
+  pin the immutable release URL and verify those bytes/key before treating the
+  source as validated. The earlier index-only “unresolved Bash” note is
+  superseded for availability, not for verification.
+- Git source clarification: the official MSYS source index lists upstream
+  `git-2.56.1-1.src.tar.zst` at about 12 MB with a detached signature. The
+  MinGit package-version list has no `git` row, so that archive is not evidence
+  for the MinGit Git payload. The relevant direct artifact is the immutable
+  Git for Windows package release containing
+  `mingw-w64-git-2.56.1.1-1.src.tar.gz` (13,074,447 bytes) and its own
+  signature; GitHub release metadata gives SHA-256
+  `2a0769d21e3e3cec9216ddca920fe7d7efe274e7d1c14882003a2ce7d674c7b4`.
+  Inspect that archive against the pinned Windows package recipe to confirm it
+  carries the complete corresponding source set and no external source input
+  was omitted. The earlier 391 MB figure was incorrect. Neither archive or
+  signature has been downloaded or locally verified.
+- GitHub release-asset metadata provides a promising immutable retrieval
+  route for the rest of Git for Windows' exact-version source packages too:
+  resolve the package/version to its release tag once, then record the
+  immutable asset URL, reported size, and SHA-256 in Vapor's generated source
+  manifest. The package-version-to-tag index is mutable, so the generated
+  manifest must capture the resolved tag and digest rather than consult that
+  index during later rebuilds.
+- The older third-party MinGit 2.56.0.2 source list demonstrates useful split
+  package-to-source aliases (GCC runtime families, Git subpackages, curl
+  variants, winpthreads), but has multiple version mismatches against 2.56.1
+  and cannot be reused as its source bundle or hash manifest.
+- Next bounded step: generate a complete source-availability matrix from the
+  pinned MinGit package-version list and a pinned Git-for-Windows collector
+  revision. For each unique package, record source-package mapping, exact
+  version, canonical source URL, archive format, SHA-256/signature, and whether
+  the package source includes its build recipe and notices. Resolve missing
+  exact versions through the Git-for-Windows source mirror. Only then retrieve
+  the bundle, with explicit zstd support, and reconcile it against the actual
+  MinGit file list. This does not change `distribution_eligible=false`.
+- Evidence: [MSYS2 source index entries for GCC and curl](https://repo.msys2.org/mingw/sources/),
+  [MSYS2 source index entries for Bash](https://repo.msys2.org/msys/sources/),
+  [Git for Windows source mirror and format routing](https://github.com/git-for-windows/build-extra/blob/main/get-sources.sh),
+  [version-mismatched downstream disclosure](https://apex.keibamusou.jp/opensource/).
+
+### Managed Git portability and eligibility audit — 2026-12-05
+
+- Confirmed in `Vapor/crates/vapor_core/src/git_native_build.rs` and
+  `git_native_build/source_bundle.rs`: the source-bundle path distinguishes
+  `.xz` from “everything else,” and the latter is passed to tar as gzip. It
+  cannot currently inspect or extract `.zst` source archives. That is a real
+  blocker for a MinGit source closure using current MSYS2 source artifacts;
+  adding a format requires an explicit managed/declared decoder path and tests,
+  not just changing the package filename.
+- The Linux x86_64-musl Git candidate already has useful evidence: a pinned
+  static payload, provider-mediated version/checkout/HTTPS smoke checks, source
+  archives and notice files, and a hashed file inventory. Its
+  `distribution_eligible=false` state is still correct. Before that gate can
+  be reviewed, the inventory needs the exact managed Zig artifact and compiler
+  hashes, target/sysroot identity and consumed sysroot inputs; complete link
+  records including selected static archive members; a payload-to-component,
+  source, and license/notice matrix; and runtime proof against the declared
+  minimum Linux baseline. A cache-hit repeat does not replace an independent
+  reproducibility build, which can wait until storage/time is available.
+- This audit changed no provider or eligibility state. No Git payload was
+  installed, published, or deployed; no clean build was run. Next concrete
+  work: make the Windows source collector release-aware and format-aware, then
+  produce the per-file ownership/source matrix; separately enrich Linux build
+  provenance from the already cached candidate without rebuilding it.
+
+- Linux provenance follow-up: the existing candidate records Zig 0.16.0 and the
+  SHA-256 of `vapor-toolchain.toml`; that exact installed marker records the
+  upstream Linux Zig archive SHA-256 `70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00`.
+  The current managed `zig` executable hashes to
+  `2317bbb91798556d9d0f38aabdac23db83f0979b25f767259ae474546724087c`, but
+  that executable digest is not in the candidate record. This narrows the gap:
+  the pinned archive receipt exists, while candidate-bound compiler-byte and
+  consumed sysroot-file evidence do not. Do not claim the current executable
+  hash retrospectively proves the exact bytes used for the old build.
+
+### MinGit source-closure path simplification — 2026-12-05
+
+- Upstream MinGit already records the exact package-version set used for its
+  package closure. `make-file-list.sh` writes `pacman -Q` for the same
+  `package_list` it passes to `pacman -Ql`, then filters the resulting paths;
+  the upstream source collector consumes that package-version file and maps
+  known secondary package names back to their source package. This gives us a
+  simpler conservative first route: collect one exact-version source archive
+  for every unique package/source-package row, including extras, instead of
+  first reconstructing a per-file owner map.
+- Keep a final archive/file-list reconciliation as a useful verification and
+  attribution aid, but do not make a full file-owner database a prerequisite
+  for starting source retrieval. The source package set is intentionally
+  overinclusive; any legal sufficiency conclusion still requires review.
+- The current collector still needs UCRT package-name/source-package mapping
+  and actual-format handling. Vapor's source-bundle parser lacks `.zst`
+  support, while the exact MinGit package list includes Brotli 1.2.1-1, whose
+  MSYS2 record exposes its corresponding source-only tarball as `.src.tar.zst`.
+  The collector also depends on matching MSYS2/build-extra source recipes for
+  secondary packages, so the exact release/source recipe mapping must be
+  pinned before retrieval.
+
+- Decoder refinement: `vapor_core` already depends on pure-Rust `ruzstd` 0.9.1
+  and the `tar` crate. So the `.zst` path need not add a system zstd executable
+  or a new native provider: the future source-bundle reader can decode and
+  inspect the stream in-process with existing managed dependencies. It still
+  needs bounded streaming/path validation tests. Keep the existing Linux
+  candidate untouched while implementing this, because `source_bundle.rs` is
+  part of the candidate recipe identity and changing it intentionally selects
+  a new cache key.
+
+### Linux Git candidate provenance detail — 2026-12-05
+
+- The cached Linux candidate already contains pinned source archives and
+  notices for Git 2.56.1, Make 4.4.1, curl 8.23.0, OpenSSL 3.5.9, and zlib 1.4.
+  Its inventory records four explicit static archives, but not the selected
+  archive members used by each executable. All `-ldl` requests remain
+  unresolved, and the implicit Zig sysroot inputs are not tied to exact files.
+- The build-local dependency archives are no longer present, so the existing
+  candidate cannot be retroactively given archive-member link evidence. The
+  installed Zig receipt records version and upstream archive SHA-256, but not
+  candidate-bound compiler bytes or consumed sysroot files. The installed Zig
+  tree can still be inventoried offline for license text; that alone does not
+  prove which files the cached binaries consumed.
+- The existing Linux source set is therefore available for review without a
+  new build, but its redistribution gate remains closed. Exact archive-member
+  attribution would require link-map/trace evidence from a future relink; that
+  is distinct from, and does not justify, another clean workspace build.
+- No payload was activated or published, eligibility was not changed, and no
+  build was run. Evidence is in the existing candidate cache plus
+  `Vapor/crates/vapor_core/src/git_native_build.rs`,
+  `git_native_build/source_bundle.rs`, `git_native_build/link_evidence.rs`, and
+  `cross_target_toolchain.rs`.
+
+### Managed-tool execution check — 2026-12-05
+
+- The installed Vapor CLI was invoked from the checked-out Vapor workspace for
+  `sdk test`; it stopped before Cargo with `Vapor toolchain is not installed:
+  missing_rustup`. The read-only `sdk toolchain status` likewise reports the
+  pinned 1.97.0 toolchain as `missing_rustup`.
+- The historical Rustup/toolchain files still exist under the older
+  `~/.local/share/vapor/rustup-home` and `~/.local/share/vapor/rustup` roots,
+  while the newer managed layout expects `tools/rustup/home`. The cached
+  source-built CLI also rejects the current Steam-root `VAPOR_HOME` because it
+  lacks the standalone `Vapor-Home.toml` marker. This confirms that the current
+  installation cannot yet serve as a valid managed test harness; it is a
+  setup/recovery integration gap, not a Rust test failure.
+- No raw Cargo command was used. No root marker, toolchain, User Data, role, or
+  installation state was changed. Do not repair this by creating a second
+  layout or hand-running Cargo; restore the canonical Developer setup through
+  Vapor after the managed Git bootstrap is available.
+- At the time of this note, the planned `.tar.zst` regression test was not
+  retained because the Steam-launched CLI could not reach the managed
+  toolchain. This was superseded on 2026-12-05: the standalone release CLI and
+  canonical User Data root successfully ran the Vapor-managed workspace test
+  suite, and the `.tar.zst` reader plus regression tests were implemented and
+  passed. See “Managed-Git continuation — source map and managed verification”.
+
+### Managed-Git continuation — source map and managed verification — 2026-12-05
+
+- Corrected the test-entrypoint diagnosis: the Steam-launched CLI used the
+  Steam depot as `VAPOR_HOME` and reported `missing_rustup`; invoking the
+  existing standalone release CLI with `VAPOR_HOME` set to its immutable
+  release root and `VAPOR_USER_DATA_ROOT` set to `~/.local/share/vapor` finds
+  Rust 1.97.0 as `present_unverified`. The Vapor-managed `sdk test` command
+  then completed the workspace suite successfully. No raw Cargo command,
+  install, toolchain repair, role change, or data move was performed. A Vapor
+  CLI format command is not currently exposed, so the pinned Rustfmt binary
+  from the existing managed toolchain formatted the touched source file.
+- `provider git status` confirms the current Developer blocker remains exact:
+  no managed Git is installed and no explicit provider is linked. The status
+  command did not fall back to host PATH Git.
+- Added `.tar.zst` source-notice reading to the existing Git source-bundle
+  writer using already-declared `ruzstd` and `tar` dependencies. It streams the
+  archive, checks every member path against the expected source root, reads
+  only regular notice files, and enforces the existing per-file and aggregate
+  notice-size limits. Two regression tests cover successful notice extraction
+  and rejection of an unexpected archive root. The existing Linux Git
+  candidate was not rebuilt; its recipe/cache identity will change only on a
+  future candidate build.
+- The local MinGit inventory contains 67 package records / 65 package names.
+  Matching exact package versions against the public MSYS2 source indexes found
+  44 distinct exact source archive filenames, each with a detached `.sig`
+  sidecar; displayed index sizes sum to about 0.95 GB. This is availability
+  metadata only: no source files were downloaded and none of those signatures
+  were verified. The MSYS2 Git source archive alone is about 410 MB and is not
+  interchangeable with Git for Windows' 13 MB immutable release source asset.
+- Separate exact Git-for-Windows immutable release metadata identifies matching
+  Bash and Git Credential Manager source archives with detached signatures;
+  the Git packaging source asset was also confirmed. Their bytes and signatures
+  remain unverified locally. A follow-up alias lookup maps both
+  `libssh2-wincng` records to the exact official MSYS2
+  `mingw-w64-libssh2-1.11.1-2.src.tar.zst` archive and its `.sig` sidecar.
+  Three distinct source archives cover the remaining records: MSYS OpenSSL,
+  UCRT OpenSSL, and Git for Windows `git-extra`. `git-for-windows-addons` is a
+  subpackage of the `mingw-w64-git` base and shares its matching signed Git
+  source archive, so it is not a separate source tree. Candidate archives for
+  the three remaining bases were retrieved and their hashes matched the
+  third-party publisher's checksum list; its page describes MinGit 2.56.0.2,
+  not this 2.56.1.1 inventory. This does not independently authenticate the
+  publisher or prove the archives built the newer payload. Keep both Git candidates
+  `distribution_eligible=false`; no payload was activated, signed, published,
+  or deployed.
+- Next bounded work: do not download another full source set. Resolve the
+  Git-extra recipe/source mismatch using the exact pinned Git-for-Windows
+  commit and an authenticated source path, then verify signatures for the
+  already identified Git/Bash/GCM archives and determine whether the complete
+  MinGit closure can be redistributed without constructing a separate Windows
+  Git build. Keep the existing Linux candidate unchanged.
+- The immutable 2026-11-10 Git for Windows package release has an expanded
+  asset listing. It contains the exact 12.5 MB `mingw-w64-git-2.56.1.1-1.src.tar.gz`
+  plus detached signature (SHA-256 `2a0769d21e3e3cec9216ddca920fe7d7efe274e7d1c14882003a2ce7d674c7b4`),
+  but no OpenSSL or `git-extra` source archive in that release. The package
+  release therefore closes the Git package's own source, not the complete
+  MinGit source closure.
+- The Git-for-Windows `git-extra` recipe declares GPL and enumerates its source
+  files with per-file SHA-256 values. The package version suffix `85f886165`
+  identifies a `build-extra` commit, but that commit's current `pkgver()` view
+  reports a different commit-count component; do not treat a matching short
+  hash alone as authenticated provenance. A third-party source bundle now
+  confirms the exact `git-extra` package version in its embedded `.SRCINFO`,
+  and its SHA-256 matches the publisher's checksum list; independent
+  authentication and payload linkage remain unresolved.
+- Evidence: [immutable MinGit package release and source asset](https://github.com/git-for-windows/pacman-repo/releases/expanded_assets/2026-11-10T19-59-24.481979800Z),
+  [Git for Windows `git-extra` recipe](https://raw.githubusercontent.com/git-for-windows/build-extra/main/git-extra/PKGBUILD),
+  [commit `85f886165` and recipe diff](https://github.com/git-for-windows/build-extra/commit/85f886165bf9c422ffed7aebcded27c0b7a55630).
+- Source-package relationship correction: `git-for-windows-addons` is a
+  subpackage of the `mingw-w64-git` base package, so it shares that package's
+  source recipe/archive; it is not an additional independent source tree. The
+  pinned Git for Windows release provides a signed matching Git source
+  archive. The two OpenSSL records likewise represent two source bases (MSYS
+  `openssl` and MinGW `mingw-w64-openssl`), not three; their upstream source is
+  the same OpenSSL release, but each package recipe/build patch set is distinct.
+  Current MSYS2 package pages confirm those source bases and source-only
+  archive naming, but show newer package revisions. The pinned inventory uses
+  OpenSSL 3.5.9-1; third-party source archives for both recipes were streamed
+  through SHA-256, matched against the publisher's checksum list, and inspected
+  for embedded `.SRCINFO`, `PKGBUILD`, and patches. This does not authenticate
+  the publisher or provide a detached signature.
+- The APEX disclosure provides exact-version OpenSSL and `git-extra` source
+  archives for MinGit 2.56.0.2, with versions matching those package records
+  in the pinned MinGit 2.56.1.1 inventory. Streamed all three archives through
+  SHA-256 and matched the disclosure's checksum list: MSYS OpenSSL
+  `017077b0addd68b9d8aee34bd013e55746f822e7bd67833c07bc399c9e56e336`
+  (53,252,605 bytes), UCRT OpenSSL
+  `479e68e9cfaa11d5c0371c9bd92857bf29d2704bd4d57eac133f36466d9eba9b`
+  (53,264,127 bytes), and Git-extra
+  `a17b18ebe09ba357c798f8963497fd8086e4cc8a5f889e9a351a614d038cf331`
+  (54,126 bytes). Inspected their archive members; the
+  OpenSSL bundles contain `.SRCINFO`, `PKGBUILD`, and their patch sets, while
+  Git-extra contains `.SRCINFO` and `PKGBUILD`. The embedded package metadata
+  declares OpenSSL 3.5.9-1 and Git-extra 1.1.715.85f886165. This validates
+  archive integrity against the publisher's list and package contents, but
+  does not authenticate that publisher, prove a cryptographic signature, or
+  establish that these source bundles were used to build the newer MinGit
+  payload. A further recipe mismatch is visible in the prior local comparison:
+  the archived Git-extra `PKGBUILD` byte-matched the earlier `build-extra`
+  recipe at commit `34b4be3`, while commit `85f886165` changes the declared SHA-256 for
+  `git-sdk.sh` from `43fe1b2d...` to `54e106b0...`. The archive's package
+  metadata names `85f886165`, but its recipe predates that commit's source
+  change. Treat this Git-extra archive as likely internally inconsistent until
+  the archived `git-sdk.sh` member and its checksum are directly re-verified.
+  Keep distribution eligibility unchanged.
+- Evidence: [MSYS2 Git-for-Windows-addons package record](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-git-for-windows-addons),
+  [MSYS2 UCRT OpenSSL package record](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-openssl),
+  [MSYS2 OpenSSL package record](https://packages.msys2.org/packages/openssl),
+  [third-party MinGit source disclosure and archive list](https://apex.keibamusou.jp/opensource/),
+  [commit `85f886165` showing the changed `git-sdk.sh` checksum](https://github.com/git-for-windows/build-extra/commit/85f886165bf9c422ffed7aebcded27c0b7a55630),
+  [official `PKGBUILD` at that commit](https://github.com/git-for-windows/build-extra/blob/85f886165bf9c422ffed7aebcded27c0b7a55630/git-extra/PKGBUILD).
+
+### Windows managed-Git upstream acquisition — 2026-12-05
+
+- `managed_git::ensure_installed` now takes the Windows path through the official
+  pinned MinGit 2.56.1.windows.1 release, reusing the Vapor cache location and
+  the pre-existing fixed SHA-256 check from `git_windows_archive`. It safely
+  extracts regular files/directories into the shared `ManagedToolStage`, rejects
+  path traversal, Windows device names, case-collisions, symlinks, oversized
+  archives, and then reuses existing Git validation/transactional activation
+  under `User Data/tools/git`.
+- This is a direct upstream download, not a Vapor-hosted binary bundle. It
+  preserves bundled notices and does not settle legal obligations of the setup
+  flow; any Vapor-hosted redistribution still requires source/notice review.
+  No live provider was activated; no role change, release, or publish occurred.
+- TDD evidence: the Vapor-managed full workspace test first failed on the new
+  missing extraction function as expected; after implementation it passed, and
+  the follow-up run after path-hardening also passed. A later symlink test first
+  failed because its ZIP fixture encoded a regular file, not a symlink; switching
+  to the ZIP writer's explicit symlink API made the test exercise the intended
+  case. A separate local-Git tar test now verifies executable mode survives the
+  exact archive extraction path used by the Linux fallback. The full
+  Vapor-managed workspace suite passed with the existing incremental test
+  cache. The cached real MinGit archive has 378 entries and no symlink,
+  special-file, or reserved-device-name paths. The test target ran on Linux, so
+  Windows-native runtime/installation behavior is not yet verified.
+- Next: validate end-to-end Linux Developer reconciliation and exercise Windows
+  managed Git natively. Keep hosted Git redistribution blocked until the source
+  and license review is complete.
+
+### Linux local Git fallback — 2026-12-05
+
+- Developer reconciliation now provisions the Vapor-managed build toolchain
+  before Git. If the successfully verified stable release manifest includes a
+  Git artifact, Linux still downloads and verifies that signed payload. If the
+  manifest is valid but omits Git, Linux builds the already-pinned upstream
+  sources through Vapor's existing Zig-backed local builder, then activates
+  that candidate transactionally under `User Data/tools/git`. Network,
+  signature, and manifest errors remain failures; they do not trigger a
+  fallback.
+- The fallback is local installation only. Its generated candidate remains
+  `distribution_eligible=false`, in the disposable build cache, and is never
+  added to the signed release or publication path. The current candidate was
+  reused from cache key
+  `7b7c34dcc2f7b7d9a186a10b01cd67f1d18a87837662c85b339c9c969fb792a4`; no Git
+  rebuild occurred. Its archive is 25,409,663 bytes and its source bundle is
+  68,682,713 bytes.
+- The Vapor-managed full workspace test passed after the fallback wiring, using
+  the warm incremental test cache. Targeted managed `rustfmt --check` and
+  `git diff --check` passed. A focused tar extraction test confirms that the
+  local candidate's executable mode is retained. No provider activation, role
+  change, user-data mutation, release, or publish occurred. This makes the Linux
+  path implementable but does not yet prove live Developer reconciliation; the
+  Windows path has still not been compiled or run natively.
+
+### Linux Developer setup and portable-profile checkpoint — 2026-12-05
+
+- Installed/repaired the local Linux Developer environment through the current
+  Vapor installer. Managed Git 2.56.1, Rust/Cargo 1.97.0, rust-analyzer,
+  Linux/Windows GNU target toolchains, SteamCMD, and Tracy 0.14.0 now report
+  ready. The setup repair exposed Tracy's PAX global tar header; the bounded
+  extractor now accepts inert `comment` metadata, rejects path overrides, and
+  reports unsupported member paths/types. The focused archive tests and the
+  Vapor-managed full workspace test passed before the live retry.
+- Cloned the missing `Vapor-Registry` source through Vapor-managed Git without
+  overwriting existing checkouts. Built the current CLI incrementally through
+  Vapor's SDK command and deployed it to the active local App Instance using
+  Vapor's local deploy workflow. This was local-only; no release was published.
+- Exported a secret-free Linux Developer desired-state profile to the canonical
+  Vapor profiles directory. The profile correctly records Cargo targets,
+  build cache, generated output, Cargo home, and Rustup home as present but
+  non-transferable. It records source worktree changes as excluded rather than
+  attempting to copy them.
+- The exported profile is not yet a restorable snapshot: it sets
+  `sources_complete=false`, and the restore validator rejects incomplete
+  inventories. Live inspection found three clean but gitlink-divergent Platform
+  submodules: Atlas expected `d2a9e72f…` vs checked out `51517ecf…`,
+  Build Cache Server expected `a910cb6e…` vs `ca49f536…`, and Homepage Server
+  expected `e74cc202…` vs `e2f0f9e…`. The other discovered nested pins and all
+  registered source paths matched. Preserve these checkouts; do not move them
+  or silently reset them. A follow-up should represent both the observed clean
+  commit and the parent gitlink expectation so a restore can faithfully recreate
+  the current setup while making the drift visible.
+- OpenSSH remains absent as an on-demand Platform SSH feature dependency; it
+  does not block the Developer environment. The Linux app itself is still on
+  active release `0.5.0-pre-alpha-0.1.1`. Windows-native setup and clean restore
+  remain unverified. Disk check after the local builds showed about 37 GiB free;
+  no cache cleanup ran.
+- No authored changes were discarded, no source checkout was reset, and no
+  external release, publication, or deployment occurred.
+
+### Portable profile source-drift restoration — 2026-12-05
+
+- Corrected the portable profile contract: schema 2 records each repository's
+  observed clean `HEAD` as the restore commit and separately records a nested
+  repository's parent-declared gitlink. A clean checkout that differs from its
+  parent pin is now restorable and carries an explicit diagnostic instead of
+  making the entire profile unusable.
+- Restore now fetches and checks out each observed divergent submodule commit,
+  refreshes that commit's nested submodules, then verifies every recorded
+  observed commit. Dirty worktree contents remain excluded. Unsupported or
+  missing remote commits still fail restore rather than silently changing the
+  requested state.
+- Vapor-managed full Core workspace tests passed (234 tests); Vapor-managed
+  CLI workspace tests passed (30 tests). The source-built CLI was incrementally
+  rebuilt and deployed locally through `client deploy local`; the active
+  executable timestamp advanced. No public release was produced.
+- Re-exported the Linux profile: schema 2, `sources_complete=true`, with all
+  three Platform gitlink divergences retained as diagnostics. A parser/restore
+  preflight reached the symlink-root safety check, confirming the profile
+  validates while making no checkout or user-data changes. A full restore into
+  a separate machine/root remains untested. The exported profile contains no
+  absolute filesystem paths or credential-like strings.
+
+### Linux local Actions runner lifecycle checkpoint — 2026-12-05
+
+- The already-approved `vapor-linux-x64-host` registration had succeeded, but
+  its generated per-user systemd unit failed to load. Reproduced the exact
+  cause with `systemd-analyze`: Vapor quoted the `WorkingDirectory=` value as
+  if it were a command argument, and systemd treated the quote characters as
+  part of the path.
+- Split systemd path-setting escaping from command-argument quoting. The
+  working-directory value is now unquoted, escapes spaces/control characters
+  as `\xNN`, doubles `%` specifiers and backslashes, while `ExecStart` and
+  `Environment` retain their quoted argument form.
+- The regression assertion failed before the fix for the exact quoted-value
+  mismatch. After the fix, the Vapor-managed full `vapor` workspace test passed.
+  The Vapor CLI workspace test also passed. Local `client deploy local`
+  promoted the source-built CLI; no release or remote deployment occurred.
+- Re-enabled the existing runner registration through Vapor. The generated
+  service now reports `LoadState=loaded`, `ActiveState=active`,
+  `SubState=running`; `actions status` reports runner ID 21 online at GitHub.
+  A live Vapor `disable-runner` → `enable-runner` cycle also succeeded and
+  returned the same registration online. Disk remained at about 37 GiB free.
+  No Actions job was dispatched; remove/re-register and Windows Task Scheduler
+  behavior remain unverified.
+- The runner is now operational on this Linux host. Windows runner lifecycle,
+  Developer setup restore on Windows, and an end-to-end remote `local-build`
+  workflow run are still unverified.
+
+### Standalone Linux source-deploy checkpoint — 2026-12-05
+
+- The first `client deploy local` attempt from the Superworkspace root failed
+  source discovery because the Steam-launched CLI resolved an older relative
+  repository name. Running from the actual `Vapor` workspace takes the direct
+  workspace path instead.
+- The Steam launch environment also exports `VAPOR_HOME` as the Loo Cast
+  product directory. The source-built deployment authority expects the
+  independent, marker-bearing Vapor launcher root, with the Steam product
+  root supplied separately. With those roots identified for the deployment
+  process, Vapor's incremental local build and promotion succeeded.
+- Repeated the supported `client deploy local` operation through the promoted
+  standalone Vapor launcher with both `VAPOR_HOME` and `VAPOR_PRODUCT_ROOT`
+  unset. It completed successfully using the existing incremental targets
+  (5.05 seconds for the final incremental pass). This verifies Linux local
+  source deployment and managed Git lookup without Steam context; it does not
+  verify a fresh install or a public release.
+- The promoted standalone `vapor provider git status` reports Git 2.56.1 ready
+  from Vapor User Data, and `vapor-installer dev-env status` reports Developer
+  with Git, Rust/Cargo, Linux and Windows GNU targets/linkers, SteamCMD, and
+  Tracy ready. OpenSSH remains missing as an on-demand feature.
+- `vapor-installer source status` now reports all four registered sources and
+  their actual Git worktree states through the managed provider when invoked
+  from the standalone launcher with Steam environment removed. The earlier
+  failure was inherited `VAPOR_HOME` pointing at the Steam product, not a Git
+  readiness or checkout problem. Existing dirty trees remain untouched.
+- The host still has about 36 GiB free. No clean build, data move/cleanup,
+  remote publication, deployment, or Windows switch occurred. Windows-native
+  restore, Git activation, and runner lifecycle remain unverified.
+
+### Linux setup-recovery follow-up — 2026-12-05
+
+- The live `setup inspect` reports Developer role and managed Git 2.56.1 ready;
+  OpenSSH is still absent. A portable setup export succeeds and records the
+  observed repository commits while excluding dirty file contents.
+- The live source graph is incomplete because the checked-out Atlas,
+  Build-Cache-Server, and Homepage-Server submodules differ from the committed
+  Platform-Server gitlinks. Those submodules are clean, so this is a committed
+  checkout divergence rather than uncommitted child edits. The exporter still
+  reports a complete portable pin set; that means the current observed pins
+  are exportable, not that the parent gitlinks match.
+- `setup inspect` previously emitted no explanation for this mismatch. Added
+  recursive parent-gitlink diagnostics in `vapor_core::setup_profile` and a
+  unit test for the exact checkout-versus-parent-pin message. The initial test
+  run failed on the missing diagnostic helper; the subsequent Vapor-managed
+  full workspace test passed. Existing unrelated compiler warnings remain.
+- A separate SSH identity exists by file metadata under
+  `~/Vapor/user-data/platform/ssh-access`, while the active inspector and
+  PlatformAccess resolver currently check `~/.local/share/vapor/platform/ssh-access`.
+  The key contents were not read or used, and no files were moved. Assigning a
+  single explicit owner/resolver to this preserved SSH/Studio state is still
+  open; do not generate or use a duplicate key until resolved.
+- A local `client deploy local` attempt compiled the updated dev application,
+  then stalled during promotion and was interrupted. Promotion was not
+  confirmed; no public release, remote deployment, source realignment, or
+  cache cleanup occurred.
+
+Follow-up later on 2026-12-05:
+
+- The SSH-state mismatch is now resolved without moving or reading the key:
+  PlatformAccess and setup inspection prefer an existing active-data SSH
+  directory, otherwise reuse the already-existing
+  `~/Vapor/user-data/platform/ssh-access`; managed OpenSSH acquisition stays
+  under active Vapor User Data. New installs still default to active User Data.
+  Setup inspection now prints the selected state root.
+- The Vapor-managed full workspace test passed with the resolver and source
+  diagnostics changes. The test profile had to compile dependencies on its
+  first run; subsequent runs were incremental. Existing unrelated warnings
+  remain.
+- `client deploy local` completed after its release promotion step finished.
+  Live standalone `setup inspect` now reports the preserved SSH private/public
+  key as present under `~/Vapor/user-data/platform/ssh-access`, while correctly
+  reporting no pinned known-hosts file. No request or SSH connection was made.
+- Live inspection confirms managed Git is ready. The source graph remains
+  incomplete only because of the three clean Platform Server submodule
+  gitlink mismatches above; all three observed child commits were found in
+  their respective GitHub repositories, so the portable profile's current
+  observed pins are remotely available. The mismatch is not source loss, and
+  the children were not realigned. Windows inspection and runtime behavior
+  remain outstanding. No public release, server deployment, source movement,
+  cache cleanup, or destructive operation occurred.
+
+### Git ownership pivot — 2026-12-05
+
+- The previous managed-Git exploration is closed. Vapor will not build Git
+  from source, package upstream MinGit, download or activate a Git payload,
+  keep Git build artifacts, or remove Git during Vapor teardown.
+- Developer readiness now resolves a compatible host Git executable on `PATH`
+  and requires Git 2.30.0 or newer. If absent or too old, setup stops before
+  acquiring Developer tools and reports OS package-manager installation
+  guidance. Installing/removing the system package remains the operator's
+  decision; Vapor leaves host package state alone.
+- The signed release verifier ignores the legacy `managed_git` manifest field
+  for compatibility with older signed releases. New Vapor behavior does not
+  consume that field or expose Git as a release payload.
+- The Linux host already has `/usr/bin/git` 2.56.0, so no download, build,
+  install, or role change is needed here. The old Vapor-managed Git runtime
+  and native-build cache were removed from their exact paths after the updated
+  Developer setup path compiled. This reclaimed about 1.86 GB; Rust's Cargo
+  registry and target caches were left intact.
+- The resolver accepts Git for Windows' dotted vendor version format, such as
+  `2.56.1.windows.1`, and preserves that version in status output. Its focused
+  unit test covers that format. Windows runtime behavior remains unverified;
+  no MinGit payload will be bundled.
+- Release preparation, publication, and Artifact serving no longer accept or
+  publish a Git payload. Legacy signed manifests may still contain the old
+  field, which is ignored for compatibility. The old private Git directory
+  remains only in teardown cleanup so a future repair/uninstall can remove an
+  installation created by an earlier Vapor version; it does not target system
+  Git.
+- Local checks: the changed client/Core sources compiled incrementally; three
+  focused release pipeline Python suites passed (6 tests total), shell syntax
+  checks passed, and both Client and Platform `git diff --check` passed. Full
+  Rust tests and a live Windows check remain unverified. Local promotion was
+  blocked by the installed app directory lacking `Vapor-Home.toml`; the
+  installed shell's saved role string is also stale, so it could not run the
+  managed format/test commands. Neither saved state nor unrelated dirty work
+  was modified.

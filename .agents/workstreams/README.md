@@ -5,7 +5,7 @@ work. The governing behavior lives in [`AGENTS.md`](../../AGENTS.md).
 
 ## Ordered work
 
-1. `standalone-vapor-runtime` — foreground integrated program: Client release/bootstrap, Vapor-managed tools, and Developer source setup. Player lifecycle does not wait on Developer Git or Build Cache.
+1. `standalone-vapor-runtime` — foreground integrated program: Client release/bootstrap, Vapor-managed tools, system-Git prerequisite, and Developer source setup. Player lifecycle does not wait on Developer tools or Build Cache.
 2. `shared-vapor-build-snapshots` — active component of the same program: one signed target-snapshot path for Developer setup and ephemeral CI, with production and portability proved empirically.
 3. `standalone-app-updater` — suspended as an implementation component of the runtime workstream.
 4. `alpha-v05-quest-journeys` — suspended; prior journey work and remaining validation are preserved.
@@ -17,7 +17,7 @@ work. The governing behavior lives in [`AGENTS.md`](../../AGENTS.md).
 
 ## Open workstreams
 
-- [`standalone-vapor-runtime`](open/standalone-vapor-runtime.md) — foreground integrated program; includes Client release/bootstrap and Vapor#4 managed-Git bootstrap.
+- [`standalone-vapor-runtime`](open/standalone-vapor-runtime.md) — foreground integrated program; includes Client release/bootstrap and Developer source setup. Git is a system prerequisite, not a Vapor payload or build workstream.
 - [`shared-vapor-build-snapshots`](open/shared-vapor-build-snapshots.md) — active component; shared by Developer setup and ephemeral CI, independent of the Player lifecycle gate.
 - [`standalone-app-updater`](open/standalone-app-updater.md) — suspended component; its existing work is preserved and owned by the runtime workstream.
 - [`alpha-v05-quest-journeys`](open/alpha-v05-quest-journeys.md) — suspended.
