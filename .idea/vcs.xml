@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="VcsDirectoryMappings">
+    <mapping directory="" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/Vapor" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/Vapor-CLI" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/Vapor-Examples" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/Vapor-GUI" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/Vapor-Installer" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/Vapor-Steam-Entrypoint" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/Vapor-Studio" vcs="Git" />
+  </component>
+</project>
