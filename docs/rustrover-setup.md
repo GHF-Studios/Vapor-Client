@@ -43,15 +43,27 @@ Vapor updates only the IDE-owned settings in the project files and preserves
 unrelated RustRover workspace settings. It does not rewrite global IDE
 preferences.
 
-## Automatic setup and repair
+## Ongoing setup and repair
 
 - Installing or repairing the Developer setup configures the registered
   Superworkspace after the managed toolchain is ready.
 - Cloning a source into an existing Developer setup refreshes the same
   Superworkspace settings.
-- Run `vapor-installer ide repair` to refresh settings manually, or add
-  `--super-workspace PATH` to select a specific Superworkspace.
+- Adding a crate to an already attached Cargo workspace is handled by
+  RustRover's Cargo project reload; Vapor does not add a separate IDE module
+  for every crate.
+- A new independent Cargo workspace must first be registered with Vapor's
+  Superworkspace/source workflow. Vapor then refreshes the project model at
+  that lifecycle boundary.
+- While the Vapor Installer's Developer panel is open, it checks the
+  registered project/toolchain configuration every 15 seconds and reconciles
+  Vapor-owned IDE files if they drift.
+- Run `vapor-installer ide status` for a read-only summary or
+  `vapor-installer ide sync` to reconcile now. `vapor-installer ide repair`
+  remains available and can take `--super-workspace PATH` for a specific
+  Superworkspace.
+- The general `vapor-installer status` summary also includes RustRover state.
 
-Repair is safe to repeat. If RustRover was open during repair, close and reopen
-the project or ask RustRover to reload the project so it reads the updated
-workspace settings.
+Sync is safe to repeat. If RustRover was open while Vapor changed project
+settings, close and reopen the project or ask RustRover to reload it. The
+Installer reports when it has changed generated files.

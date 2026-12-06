@@ -1,5 +1,57 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## RustRover integration follow-up — 2026-12-06
+
+- Owner-approved direction: RustRover integration should be visible in Vapor's
+  Developer experience and kept current over time, not left as an obscure
+  one-shot setup action. Vapor owns project/toolchain reconciliation; it must
+  not modify global IDE settings or commit personal `workspace.xml` state.
+- Current truth: the Core `ide` module writes Cargo project roots,
+  `RustProjectSettings`, managed toolchain/environment paths, VCS roots, and
+  run configurations. Developer setup/repair and Vapor source acquisition
+  already invoke reconciliation. RustRover's Cargo model reloads changes to
+  members of an attached Cargo workspace. Separate workspace roots must be
+  represented by Vapor's workspace/superworkspace topology before attaching.
+- Local feasibility check: RustRover 2026.1.3 is installed but was not running.
+  The Client root `.idea/modules.xml` registers the single root IntelliJ
+  module; the personal ignored `workspace.xml` currently lacks generated
+  Cargo/toolchain components. The installed setup reports managed tools ready
+  but still suggests a separate IDE patch command. No IDE files were changed.
+- Scope: surface IDE health and sync in the Developer setup CLI/GUI and keep
+  reconciliation tied to Vapor-owned setup/source/workspace changes plus
+  visible Installer refresh. Do not recursively attach arbitrary manifests or
+  add a permanent background daemon. Keep the existing root IntelliJ module;
+  Cargo roots belong in RustRover's Cargo project model.
+- Mutation paths: Installer shared status and CLI under
+  `Vapor-Installer/crates/vapor_installer/**`; GUI status/action under
+  `Vapor-Installer/crates/vapor_installer_ui/**`; `docs/rustrover-setup.md`,
+  this record, and the RustRover spec/plan. Core discovery/reconciliation is
+  reused without modification. Parent checkout is `dev` at
+  `59369042c890d4d61dfcc1d75f9d6954a43fd32b`, clean at checkpoint start; Core
+  submodule is pinned to `5e4af9443f044f9e700d305b8fd4dbd121ac9d33`.
+- Implemented in Installer: shared RustRover health and sync APIs, visible
+  `vapor-installer ide status` and `ide sync`, RustRover state in general setup
+  status, and a Developer-panel background reconcile every 15 seconds while
+  that panel is open. Concurrent Installer actions are disabled during sync;
+  Player mode does not poll. Existing Core reconciliation is reused without a
+  Core source change.
+- Cargo members inside an attached workspace remain RustRover-managed. A new
+  independent Cargo workspace must be registered through Vapor's source
+  workflow; existing lifecycle hooks then reconcile it. No arbitrary Cargo
+  manifest scan or always-running daemon was added.
+- Docs and plan are updated. Vapor-managed Rust/Cargo 1.97.0 ran focused tests:
+  21 Installer tests and 9 GUI tests passed; modified Rust files pass rustfmt.
+  Existing unrelated dead-code warnings from `vapor_core` remain.
+- Live RustRover verification is blocked by this machine's old installation:
+  `VAPOR_HOME` points at the Steam app directory, which has no standalone
+  `Vapor-Home.toml`; the shipped installer predates the new CLI. No local IDE
+  files were changed. Windows runtime verification is also pending.
+- Remaining: commit/push Installer and parent documentation/pin changes to
+  `dev`, run repository CI, and later validate the new integration in a
+  standalone Vapor home on Linux and Windows before any release publication.
+- Smallest resume action: check source diffs, commit Installer, advance the
+  parent submodule pin plus docs/workstream, then push and run CI.
+
 ## Current checkpoint — system Git pivot and Developer setup — 2026-12-06
 
 - Git is a host prerequisite for Developer setup. Vapor detects compatible
