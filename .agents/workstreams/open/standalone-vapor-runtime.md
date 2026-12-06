@@ -2344,6 +2344,24 @@ Core-owned portable restore follow-up on 2026-12-06:
   Installer 16 + 9 UI tests passed; Studio 19 UI tests passed. Studio's lock
   refresh used Vapor's local-cache command. These are Linux test results;
   native Windows install/restore remains unverified.
-- The root Client gitlinks and runner-teardown script/docs still need a small
-  matching commit. Unrelated tool/layout edits, the CLI/Installer format-only
-  changes, and broader planning docs remain separate and uncommitted.
+- The root Client gitlinks and runner-teardown script/docs were committed and
+  pushed in `cc9bfc3` and `b53bea7`. Unrelated tool/layout edits,
+  CLI/Installer formatting-only changes, and broader planning docs remain
+  separate and uncommitted.
+
+## 2026-12-06 restore and setup follow-up
+
+- Added a production-path restore regression test that starts a loopback Git
+  daemon and restores an exported submodule commit that differs from the
+  parent repository's recorded gitlink. The fixture uses network-backed local
+  remotes, so it does not weaken Git's default local-file transport policy.
+- `Vapor/dev` commits `30a6393`, `6cf9dd1`, `61e988d`, and `96d954c` now cover
+  production restore, one retained cross-target rollback per tool, Tracy's
+  installation-owned User Data path, and preservation of unverified legacy
+  Vapor-named folders during full erase.
+- `Vapor-Client/dev` commit `2e85f43` advances the Vapor submodule pin to
+  `96d954c`. Vapor-managed `sdk test` passed across the workspace, including
+  all 263 `vapor_core` tests. The build reported pre-existing dead-code and
+  unused-variable warnings; no test failed.
+- These are Linux test results. Windows-native install/restore and full erase
+  remain unverified. Unrelated local changes remain unstaged and uncommitted.
