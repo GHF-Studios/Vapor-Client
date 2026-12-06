@@ -59,113 +59,35 @@ fn teardown_development(vapor_home: &Path) -> Result<(), String> {
     fs::create_dir_all(&tools_root).map_err(io("create Vapor developer home", &tools_root))?;
     println!("Teardown Development");
     println!();
-    run_developer_teardown_steps(
-        || stop_optional_actions_runner(vapor_home),
-        || {
-            for relative in [
-                "tools/rustup",
-                "tools/cargo",
-                "rustup",
-                "rustup-home",
-                "cargo-home",
-                "tools/git",
-                "tools/steamcmd",
-                "tools/zig",
-                "tools/llvm-mingw",
-                "tools/cross",
-                "state/installer/dev-env.toml",
-            ] {
-                let path = tools_root.join(relative);
-                ensure_contained(&tools_root, &path)?;
-                if path.exists() {
-                    remove_path(&path).map_err(io("remove developer tool path", &path))?;
-                    println!("removed {relative}");
-                } else {
-                    println!("skipped absent {relative}");
-                }
-            }
-            Ok(())
-        },
-    )?;
+    for relative in [
+        "tools/rustup",
+        "tools/cargo",
+        "rustup",
+        "rustup-home",
+        "cargo-home",
+        "tools/git",
+        "tools/steamcmd",
+        "tools/zig",
+        "tools/llvm-mingw",
+        "tools/cross",
+        "state/installer/dev-env.toml",
+    ] {
+        let path = tools_root.join(relative);
+        ensure_contained(&tools_root, &path)?;
+        if path.exists() {
+            remove_path(&path).map_err(io("remove developer tool path", &path))?;
+            println!("removed {relative}");
+        } else {
+            println!("skipped absent {relative}");
+        }
+    }
     println!();
     println!("Status: Vapor developer toolchain removed");
     Ok(())
 }
 
-fn stop_optional_actions_runner(vapor_home: &Path) -> Result<(), String> {
-    let integrations = user_data_root()?.join("integrations/github-actions");
-    if !integrations.exists() {
-        return Ok(());
-    }
-    let cli = app_control_cli(vapor_home)?;
-    if !is_executable(&cli) {
-        return Err(format!(
-            "Vapor Actions state exists at {}, but its lifecycle CLI is missing at {}; repair Vapor before removing Developer tools",
-            integrations.display(),
-            cli.display()
-        ));
-    }
-    let mut command = Command::new(&cli);
-    command.args(["actions", "disable-runner"]);
-    run(&mut command).map_err(|error| {
-        format!("could not stop the Vapor Actions runner before removing Developer tools: {error}")
-    })?;
-    println!("Stopped the Vapor Actions runner; its registration and payload are retained.");
-    Ok(())
-}
-
-fn run_developer_teardown_steps(
-    stop_runner: impl FnOnce() -> Result<(), String>,
-    remove_tools: impl FnOnce() -> Result<(), String>,
-) -> Result<(), String> {
-    stop_runner()?;
-    remove_tools()
-}
-
 pub fn teardown_development_for(vapor_home: &Path) -> Result<(), String> {
     teardown_development(vapor_home)
-}
-
-#[cfg(test)]
-mod developer_teardown_tests {
-    use super::run_developer_teardown_steps;
-    use std::{cell::RefCell, rc::Rc};
-
-    #[test]
-    fn stops_the_runner_before_removing_developer_tools() {
-        let events = Rc::new(RefCell::new(Vec::new()));
-        let stop_events = Rc::clone(&events);
-        let remove_events = Rc::clone(&events);
-
-        run_developer_teardown_steps(
-            || {
-                stop_events.borrow_mut().push("runner stopped");
-                Ok(())
-            },
-            || {
-                remove_events.borrow_mut().push("tools removed");
-                Ok(())
-            },
-        )
-        .unwrap();
-
-        assert_eq!(*events.borrow(), ["runner stopped", "tools removed"]);
-    }
-
-    #[test]
-    fn does_not_remove_tools_if_runner_cannot_be_stopped() {
-        let mut tools_removed = false;
-        let result = run_developer_teardown_steps(
-            || Err("runner shutdown failed".to_owned()),
-            || {
-                tools_removed = true;
-                Ok(())
-            },
-        );
-
-        assert_eq!(result.unwrap_err(), "runner shutdown failed");
-        assert!(!tools_removed);
-    }
 }
 
 fn directories_status() -> ComponentStatus {
