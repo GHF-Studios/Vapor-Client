@@ -3,14 +3,6 @@ name: Vapor managed build
 on:
   workflow_dispatch:
     inputs:
-      execution_target:
-        description: Where this run executes; local requires an online Vapor build runner
-        type: choice
-        options:
-          - github-hosted
-          - local-build
-        default: github-hosted
-        required: true
       target_os:
         description: Build for Linux, Windows, or both (relative to this Linux runner)
         type: choice
@@ -31,6 +23,24 @@ on:
         description: Optional exact 40-character Vapor-Client commit SHA to build instead of the selected ref
         type: string
         required: false
+  workflow_call:
+    inputs:
+      target_os:
+        description: Build for Linux, Windows, or both (relative to this Linux runner)
+        type: string
+        required: true
+      validation:
+        description: Build and stage the selected target(s), or run the faster workspace checks
+        type: string
+        required: true
+      source_revision:
+        description: Exact 40-character Vapor-Client commit SHA to build instead of the selected ref
+        type: string
+        required: false
+    outputs:
+      version:
+        description: Signed Vapor bootstrap version used by the build
+        value: ${{ jobs.build-stage.outputs.version }}
 
 permissions:
   contents: read
@@ -41,9 +51,11 @@ concurrency:
 
 jobs:
   build-stage:
-    name: Vapor-managed ${{ inputs.target_os }} build (${{ inputs.execution_target }})
-    if: ${{ github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') }}
-    runs-on: ${{ inputs.execution_target == 'local-build' && fromJSON('["self-hosted","linux","x64","vapor-build"]') || 'ubuntu-22.04' }}
+    name: Vapor-managed ${{ inputs.target_os }} build
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') }}
+    outputs:
+      version: ${{ steps.bootstrap.outputs.version }}
+    runs-on: ubuntu-22.04
     timeout-minutes: 180
     steps:
       - name: Show persistent cache volume
@@ -68,8 +80,13 @@ jobs:
         shell: bash
         env:
           TARGET_OS: ${{ inputs.target_os }}
+          VALIDATION: ${{ inputs.validation }}
         run: |
           set -euo pipefail
+          case "$VALIDATION" in
+            candidate|workspace-check) ;;
+            *) echo "Unsupported validation operation: $VALIDATION" >&2; exit 2 ;;
+          esac
           case "$TARGET_OS" in
             current) args='--target x86_64-unknown-linux-gnu' ;;
             other) args='--target x86_64-pc-windows-gnullvm' ;;
@@ -81,7 +98,6 @@ jobs:
           echo "Vapor build targets: $args"
 
       - name: Download and verify the signed Linux Vapor setup
-        if: ${{ inputs.execution_target == 'github-hosted' }}
         id: bootstrap
         shell: bash
         run: |
@@ -153,7 +169,6 @@ jobs:
           PY
 
       - name: Install or refresh the signed Vapor App Instance
-        if: ${{ inputs.execution_target == 'github-hosted' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -181,50 +196,7 @@ jobs:
           echo "$vapor_bin" >> "$GITHUB_PATH"
           echo "VAPOR_RELEASE_CLI=$vapor_bin/vapor" >> "$GITHUB_ENV"
 
-      - name: Reuse the installed Vapor Developer environment
-        if: ${{ inputs.execution_target == 'local-build' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "${XDG_DATA_HOME:-}" == /* ]]; then
-            user_data_root="$XDG_DATA_HOME/vapor"
-          else
-            user_data_root="$HOME/.local/share/vapor"
-          fi
-          active_version_file="$user_data_root/apps/vapor/active.version"
-          if [[ ! -f "$active_version_file" ]]; then
-            echo 'No standalone Vapor App Instance is installed for this runner account. Repair Developer setup in Vapor, then retry.' >&2
-            exit 1
-          fi
-          active_version="$(<"$active_version_file")"
-          [[ "$active_version" =~ ^[0-9A-Za-z][0-9A-Za-z.+-]*$ ]]
-          vapor_home="$user_data_root/apps/vapor/releases/$active_version"
-          vapor_bin="$vapor_home/bin/x86_64-unknown-linux-gnu"
-          vapor_cli="$vapor_bin/vapor"
-          if [[ ! -x "$vapor_cli" ]]; then
-            echo "The active Vapor App Instance is incomplete: $vapor_cli is missing. Repair Developer setup in Vapor, then retry." >&2
-            exit 1
-          fi
-          test -x "$vapor_bin/vapor-installer"
-          metadata="$RUNNER_TEMP/vapor-local-metadata.json"
-          VAPOR_HOME="$vapor_home" VAPOR_USER_DATA_ROOT="$user_data_root" \
-            "$vapor_cli" metadata --format json > "$metadata"
-          python3 - "$metadata" <<'PY'
-          import json
-          import sys
-          with open(sys.argv[1], encoding="utf-8") as source:
-              report = json.load(source)
-          tools = report.get("app_local_tools", {})
-          if tools.get("complete") is not True:
-              raise SystemExit("The existing Vapor-managed build toolchain is incomplete; repair Developer setup in Vapor, then retry.")
-          PY
-          echo "VAPOR_HOME=$vapor_home" >> "$GITHUB_ENV"
-          echo "VAPOR_USER_DATA_ROOT=$user_data_root" >> "$GITHUB_ENV"
-          echo "VAPOR_RELEASE_CLI=$vapor_cli" >> "$GITHUB_ENV"
-          echo "Vapor Developer setup: $vapor_home"
-
       - name: Provision the full Vapor-managed Developer environment
-        if: ${{ inputs.execution_target == 'github-hosted' }}
         shell: bash
         run: |
           set -euo pipefail

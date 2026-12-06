@@ -1,15 +1,14 @@
 name: Vapor stable release
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       validation:
-        description: Candidate packaging or the quicker Vapor-managed workspace checks
+        description: Validate a candidate, explicitly publish it, or run the quicker workspace checks
         type: choice
         options:
           - candidate
+          - publish
           - workspace-check
         default: candidate
 
@@ -21,8 +20,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-request:
+    name: Validate release request
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Require an explicitly dispatched main-branch publication
+        shell: bash
+        env:
+          REF: ${{ github.ref }}
+          VALIDATION: ${{ inputs.validation }}
+        run: |
+          set -euo pipefail
+          if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' ]]; then
+            echo 'Stable candidate workflows can only run from main or dev.' >&2
+            exit 1
+          fi
+          if [[ "$VALIDATION" == 'publish' && "$REF" != 'refs/heads/main' ]]; then
+            echo 'Stable publication can only be dispatched from main.' >&2
+            exit 1
+          fi
+          case "$VALIDATION" in
+            candidate|publish|workspace-check) ;;
+            *) echo "Unsupported release workflow operation: $VALIDATION" >&2; exit 1 ;;
+          esac
+          echo "Validated stable workflow operation '$VALIDATION' on $REF."
+
   build-stage:
     name: Build and stage standalone Vapor
+    needs: validate-request
     runs-on: windows-2022
     outputs:
       version: ${{ steps.bootstrap.outputs.version }}
@@ -438,7 +463,7 @@ jobs:
           # does not make it Vapor's active source. Select this exact checkout
           # for the one-shot managed build without changing saved user state.
           client_windows="$(cygpath -w "$client")"
-          VAPOR_DISTRIBUTION_JOB=steam-release-v1 VAPOR_WORKSPACE="$client_windows" "$VAPOR_RELEASE_CLI" root build --release --release-targets
+          VAPOR_DISTRIBUTION_JOB=steam-release-v1 VAPOR_WORKSPACE="$client_windows" "$VAPOR_RELEASE_CLI" root build --release --target x86_64-pc-windows-gnullvm
 
       - name: Stage standalone with Vapor
         if: ${{ inputs.validation != 'workspace-check' }}
@@ -448,7 +473,7 @@ jobs:
           client="$HOME/Vapor/sources/Vapor-Client"
           cd "$client"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
-          "$VAPOR_RELEASE_CLI" root stage-standalone --release-targets | tee "$runner_temp/vapor-stage.log"
+          "$VAPOR_RELEASE_CLI" root stage-standalone --target x86_64-pc-windows-gnullvm | tee "$runner_temp/vapor-stage.log"
           python - "$runner_temp/vapor-stage.log" "$GITHUB_ENV" <<'PY'
           import re
           import sys
@@ -535,10 +560,19 @@ jobs:
           retention-days: 1
           compression-level: 0
 
+  linux-native-build:
+    name: Native Linux Vapor build and stage
+    needs: validate-request
+    uses: ./.github/workflows/vapor-local-build.yml
+    with:
+      target_os: current
+      validation: ${{ inputs.validation == 'workspace-check' && 'workspace-check' || 'candidate' }}
+      source_revision: ${{ github.sha }}
+
   package-candidate:
     name: Package and validate standalone Vapor
     if: ${{ inputs.validation != 'workspace-check' }}
-    needs: build-stage
+    needs: [validate-request, build-stage, linux-native-build]
     runs-on: ubuntu-22.04
     outputs:
       version: ${{ steps.package.outputs.version }}
@@ -553,6 +587,37 @@ jobs:
         with:
           name: vapor-standalone-stage-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/vapor-package-context
+
+      - name: Download the same-run native Linux stage
+        uses: actions/download-artifact@v8
+        with:
+          name: vapor-stage-current-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vapor-linux-stage
+
+      - name: Verify and combine native target stages
+        shell: bash
+        env:
+          WINDOWS_VERSION: ${{ needs.build-stage.outputs.version }}
+          LINUX_VERSION: ${{ needs.linux-native-build.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$WINDOWS_VERSION" == "$LINUX_VERSION" ]] || {
+            echo "Platform bootstrap versions differ: Windows=$WINDOWS_VERSION Linux=$LINUX_VERSION" >&2
+            exit 1
+          }
+          windows_stage="$RUNNER_TEMP/vapor-package-context/staged-app"
+          linux_stage="$RUNNER_TEMP/vapor-linux-stage"
+          linux_target='x86_64-unknown-linux-gnu'
+          windows_target='x86_64-pc-windows-gnullvm'
+          test -d "$windows_stage/bin/$windows_target"
+          test -d "$linux_stage/bin/$linux_target"
+          if [[ -d "$windows_stage/bin/$linux_target" ]]; then
+            echo 'Windows build unexpectedly contains a Linux target; refusing duplicate-target packaging.' >&2
+            exit 1
+          fi
+          cp -a "$linux_stage/bin/$linux_target" "$windows_stage/bin/"
+          test -d "$windows_stage/bin/$linux_target"
+          echo 'Combined same-run native Linux and Windows build outputs.'
 
       - name: Launch standalone Linux setup without a runtime sidecar
         shell: bash
@@ -632,7 +697,7 @@ jobs:
 
   windows-setup-smoke:
     name: Post-publication detached Windows setup install smoke
-    if: ${{ github.ref == 'refs/heads/main' && inputs.validation != 'workspace-check' && needs.publish.result == 'success' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' && needs.publish.result == 'success' }}
     needs: [publish, package-candidate]
     runs-on: windows-2022
     steps:
@@ -661,8 +726,8 @@ jobs:
 
   publish:
     name: Sign and publish standalone Vapor
-    if: ${{ github.ref == 'refs/heads/main' && inputs.validation != 'workspace-check' }}
-    needs: package-candidate
+    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' }}
+    needs: [package-candidate, build-stage, linux-native-build]
     runs-on: ubuntu-22.04
     environment: vapor-stable-release
     steps:
@@ -723,7 +788,7 @@ jobs:
 
   retire-temporary-role-bootstrap:
     name: Retire the temporary role bootstrap after stable publication
-    if: ${{ github.ref == 'refs/heads/main' && inputs.validation != 'workspace-check' && needs.publish.result == 'success' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' && needs.publish.result == 'success' }}
     needs: [publish, windows-setup-smoke]
     runs-on: ubuntu-22.04
     permissions:
