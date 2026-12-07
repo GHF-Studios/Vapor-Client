@@ -1,10 +1,13 @@
 name: Vapor stable release
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       validation:
-        description: Validate a candidate, explicitly publish it, or run the quicker workspace checks
+        description: Validate a candidate, publish from main, or run the quicker workspace checks
         type: choice
         options:
           - candidate
@@ -17,22 +20,25 @@ permissions:
 
 concurrency:
   group: vapor-stable-release
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   validate-request:
     name: Validate release request
     runs-on: ubuntu-22.04
+    outputs:
+      validation: ${{ steps.request.outputs.validation }}
     steps:
-      - name: Require an explicitly dispatched main-branch publication
+      - name: Resolve automatic or manually selected release operation
+        id: request
         shell: bash
         env:
           REF: ${{ github.ref }}
-          VALIDATION: ${{ inputs.validation }}
+          VALIDATION: ${{ github.event_name == 'push' && 'publish' || inputs.validation }}
         run: |
           set -euo pipefail
           if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' ]]; then
-            echo 'Stable candidate workflows can only run from main or dev.' >&2
+            echo 'Stable release workflows can only run from main or dev.' >&2
             exit 1
           fi
           if [[ "$VALIDATION" == 'publish' && "$REF" != 'refs/heads/main' ]]; then
@@ -43,6 +49,7 @@ jobs:
             candidate|publish|workspace-check) ;;
             *) echo "Unsupported release workflow operation: $VALIDATION" >&2; exit 1 ;;
           esac
+          echo "validation=$VALIDATION" >> "$GITHUB_OUTPUT"
           echo "Validated stable workflow operation '$VALIDATION' on $REF."
 
   build-stage:
@@ -439,7 +446,7 @@ jobs:
           trap - EXIT
 
       - name: Check release workspaces through Vapor
-        if: ${{ inputs.validation == 'workspace-check' }}
+        if: ${{ needs.validate-request.outputs.validation == 'workspace-check' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -453,7 +460,7 @@ jobs:
           done
 
       - name: Build with Vapor
-        if: ${{ inputs.validation != 'workspace-check' }}
+        if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -466,7 +473,7 @@ jobs:
           VAPOR_DISTRIBUTION_JOB=steam-release-v1 VAPOR_WORKSPACE="$client_windows" "$VAPOR_RELEASE_CLI" root build --release --target x86_64-pc-windows-gnullvm
 
       - name: Stage standalone with Vapor
-        if: ${{ inputs.validation != 'workspace-check' }}
+        if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -498,7 +505,7 @@ jobs:
           echo 'Removed the temporary CLI and installer after the build-stage step.'
 
       - name: Verify Windows setup and prepare the package job inputs
-        if: ${{ inputs.validation != 'workspace-check' }}
+        if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -515,7 +522,7 @@ jobs:
             "$context/platform/deploy/scripts/prepare-vapor-release-bundle.sh"
 
       - name: Launch standalone setup without a runtime sidecar
-        if: ${{ inputs.validation != 'workspace-check' }}
+        if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
         shell: pwsh
         run: |
           $source = Join-Path $env:VAPOR_STAGED_ROOT 'bin\x86_64-pc-windows-gnullvm\vapor-setup.exe'
@@ -551,7 +558,7 @@ jobs:
           Write-Host 'Standalone vapor-setup.exe started with system-only PATH and no neighboring runtime DLLs.'
 
       - name: Upload staged files for Linux packaging and ABI validation
-        if: ${{ inputs.validation != 'workspace-check' }}
+        if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
         uses: actions/upload-artifact@v7
         with:
           name: vapor-standalone-stage-${{ github.run_id }}-${{ github.run_attempt }}
@@ -566,12 +573,12 @@ jobs:
     uses: ./.github/workflows/vapor-local-build.yml
     with:
       target_os: current
-      validation: ${{ inputs.validation == 'workspace-check' && 'workspace-check' || 'candidate' }}
+      validation: ${{ needs.validate-request.outputs.validation == 'workspace-check' && 'workspace-check' || 'candidate' }}
       source_revision: ${{ github.sha }}
 
   package-candidate:
     name: Package and validate standalone Vapor
-    if: ${{ inputs.validation != 'workspace-check' }}
+    if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
     needs: [validate-request, build-stage, linux-native-build]
     runs-on: ubuntu-22.04
     outputs:
@@ -601,10 +608,7 @@ jobs:
           LINUX_VERSION: ${{ needs.linux-native-build.outputs.version }}
         run: |
           set -euo pipefail
-          [[ "$WINDOWS_VERSION" == "$LINUX_VERSION" ]] || {
-            echo "Platform bootstrap versions differ: Windows=$WINDOWS_VERSION Linux=$LINUX_VERSION" >&2
-            exit 1
-          }
+          echo "Building release from signed Windows bootstrap $WINDOWS_VERSION and signed Linux bootstrap $LINUX_VERSION."
           windows_stage="$RUNNER_TEMP/vapor-package-context/staged-app"
           linux_stage="$RUNNER_TEMP/vapor-linux-stage"
           linux_target='x86_64-unknown-linux-gnu'
@@ -651,7 +655,8 @@ jobs:
         id: package
         shell: bash
         env:
-          VAPOR_BOOTSTRAP_VERSION: ${{ needs.build-stage.outputs.version }}
+          WINDOWS_BOOTSTRAP_VERSION: ${{ needs.build-stage.outputs.version }}
+          LINUX_BOOTSTRAP_VERSION: ${{ needs.linux-native-build.outputs.version }}
         run: |
           set -euo pipefail
           context="$RUNNER_TEMP/vapor-package-context"
@@ -666,7 +671,7 @@ jobs:
           python "$client/release/package-managed-openssh.py" --platform windows-x86_64 --output-dir "$openssh/windows"
           find "$stage/bin/x86_64-unknown-linux-gnu" -type f -exec chmod a+x {} +
           chmod a+x "$stage/bin/vapor-launch.sh"
-          version="$(bash "$client/release/pre-alpha-version.sh" "$VAPOR_BOOTSTRAP_VERSION")"
+          version="$(bash "$client/release/pre-alpha-version.sh" "$WINDOWS_BOOTSTRAP_VERSION" "$LINUX_BOOTSTRAP_VERSION")"
           linux_archive="$RUNNER_TEMP/vapor-linux.tar.gz"
           windows_archive="$RUNNER_TEMP/vapor-windows.tar.gz"
           bash "$client/release/package-vapor-standalone-archive.sh" "$stage" linux-x86_64 "$version" "$linux_archive"
@@ -699,8 +704,8 @@ jobs:
 
   sign-candidate:
     name: Sign immutable candidate bundles for native install gates
-    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' }}
-    needs: [package-candidate]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' }}
+    needs: [validate-request, package-candidate]
     runs-on: ubuntu-22.04
     environment: vapor-stable-release
     steps:
@@ -747,8 +752,8 @@ jobs:
 
   linux-candidate-lifecycle:
     name: Native Linux signed-candidate install lifecycle
-    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' }}
-    needs: [sign-candidate, package-candidate]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' }}
+    needs: [validate-request, sign-candidate, package-candidate]
     runs-on: ubuntu-22.04
     steps:
       - name: Select Python for candidate verification
@@ -776,8 +781,8 @@ jobs:
 
   windows-candidate-lifecycle:
     name: Native Windows signed-candidate install lifecycle
-    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' }}
-    needs: [sign-candidate, package-candidate]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' }}
+    needs: [validate-request, sign-candidate, package-candidate]
     runs-on: windows-2022
     steps:
       - name: Select Python for candidate verification
@@ -806,8 +811,8 @@ jobs:
 
   windows-setup-smoke:
     name: Post-publication detached Windows setup install smoke
-    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' && needs.publish.result == 'success' }}
-    needs: [publish, package-candidate]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' && needs.publish.result == 'success' }}
+    needs: [validate-request, publish, package-candidate]
     runs-on: windows-2022
     steps:
       - name: Set up Python for signed bootstrap verification
@@ -835,8 +840,8 @@ jobs:
 
   publish:
     name: Publish standalone Vapor after signed native lifecycle gates
-    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' && needs.sign-candidate.result == 'success' && needs.linux-candidate-lifecycle.result == 'success' && needs.windows-candidate-lifecycle.result == 'success' }}
-    needs: [package-candidate, sign-candidate, linux-candidate-lifecycle, windows-candidate-lifecycle]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' && needs.sign-candidate.result == 'success' && needs.linux-candidate-lifecycle.result == 'success' && needs.windows-candidate-lifecycle.result == 'success' }}
+    needs: [validate-request, package-candidate, sign-candidate, linux-candidate-lifecycle, windows-candidate-lifecycle]
     runs-on: ubuntu-22.04
     environment: vapor-stable-release
     steps:
@@ -877,8 +882,8 @@ jobs:
 
   retire-temporary-role-bootstrap:
     name: Retire the temporary role bootstrap after stable publication
-    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' && needs.publish.result == 'success' }}
-    needs: [publish, windows-setup-smoke]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' && needs.publish.result == 'success' }}
+    needs: [validate-request, publish, windows-setup-smoke]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

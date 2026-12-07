@@ -47,7 +47,7 @@ permissions:
 
 concurrency:
   group: vapor-local-cargo-build
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   build-stage:
