@@ -683,7 +683,9 @@ jobs:
           cp "$openssh/windows/openssh-notices.tar.gz" "$candidate/windows-openssh-notices.tar.gz"
           cp "$platform/deploy/scripts/prepare-vapor-release-bundle.sh" "$candidate/prepare-vapor-release-bundle.sh"
           cp "$client/release/verify_published_windows_setup_install.py" "$candidate/verify_published_windows_setup_install.py"
+          cp "$client/release/verify_signed_candidate_setup_install.py" "$candidate/verify_signed_candidate_setup_install.py"
           python -m unittest discover -s "$client/release" -p 'test_verify_published_windows_setup_install.py'
+          python -m unittest discover -s "$client/release" -p 'test_verify_signed_candidate_setup_install.py'
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Upload short-lived standalone candidate
@@ -694,6 +696,113 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
+
+  sign-candidate:
+    name: Sign immutable candidate bundles for native install gates
+    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' }}
+    needs: [package-candidate]
+    runs-on: ubuntu-22.04
+    environment: vapor-stable-release
+    steps:
+      - name: Download this run's unsigned candidate inputs
+        uses: actions/download-artifact@v8
+        with:
+          name: vapor-standalone-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vapor-release-candidate
+
+      - name: Sign both immutable bundles without publisher credentials
+        shell: bash
+        env:
+          VAPOR_RELEASE_SIGNING_KEY_B64: ${{ secrets.VAPOR_RELEASE_SIGNING_KEY_B64 }}
+          VAPOR_RELEASE_VERSION: ${{ needs.package-candidate.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -n "$VAPOR_RELEASE_SIGNING_KEY_B64" || { echo 'Missing environment secret VAPOR_RELEASE_SIGNING_KEY_B64' >&2; exit 1; }
+          umask 077
+          key="$RUNNER_TEMP/vapor-release-private.pem"
+          printf '%s' "$VAPOR_RELEASE_SIGNING_KEY_B64" | base64 --decode > "$key"
+          chmod 600 "$key"
+          candidate="$RUNNER_TEMP/vapor-release-candidate"
+          prep="$candidate/prepare-vapor-release-bundle.sh"
+          verifier="$candidate/verify_signed_candidate_setup_install.py"
+          test -f "$candidate/vapor-linux.tar.gz"
+          test -f "$candidate/vapor-windows.tar.gz"
+          test -f "$prep"
+          test -f "$verifier"
+          output="$RUNNER_TEMP/vapor-signed-candidate"
+          mkdir -p "$output"
+          cp "$verifier" "$output/verify_signed_candidate_setup_install.py"
+          bash "$prep" "$candidate/vapor-linux.tar.gz" "$VAPOR_RELEASE_VERSION" stable linux-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$output/linux" 'https://vapor.ghf-studios.site/docs/' '' '' '' '' 10.6p2 "$candidate/linux-openssh.tar.gz" "$candidate/linux-openssh-source.tar.gz" "$candidate/linux-openssh-notices.tar.gz"
+          bash "$prep" "$candidate/vapor-windows.tar.gz" "$VAPOR_RELEASE_VERSION" stable windows-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$output/windows" 'https://vapor.ghf-studios.site/docs/' '' '' '' '' 10.4.0.0p1-Preview "$candidate/windows-openssh.tar.gz" "$candidate/windows-openssh-source.tar.gz" "$candidate/windows-openssh-notices.tar.gz"
+          rm -f "$key"
+
+      - name: Upload immutable signed candidate bundles
+        uses: actions/upload-artifact@v7
+        with:
+          name: vapor-signed-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vapor-signed-candidate/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  linux-candidate-lifecycle:
+    name: Native Linux signed-candidate install lifecycle
+    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' }}
+    needs: [sign-candidate, package-candidate]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Select Python for candidate verification
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Download exact signed Linux candidate
+        uses: actions/download-artifact@v8
+        with:
+          name: vapor-signed-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vapor-signed-candidate
+
+      - name: Install, repeat, repair, and uninstall the signed candidate
+        shell: bash
+        env:
+          VAPOR_RELEASE_VERSION: ${{ needs.package-candidate.outputs.version }}
+        run: |
+          set -euo pipefail
+          python "$RUNNER_TEMP/vapor-signed-candidate/verify_signed_candidate_setup_install.py" \
+            --version "$VAPOR_RELEASE_VERSION" \
+            --platform linux-x86_64 \
+            --bundle "$RUNNER_TEMP/vapor-signed-candidate/linux/releases/$VAPOR_RELEASE_VERSION/linux-x86_64" \
+            --smoke-root "$RUNNER_TEMP/vapor-linux-candidate-smoke"
+
+  windows-candidate-lifecycle:
+    name: Native Windows signed-candidate install lifecycle
+    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' }}
+    needs: [sign-candidate, package-candidate]
+    runs-on: windows-2022
+    steps:
+      - name: Select Python for candidate verification
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Download exact signed Windows candidate
+        uses: actions/download-artifact@v8
+        with:
+          name: vapor-signed-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}\vapor-signed-candidate
+
+      - name: Install, repeat, repair, and uninstall the signed candidate
+        shell: bash
+        env:
+          VAPOR_RELEASE_VERSION: ${{ needs.package-candidate.outputs.version }}
+        run: |
+          set -euo pipefail
+          runner_temp="$(cygpath -u "$RUNNER_TEMP")"
+          python "$runner_temp/vapor-signed-candidate/verify_signed_candidate_setup_install.py" \
+            --version "$VAPOR_RELEASE_VERSION" \
+            --platform windows-x86_64 \
+            --bundle "$runner_temp/vapor-signed-candidate/windows/releases/$VAPOR_RELEASE_VERSION/windows-x86_64" \
+            --smoke-root "$runner_temp/vapor-windows-candidate-smoke"
 
   windows-setup-smoke:
     name: Post-publication detached Windows setup install smoke
@@ -725,39 +834,19 @@ jobs:
           python $verifier --version $env:VAPOR_RELEASE_VERSION --output $setup --smoke-root $smoke
 
   publish:
-    name: Sign and publish standalone Vapor
-    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' }}
-    needs: [package-candidate, build-stage, linux-native-build]
+    name: Publish standalone Vapor after signed native lifecycle gates
+    if: ${{ github.ref == 'refs/heads/main' && inputs.validation == 'publish' && needs.sign-candidate.result == 'success' && needs.linux-candidate-lifecycle.result == 'success' && needs.windows-candidate-lifecycle.result == 'success' }}
+    needs: [package-candidate, sign-candidate, linux-candidate-lifecycle, windows-candidate-lifecycle]
     runs-on: ubuntu-22.04
     environment: vapor-stable-release
     steps:
-      - name: Download this run's staged candidate
+      - name: Download the exact candidate already installed by both native gates
         uses: actions/download-artifact@v8
         with:
-          name: vapor-standalone-candidate-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/vapor-release-candidate
+          name: vapor-signed-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vapor-signed-candidate
 
-      - name: Sign and validate immutable platform bundles
-        shell: bash
-        env:
-          VAPOR_RELEASE_SIGNING_KEY_B64: ${{ secrets.VAPOR_RELEASE_SIGNING_KEY_B64 }}
-          VAPOR_RELEASE_VERSION: ${{ needs.package-candidate.outputs.version }}
-        run: |
-          set -euo pipefail
-          test -n "$VAPOR_RELEASE_SIGNING_KEY_B64" || { echo 'Missing environment secret VAPOR_RELEASE_SIGNING_KEY_B64' >&2; exit 1; }
-          umask 077
-          key="$RUNNER_TEMP/vapor-release-private.pem"
-          printf '%s' "$VAPOR_RELEASE_SIGNING_KEY_B64" | base64 --decode > "$key"
-          chmod 600 "$key"
-          candidate="$RUNNER_TEMP/vapor-release-candidate"
-          prep="$candidate/prepare-vapor-release-bundle.sh"
-          test -f "$candidate/vapor-linux.tar.gz"
-          test -f "$candidate/vapor-windows.tar.gz"
-          test -f "$prep"
-          bash "$prep" "$candidate/vapor-linux.tar.gz" "$VAPOR_RELEASE_VERSION" stable linux-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$RUNNER_TEMP/vapor-release-linux" 'https://vapor.ghf-studios.site/docs/' '' '' '' '' 10.6p2 "$candidate/linux-openssh.tar.gz" "$candidate/linux-openssh-source.tar.gz" "$candidate/linux-openssh-notices.tar.gz"
-          bash "$prep" "$candidate/vapor-windows.tar.gz" "$VAPOR_RELEASE_VERSION" stable windows-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$RUNNER_TEMP/vapor-release-windows" 'https://vapor.ghf-studios.site/docs/' '' '' '' '' 10.4.0.0p1-Preview "$candidate/windows-openssh.tar.gz" "$candidate/windows-openssh-source.tar.gz" "$candidate/windows-openssh-notices.tar.gz"
-
-      - name: Publish verified bundles through the restricted publisher key
+      - name: Publish the signed bundles verified by both native gates
         shell: bash
         env:
           VAPOR_RELEASE_SSH_HOST: ${{ vars.VAPOR_RELEASE_SSH_HOST }}
@@ -777,8 +866,8 @@ jobs:
           chmod 600 "$key" "$known_hosts"
           for platform in linux windows; do
             case "$platform" in
-              linux) bundle="$RUNNER_TEMP/vapor-release-linux"; target=linux-x86_64 ;;
-              windows) bundle="$RUNNER_TEMP/vapor-release-windows"; target=windows-x86_64 ;;
+              linux) bundle="$RUNNER_TEMP/vapor-signed-candidate/linux"; target=linux-x86_64 ;;
+              windows) bundle="$RUNNER_TEMP/vapor-signed-candidate/windows"; target=windows-x86_64 ;;
             esac
             tar -C "$bundle" -czf - . | ssh -T \
               -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \

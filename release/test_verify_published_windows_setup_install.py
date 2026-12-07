@@ -15,6 +15,9 @@ from verify_published_windows_setup_install import (
     verify_stable_pointer,
     handoff_log_path,
     install_root_from_setup,
+    install_command_args,
+    repair_command_args,
+    uninstall_command_args,
 )
 from unittest.mock import patch
 
@@ -112,30 +115,36 @@ class PublishedWindowsSetupInstallVerificationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "did not report its result log"):
             handoff_log_path("Repair was not scheduled")
 
-    def test_setup_verifier_reads_root_from_file_for_gui_subsystem_binary(self):
+    def test_setup_verifier_uses_actual_standalone_app_commands(self):
+        self.assertEqual(install_command_args(), ["app", "install", "--channel", "stable"])
+        self.assertEqual(repair_command_args(), ["app", "repair"])
+        self.assertEqual(uninstall_command_args(), ["app", "uninstall", "--confirm"])
+
+    def test_setup_verifier_derives_the_isolated_root_without_console_output(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             setup = root / "vapor-setup.exe"
             setup.write_bytes(b"setup")
-            output_file = root / "vapor-root.txt"
-            expected = r"C:\Users\runner\Vapor\apps\vapor\releases\0.5.0-pre-alpha-0.2.0"
+            expected = root / "LocalAppData" / "Vapor" / "apps" / "vapor" / "releases" / "0.5.0-pre-alpha-0.2.0"
 
-            def setup_writes_root(_setup, args, _env):
-                self.assertEqual(args[-2], "--print-root-file")
-                Path(args[-1]).write_text(expected + "\n", encoding="utf-8")
+            def setup_installs_silently(_setup, args, _env):
+                self.assertEqual(args, ["app", "install", "--channel", "stable"])
                 return ""
 
-            with patch("verify_published_windows_setup_install.run_setup_command", side_effect=setup_writes_root):
-                self.assertEqual(install_root_from_setup(setup, {}, output_file), expected)
+            with patch("verify_published_windows_setup_install.run_setup_command", side_effect=setup_installs_silently):
+                self.assertEqual(
+                    install_root_from_setup(
+                        setup,
+                        {"LOCALAPPDATA": str(root / "LocalAppData")},
+                        "0.5.0-pre-alpha-0.2.0",
+                    ),
+                    str(expected),
+                )
 
-    def test_setup_verifier_fails_if_root_file_was_not_written(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            setup = root / "vapor-setup.exe"
-            setup.write_bytes(b"setup")
-            with patch("verify_published_windows_setup_install.run_setup_command", return_value=""):
-                with self.assertRaisesRegex(RuntimeError, "did not write its installed root"):
-                    install_root_from_setup(setup, {}, root / "missing-root.txt")
+    def test_setup_verifier_requires_local_app_data_for_an_isolated_root(self):
+        with patch("verify_published_windows_setup_install.run_setup_command", return_value=""):
+            with self.assertRaisesRegex(RuntimeError, "no LOCALAPPDATA"):
+                install_root_from_setup(Path("vapor-setup.exe"), {}, "0.5.0-pre-alpha-0.2.0")
 
 
 if __name__ == "__main__":

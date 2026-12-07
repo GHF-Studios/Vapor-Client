@@ -4,10 +4,12 @@ The `vapor-stable-release` workflow builds and stages the standalone Vapor
 client through Vapor's signed bootstrap and managed toolchain. It does not use
 Steam to build or publish the client.
 
-Manual dispatch supports two modes. `candidate` (the default) builds and stages
-the unsigned Windows and Linux candidate archive. The candidate is a short-lived
-GitHub Actions artifact, retained for one day; this path has no access to the
-release-signing or publisher credentials. `workspace-check` uses the signed
+Manual dispatch supports three modes. `candidate` (the default) builds and
+stages the unsigned Windows and Linux candidate archive. The candidate is a
+short-lived GitHub Actions artifact, retained for one day; this path has no
+access to the release-signing or publisher credentials. `publish` is an
+explicit stable-publication request, accepted only when dispatched from
+`main`. `workspace-check` uses the signed
 Vapor bootstrap, provisions its managed toolchain, acquires the same pinned
 sources through Vapor, and runs Vapor-managed locked workspace checks for Vapor,
 Vapor-GUI, Vapor-CLI, Vapor-Installer, and Vapor-Steam-Entrypoint. It skips
@@ -22,18 +24,25 @@ build-stage job also runs the staged setup executable from an isolated folder
 containing no sidecar DLLs and with a system-only `PATH`, exercising its help
 path before publication. The Ubuntu 22.04 package job runs the Linux setup
 binary from a sidecar-free directory with a clean environment limited to OS
-tool paths before packaging. These are process-start checks only. After
-publication, a separate Windows smoke downloads and verifies the signed setup,
-installs it into isolated Vapor User Data, repeats the same-version setup,
-checks detached repair, and checks ordinary uninstall while confirming that
-User Data is preserved. Upgrade/downgrade, full wipe, and the Linux install
-lifecycle remain unverified.
+tool paths before packaging. These candidate-mode checks cover process startup
+and packaging only. For an explicit `publish` dispatch, the exact packaged
+archives are signed into immutable bundles first. Native Ubuntu and Windows
+jobs then verify the signed manifest and archive, extract only the platform
+setup payload, and exercise install, same-version repeat, repair, and ordinary
+uninstall against isolated data roots. Each job confirms the active release
+pointer and entrypoint, and that uninstall preserves a user-data sentinel.
+Publication depends on both native lifecycle jobs succeeding. A separate
+post-publication Windows smoke repeats the install/repair/uninstall checks
+against the published stable pointer. Upgrade/downgrade and full wipe remain
+unverified.
 
-Pushes to `main` run the same build and packaging path, then a separate job uses
-the `vapor-stable-release` protected environment to sign the immutable release
-bundles and publish them through the restricted SSH publisher. Publication
-cannot start unless the candidate job succeeds. A `candidate` run on `dev`
-stops after candidate upload. The `workspace-check` mode is non-publishing on
+The workflow runs only when manually dispatched; pushes to `main` do not start
+it or publish a release. A `candidate` run on either `main` or `dev` stops after
+candidate upload. Only an explicit `publish` dispatch from `main` can proceed to
+publication: both native Windows and Linux build/stage jobs and candidate
+packaging must succeed before the separate job uses the `vapor-stable-release`
+protected environment to sign the immutable bundles and publish them through
+the restricted SSH publisher. The `workspace-check` mode is non-publishing on
 every branch, including `main`.
 
 Source revisions are acquired through Vapor's source command. The runner's

@@ -168,20 +168,24 @@ def run_setup_command(setup: Path, args: list[str], env: dict[str, str]) -> str:
     return result.stdout.strip()
 
 
-def install_root_from_setup(setup: Path, env: dict[str, str], output_file: Path) -> str:
-    output_file.unlink(missing_ok=True)
-    run_setup_command(
-        setup,
-        ["install", "--channel", "stable", "--print-root-file", str(output_file)],
-        env,
-    )
-    try:
-        root = output_file.read_text(encoding="utf-8").strip()
-    except OSError as error:
-        raise RuntimeError(f"vapor-setup did not write its installed root to {output_file}") from error
-    if not root:
-        raise RuntimeError("vapor-setup wrote an empty installation root")
-    return root
+def install_command_args() -> list[str]:
+    return ["app", "install", "--channel", "stable"]
+
+
+def repair_command_args() -> list[str]:
+    return ["app", "repair"]
+
+
+def uninstall_command_args() -> list[str]:
+    return ["app", "uninstall", "--confirm"]
+
+
+def install_root_from_setup(setup: Path, env: dict[str, str], expected_version: str) -> str:
+    run_setup_command(setup, install_command_args(), env)
+    local_app_data = env.get("LOCALAPPDATA")
+    if not local_app_data:
+        raise RuntimeError("isolated setup environment has no LOCALAPPDATA")
+    return str(Path(local_app_data) / "Vapor" / "apps" / "vapor" / "releases" / expected_version)
 
 
 def handoff_log_path(output: str) -> Path:
@@ -218,35 +222,36 @@ def run_install_smoke(setup: Path, expected_version: str, smoke_root: Path) -> N
     isolated_local_app_data = smoke_root / "UserProfile" / "AppData" / "Local"; isolated_local_app_data.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy(); env["USERPROFILE"] = str(isolated_local_app_data.parents[1]); env.pop("VAPOR_USER_DATA_ROOT", None)
     env["LOCALAPPDATA"] = str(isolated_local_app_data)
-    root_output = smoke_root / "vapor-installed-root.txt"
-    install_root = install_root_from_setup(setup, env, root_output)
-    expected_root = isolated_local_app_data.parents[1] / "Vapor" / "user-data" / "apps" / "vapor" / "releases" / expected_version
+    install_root = install_root_from_setup(setup, env, expected_version)
+    vapor_data = isolated_local_app_data / "Vapor"
+    app_root = vapor_data / "apps" / "vapor"
+    expected_root = app_root / "releases" / expected_version
     if Path(install_root).resolve() != expected_root.resolve():
         raise RuntimeError(f"setup installed outside isolated Vapor data: {install_root}")
     entrypoint = expected_root / "bin" / "x86_64-pc-windows-gnullvm" / "vapor-entrypoint.exe"
     if not entrypoint.is_file():
         raise RuntimeError("the signed standalone install is missing its Windows entrypoint")
-    pointer = isolated_local_app_data.parents[1] / "Vapor" / "user-data" / "apps" / "vapor" / "active.version"
+    pointer = app_root / "active.version"
     if pointer.read_text(encoding="utf-8").strip() != expected_version:
         raise RuntimeError("the installed Vapor release was not activated")
 
-    second_root = install_root_from_setup(setup, env, root_output)
+    second_root = install_root_from_setup(setup, env, expected_version)
     if Path(second_root).resolve() != expected_root.resolve():
         raise RuntimeError("repeated standalone setup did not remain on the signed stable release")
 
-    user_data = isolated_local_app_data.parents[1] / "Vapor" / "user-data"
+    user_data = vapor_data
     sentinel = user_data / "state" / "maintenance-preserves-user-data.txt"
     sentinel.parent.mkdir(parents=True, exist_ok=True)
     sentinel.write_text("preserve through ordinary app removal", encoding="utf-8")
     installed_setup = expected_root / "bin" / "x86_64-pc-windows-gnullvm" / "vapor-setup.exe"
-    repair_output = run_setup_command(installed_setup, ["repair"], env)
+    repair_output = run_setup_command(installed_setup, repair_command_args(), env)
     wait_for_handoff(handoff_log_path(repair_output), "repair")
     if pointer.read_text(encoding="utf-8").strip() != expected_version:
         raise RuntimeError("detached repair did not activate the signed stable release")
     if not entrypoint.is_file():
         raise RuntimeError("detached repair did not leave a usable Vapor entrypoint")
 
-    uninstall_output = run_setup_command(installed_setup, ["uninstall", "--confirm"], env)
+    uninstall_output = run_setup_command(installed_setup, uninstall_command_args(), env)
     wait_for_handoff(handoff_log_path(uninstall_output), "uninstall")
     if expected_root.exists() or pointer.exists():
         raise RuntimeError("detached uninstall left Vapor release files or the active pointer behind")
