@@ -200,7 +200,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" dev-env install
+          XDG_SESSION_TYPE=x11 "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" dev-env install
           "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --app-root "$VAPOR_HOME"
           "$VAPOR_RELEASE_CLI" --help >/dev/null
 
