@@ -621,7 +621,7 @@ jobs:
           fi
           cp -a "$linux_stage/bin/$linux_target" "$windows_stage/bin/"
           test -f "$linux_stage/bin/vapor-launch.sh" || { echo "Native Linux stage is missing vapor-launch.sh" >&2; exit 1; }
-          cp -a "$linux_stage/bin/vapor-launch.sh" "$windows_stage/bin/"
+          cp -a "$linux_stage/bin/vapor-launch.sh" "$windows_stage/bin/" && chmod a+x "$windows_stage/bin/vapor-launch.sh"
           test -x "$windows_stage/bin/vapor-launch.sh" || { echo "Combined stage is missing executable vapor-launch.sh" >&2; exit 1; }
           test -d "$windows_stage/bin/$linux_target"
           echo 'Combined same-run native Linux and Windows build outputs.'
