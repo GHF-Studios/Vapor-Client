@@ -211,7 +211,7 @@ jobs:
           VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          export GIT_TERMINAL_PROMPT=0
+          export VAPOR_GIT="$(command -v git)" && test -x "$VAPOR_GIT" && export GIT_TERMINAL_PROMPT=0
           export GIT_CONFIG_COUNT=2
           export GIT_CONFIG_KEY_0=credential.https://github.com.useHttpPath
           export GIT_CONFIG_VALUE_0=true
