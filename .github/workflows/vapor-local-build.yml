@@ -271,7 +271,7 @@ jobs:
           set -euo pipefail
           cd "$VAPOR_CI_CLIENT_SOURCE"
           read -r -a target_args <<< '${{ steps.target.outputs.args }}'
-          VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
+          XDG_SESSION_TYPE=x11 VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
           VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root stage-standalone "${target_args[@]}"
           stage="$VAPOR_CI_USER_DATA_ROOT/output/standalone/release"
           test -d "$stage"
