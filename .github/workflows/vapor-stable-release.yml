@@ -382,7 +382,7 @@ jobs:
           # Pin the release-preparation API to the Platform revision currently
           # deployed on main. Updating this pin is an explicit release-pipeline
           # change; never resolve a mutable branch during a release build.
-          VAPOR_PLATFORM_REVISION=1739a5d0f95f943b58814d654675affe281ccb64
+          VAPOR_PLATFORM_REVISION=d5d61f31286625f7d1a5770bbd3ca26a7ce43ac5
           if [[ ! "$VAPOR_PLATFORM_REVISION" =~ ^[0-9a-f]{40}$ ]]; then
             echo 'Invalid pinned Platform source revision' >&2
             exit 1
