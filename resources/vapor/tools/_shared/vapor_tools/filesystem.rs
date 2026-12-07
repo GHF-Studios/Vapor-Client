@@ -110,6 +110,14 @@ fn app_control_runner(vapor_home: &Path) -> PathBuf {
         .join(executable("vapor-installer"))
 }
 
+fn app_control_cli(vapor_home: &Path) -> Result<PathBuf, String> {
+    let host_target = host_runtime_target()?;
+    Ok(vapor_home
+        .join("bin")
+        .join(host_target)
+        .join(executable("vapor")))
+}
+
 fn canonical_dir(path: PathBuf) -> Result<PathBuf, String> {
     let path = fs::canonicalize(&path)
         .map_err(|error| format!("failed to resolve '{}': {error}", path.display()))?;

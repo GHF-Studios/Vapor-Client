@@ -5,14 +5,48 @@ target="x86_64-unknown-linux-gnu"
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || pwd)
 steam_root=$(CDPATH= cd -- "$script_dir/.." 2>/dev/null && pwd || printf '%s' "$script_dir/..")
 
+case "${VAPOR_USER_DATA_ROOT:-}" in
+    /*) vapor_data_home=$VAPOR_USER_DATA_ROOT ;;
+    *)
+        case "${XDG_DATA_HOME:-}" in
+            /*) vapor_data_home="$XDG_DATA_HOME/vapor" ;;
+            *) vapor_data_home="${HOME:?HOME is required to locate Vapor User Data}/.local/share/vapor" ;;
+        esac
+        ;;
+esac
+
+app_root=
 if [ -n "${VAPOR_HOME:-}" ] && [ -f "$VAPOR_HOME/Vapor-Home.toml" ]; then
-    app_root=$VAPOR_HOME
-elif [ -f "$steam_root/Vapor-Home.toml" ]; then
-    app_root=$steam_root
-elif [ -n "${HOME:-}" ] && [ -f "$HOME/Vapor/Vapor-Home.toml" ]; then
-    app_root=$HOME/Vapor
-else
-    app_root=
+    vapor_home_candidate=$(CDPATH= cd -- "$VAPOR_HOME" 2>/dev/null && pwd || true)
+    case "$vapor_home_candidate/" in
+        "$steam_root/"*) ;;
+        *) app_root=$VAPOR_HOME ;;
+    esac
+fi
+
+if [ -z "$app_root" ]; then
+    active_version_file="$vapor_data_home/apps/vapor/active.version"
+    if [ -f "$active_version_file" ]; then
+        active_version=
+        IFS= read -r active_version <"$active_version_file" || true
+        case "$active_version" in
+            ""|.|..|.*|*[!0-9A-Za-z.+-]*) active_version= ;;
+        esac
+        if [ -n "$active_version" ]; then
+            active_release="$vapor_data_home/apps/vapor/releases/$active_version"
+            if [ -f "$active_release/Vapor-Home.toml" ]; then
+                app_root=$active_release
+            fi
+        fi
+    fi
+fi
+
+if [ -z "$app_root" ]; then
+    if [ -f "$steam_root/Vapor-Home.toml" ]; then
+        app_root=$steam_root
+    elif [ -n "${HOME:-}" ] && [ -f "$HOME/Vapor/Vapor-Home.toml" ]; then
+        app_root=$HOME/Vapor
+    fi
 fi
 
 steam_entrypoint="$steam_root/bin/$target/vapor-entrypoint"
@@ -45,10 +79,6 @@ fi
 vapor="$app_root/bin/$target/vapor"
 installer="$app_root/bin/$target/vapor-installer"
 entrypoint="$app_root/bin/$target/vapor-entrypoint"
-case "${VAPOR_USER_DATA_ROOT:-}" in
-    /*) vapor_data_home=$VAPOR_USER_DATA_ROOT ;;
-    *) vapor_data_home="${HOME:?HOME is required to locate Vapor User Data}/Vapor/user-data" ;;
-esac
 export VAPOR_USER_DATA_ROOT="$vapor_data_home"
 log_dir="$vapor_data_home/logs"
 launch_log="$log_dir/launch-wrapper.log"

@@ -1,5 +1,10 @@
 # Vapor Standalone Lifecycle Implementation Plan
 
+> **Git ownership update (2026-12-06):** this historical plan's managed-Git
+> proposal is superseded. Git is host-installed; Vapor detects and invokes a
+> compatible system version and never builds, bundles, or removes it. Only
+> cleanup of private Git copies created by older Vapor versions remains.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make Vapor independently installable, version-managed, and completely removable while keeping all Vapor state outside the Steam game and preserving direct Loo-Cast Play.
@@ -301,10 +306,7 @@ for installation, diagnostics, and provider commands. A Vapor-managed build of
 the Vapor-CLI workspace passed; a temporary installed-layout runtime check
 then ran `provider git status` with no Client service and no source override.
 
-The same check exposed that Git was silently selected from `/usr/bin` via PATH.
-Resolution now prefers explicit `VAPOR_GIT`, an explicitly linked operator
-provider, then `<Vapor User Data>/tools/git/{bin/git|cmd/git.exe}`; it does not
-adopt PATH/common-location Git. Runtime status correctly reports the missing
-managed provider and gives the explicit-link override. Git provisioning itself
-is not implemented, so blank-machine Developer setup/source bootstrap remains
-blocked and the updated Git-provider source has not been published.
+This historical provider behavior is superseded by the 2026-12-05 Git
+ownership pivot: Vapor now resolves compatible system Git from `PATH`, and the
+operator installs it system-wide when absent. Vapor no longer stores, builds,
+or provisions Git.

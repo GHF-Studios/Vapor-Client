@@ -3,6 +3,12 @@
 > **Status:** owner-directed work map. It reconciles the current issue graph,
 > local source, snapshot contract, and the clarified cross-platform direction.
 > It is not a claim that any acceptance gate below has passed.
+>
+> **Superseded Git decision:** this plan's managed-Git acquisition and
+> distribution steps are historical. The current policy uses compatible
+> system Git through Vapor's provider; it does not build or bundle Git. Follow
+> `docs/superpowers/plans/2026-12-04-vapor-developer-setup-recovery.md` for the
+> current setup work.
 
 ## Current evidence and constraints
 

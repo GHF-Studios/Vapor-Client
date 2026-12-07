@@ -2,6 +2,11 @@
 
 Status: owner-directed architecture for the current pre-alpha implementation program. This records desired behavior; repository issue state and executable proof remain authoritative for what is implemented.
 
+> **Git ownership update (2026-12-06):** Git is an OS-owned Developer
+> prerequisite. The earlier managed-Git design below is superseded: Vapor
+> uses compatible system Git through its provider and does not build, acquire,
+> bundle, or remove Git. See the current `standalone-vapor-runtime` checkpoint.
+
 ## Product boundaries
 
 - **Vapor Client setup** installs, upgrades, repairs, changes the local role, and removes Vapor for a user without requiring Steam. Player launch of an already installed Loo-Cast composition remains direct through Steam.
@@ -19,11 +24,11 @@ already clear; each repository still owns its behavior and evidence.
 | Package | Owner | Acceptance boundary | Relation |
 | --- | --- | --- | --- |
 | Client standalone setup and release | Vapor-Client; Vapor tools/provider as dependencies | Signed Windows and Linux setup can install, update, repair, change role, and uninstall without Steam; Player does not need Git or build tools | Client issue #3. Developer setup has additional tool and source gates. |
-| Developer source bootstrap | Vapor Client/Core + managed Git realization | Clean Developer setup obtains source only through Vapor-managed Git under `Vapor/sources`; no runner/system Git becomes the normal provider | Vapor issue #4; related to #3, but must not gate Player setup. |
+| Developer source bootstrap | Vapor Client/Core + compatible system Git | Clean Developer setup obtains source through Vapor's Git provider under `Vapor/sources`; Git itself is installed and owned by the host OS | Vapor issue #4; related to #3, but must not gate Player setup. |
 | Shared target snapshot storage | Vapor-Build-Cache-Server | Verify signed archives/candidates, expose factual current availability, retain one current snapshot per target, and atomically promote a verified candidate | Server owns bytes and snapshot contract, not workspace freshness or build scheduling. |
 | Snapshot production and operation lifecycle | Vapor-Platform-Server | Record desired/building/published identities and bounded operation state; run an eligible isolated candidate build and submit it to Build Cache | Does not build on the bandwidth VPS, choose workspace policy, or publish around Build Cache validation. |
 | Snapshot restore and build use | Vapor-Client/Vapor Core + CLI; same entrypoint in CI | Fetch, verify, safely stage/activate, and report the same snapshot facts; then invoke the ordinary managed build. Missing/incompatible/unavailable snapshot falls back to the managed cold build. | One implementation for developer setup and ephemeral CI; not a prerequisite for Player install. |
-| Managed external-tool facility | Vapor Core/SDK/CLI | Acquire and verify pinned tools, retain provenance, probe capabilities, select the Vapor-owned realization, and run it with declared environment/IO behavior | Cargo keeps its specialized managed path. Git is the first Developer bootstrap proof; SteamCMD and C/compiler adapters follow when needed. |
+| Managed external-tool facility | Vapor Core/SDK/CLI | Acquire and verify pinned tools, retain provenance, probe capabilities, select the Vapor-owned realization, and run it with declared environment/IO behavior | Cargo keeps its specialized managed path. Git is explicitly outside this facility as a host-owned prerequisite; SteamCMD and compiler adapters remain Vapor-managed tools. |
 | Platform Server bootstrap | Vapor + Vapor-Platform-Server | Provision and run the server's own pinned Linux build/deploy tools through Vapor | Separate future package; not the Client installer and not a Client release gate. |
 | Root build selector | Vapor CLI | Select one declared project/submodule for focused build/debug; preserve current all-project behavior as the default | The current source parses and routes `root build --project`; the installed Steam-side CLI still omits it from `--help`, so verify the standalone release/runtime candidate before treating the user-facing path as delivered. |
 | Branch/workflow governance | Client, Platform, and Loo-Cast separately | Persistent `main`/`dev` rules and CI/CD checks agree with each repository's integration and deployment owner | Separate cleanup package; not a Player-release or snapshot-restore dependency. |
@@ -189,7 +194,7 @@ produced the resulting artifacts.
   the exact graph used to produce the candidate, and a lockfile that needs
   mutation fails closed.
 - Core now derives a canonical source manifest for local candidate reports
-  through Vapor-managed Git. The recipe explicitly names the Vapor-Client
+  through Vapor's system-Git provider. The recipe explicitly names the Vapor-Client
   container repository; each registered workspace pin contains its canonical
   repository ID, source-relative path, parent gitlink commit, and checked-out
   commit. Capture fails if a submodule HEAD differs from its parent gitlink.
@@ -199,13 +204,13 @@ produced the resulting artifacts.
   JSON sidecar and its SHA-256 are retained beside the unsigned local archive;
   branch names, remotes, absolute paths, usernames, and runner IDs are omitted.
   Git identity inspection clears inherited repository/config redirection
-  variables and uses only Vapor-managed Git.
+  variables and uses only the compatible system-Git provider.
 - This produces auditable local provenance, not a signed or server-accepted
   candidate. Platform still needs to bind the clean-source result and manifest
   bytes into its candidate operation; no signing, upload, publication, restore
   consumer, clean-baseline capture, or cross-machine reuse has been proven.
   Windows snapshot baseline and cross-machine portability remain unproven.
-  Client #3 Player and Vapor #4 managed-Git distribution/bootstrap gates
+  Client #3 Player and Vapor #4 system-Git readiness/bootstrap gates
   remain independent.
 
 The physical runner ID, username, home path, checkout path, and job identity
@@ -256,10 +261,10 @@ followed by partial Cargo rebuild.
 ## Managed tools and build entry points
 
 - Vapor owns one durable provider lifecycle for tools it promises: pinned identity, acquisition, integrity/provenance verification, managed storage, capability/readiness checks, repair, and controlled invocation. Tool-specific archive formats, trust rules, and license notices remain with each realization; do not force unlike installers into a universal downloader.
-- Existing facilities are useful but fragmented: Cargo has a specialized managed-toolchain path; Git has a signed managed installation/provider; Zig and LLVM-MinGW have pinned but tool-specific acquisition; and the legacy `vapor-installer dev-env install` `app_setup` sequence separately installs SteamCMD from Core Developer reconciliation. The primary Installer role flow already uses Core's `DeveloperEnvironment::reconcile`, so it is not a second reconciler to rewrite. Replace only the overlapping legacy `vapor-installer dev-env install` path with a thin entrypoint into that Core lifecycle, and bring SteamCMD under the same declared Developer capability instead of maintaining a shell-owned install/readiness record. Each tool keeps its own verified installer, licensing, and activation requirements. Do not add a universal package-manager abstraction before a real consumer needs it.
+- Existing facilities are useful but fragmented: Cargo has a specialized managed-toolchain path; Git is a compatible system prerequisite and has no Vapor acquisition path; Zig and LLVM-MinGW have pinned but tool-specific acquisition; and the legacy `vapor-installer dev-env install` `app_setup` sequence separately installs SteamCMD from Core Developer reconciliation. The primary Installer role flow already uses Core's `DeveloperEnvironment::reconcile`, so it is not a second reconciler to rewrite. Replace only the overlapping legacy `vapor-installer dev-env install` path with a thin entrypoint into that Core lifecycle, and bring SteamCMD under the same declared Developer capability instead of maintaining a shell-owned install/readiness record. Each Vapor-managed tool keeps its own verified installer, licensing, and activation requirements. Do not add a universal package-manager abstraction before a real consumer needs it.
 - Developer bootstrap still invokes host `curl`, `sha256sum`, and `tar` on Linux for downloads, digest checks, and extraction; SteamCMD also uses host `tar`. These tools are outside the minimum OS substrate and violate the managed clean-bootstrap contract. Reuse the existing in-process bounded HTTPS/download, digest, and archive machinery from standalone setup where its contract fits; otherwise extend a Vapor-owned facility. PowerShell/OS APIs remain only if declared in the minimum Windows baseline. A host tool's presence must never silently satisfy a Vapor-provided tool requirement.
 - If Vapor explicitly provides a tool, normal setup, build, and CI use that managed realization even when a system copy is present. An explicitly linked external provider may remain available for deliberate operator-directed commands, but it cannot satisfy managed readiness or the clean-bootstrap contract. Cargo keeps its specialized lock, environment, and target-directory ownership; a generic raw-tool command must not bypass those checks.
-- The current Git provider is the proving path for Developer source bootstrap. CI still has an explicit runner-Git fallback when its signed managed payload is unavailable; this is a temporary bootstrap exception, not a conforming final path. Retire it after the signed Vapor-managed Git payload is published and clean-runner bootstrap proves it works.
+- Developer source acquisition uses Vapor's system-Git provider. The CI bootstrap may select the runner's installed Git for an older published bootstrap CLI; this does not build, acquire, or package Git and can be removed once that bootstrap is replaced.
 - Current source accepts `vapor root build --project <PROJECT>` while preserving the complete installable matrix as default, and parser coverage exists. The installed 0.1.1 CLI lacks the selector, while CI still requests the full matrix. Bootstrap the matching Vapor CLI before CI uses the selector; this focused build option is independent of cache compatibility.
 
 ## Source-root ownership status

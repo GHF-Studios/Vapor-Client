@@ -89,10 +89,11 @@ fn resolve_vapor_home(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
             return Ok(path);
         }
     }
-    let anchor = vapor_home_anchor_file();
-    if let Ok(value) = fs::read_to_string(&anchor) {
-        if !value.trim().is_empty() {
-            candidates.push((anchor.display().to_string(), PathBuf::from(value.trim())));
+    if let Some(anchor) = vapor_home_anchor_file() {
+        if let Ok(value) = fs::read_to_string(&anchor) {
+            if !value.trim().is_empty() {
+                candidates.push((anchor.display().to_string(), PathBuf::from(value.trim())));
+            }
         }
     }
     for path in candidate_vapor_homes_from_tool_source() {
@@ -264,8 +265,9 @@ fn dedupe_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
     deduped
 }
 
-fn write_vapor_home_anchor(vapor_home: &Path) -> Result<(), String> {
-    let anchor = vapor_home_anchor_file();
+fn write_vapor_home_anchor(vapor_home: &Path) -> Result<PathBuf, String> {
+    let anchor = vapor_home_anchor_file()
+        .ok_or_else(|| "cannot locate Vapor User Data for the Vapor-home anchor".to_owned())?;
     if let Some(parent) = anchor.parent() {
         fs::create_dir_all(parent).map_err(io("create Vapor home anchor directory", parent))?;
     }
@@ -277,11 +279,13 @@ fn write_vapor_home_anchor(vapor_home: &Path) -> Result<(), String> {
             .arg(vapor_home.to_string_lossy().as_ref())
             .status();
     }
-    Ok(())
+    Ok(anchor)
 }
 
 fn remove_vapor_home_anchor() -> Result<bool, String> {
-    let anchor = vapor_home_anchor_file();
+    let Some(anchor) = vapor_home_anchor_file() else {
+        return Ok(false);
+    };
     if anchor.exists() {
         fs::remove_file(&anchor).map_err(io("remove Vapor-home anchor", &anchor))?;
         Ok(true)
@@ -290,10 +294,8 @@ fn remove_vapor_home_anchor() -> Result<bool, String> {
     }
 }
 
-fn vapor_home_anchor_file() -> PathBuf {
-    vapor_core::product_layout::user_data_root()
-        .unwrap_or_else(|| PathBuf::from("Vapor/user-data"))
-        .join("state/home.path")
+fn vapor_home_anchor_file() -> Option<PathBuf> {
+    vapor_core::product_layout::user_data_root().map(|root| root.join("state/home.path"))
 }
 
 fn arg_path(flag: &str) -> Option<PathBuf> {
