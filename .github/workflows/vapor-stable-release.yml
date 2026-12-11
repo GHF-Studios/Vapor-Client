@@ -539,6 +539,31 @@ jobs:
           # for the one-shot managed build without changing saved user state.
           client_windows="$(cygpath -w "$client")"
           VAPOR_DISTRIBUTION_JOB=steam-release-v1 VAPOR_WORKSPACE="$client_windows" "$VAPOR_RELEASE_CLI" root build --release --target x86_64-pc-windows-gnullvm
+      - name: Diagnose Windows ring C header resolution
+        if: ${{ always() && needs.validate-request.outputs.validation != 'workspace-check' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $cargoSource = Join-Path $env:RUNNER_TEMP 'vapor-root\tools\cargo\home\registry\src'
+          $ring = Get-ChildItem -LiteralPath $cargoSource -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName 'ring-0.17.14' } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Container } |
+            Select-Object -First 1
+          if (-not $ring) { Write-Host "ring crate source not found under $cargoSource"; exit 0 }
+          $header = Join-Path $ring 'include\ring-core\mem.h'
+          Write-Host "ring header exists: $(Test-Path -LiteralPath $header)"
+          $clang = Join-Path $env:RUNNER_TEMP 'vapor-root\tools\llvm-mingw\bin\x86_64-w64-mingw32-clang.exe'
+          if (-not (Test-Path -LiteralPath $clang -PathType Leaf)) { Write-Host "managed clang not found: $clang"; exit 0 }
+          $probe = Join-Path $env:RUNNER_TEMP 'vapor-ring-header-probe.c'
+          [System.IO.File]::WriteAllText($probe, '#include <ring-core/mem.h>' + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
+          $prefix = [string][char]92 + [string][char]92 + '?' + [string][char]92
+          $includePaths = @((Join-Path $ring 'include'), ($prefix + (Join-Path $ring 'include')))
+          foreach ($includePath in $includePaths) {
+            Write-Host "clang include probe: $includePath"
+            & $clang '--target=x86_64-pc-windows-gnu' '-fsyntax-only' '-x' 'c' '-I' $includePath $probe 2>&1
+            Write-Host "clang exit code: $LASTEXITCODE"
+          }
 
       - name: Stage standalone with Vapor
         if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
