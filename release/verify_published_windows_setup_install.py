@@ -169,15 +169,15 @@ def run_setup_command(setup: Path, args: list[str], env: dict[str, str]) -> str:
 
 
 def install_command_args() -> list[str]:
-    return ["app", "install", "--channel", "stable"]
+    return ["install", "--channel", "stable"]
 
 
 def repair_command_args() -> list[str]:
-    return ["app", "repair"]
+    return ["repair"]
 
 
 def uninstall_command_args() -> list[str]:
-    return ["app", "uninstall", "--confirm"]
+    return ["uninstall", "--confirm"]
 
 
 def install_root_from_setup(setup: Path, env: dict[str, str], expected_version: str) -> str:
@@ -188,11 +188,25 @@ def install_root_from_setup(setup: Path, env: dict[str, str], expected_version: 
     return str(Path(local_app_data) / "Vapor" / "apps" / "vapor" / "releases" / expected_version)
 
 
-def handoff_log_path(output: str) -> Path:
-    match = re.search(r"^.*Result log:\s*(.+)$", output, re.MULTILINE)
-    if match is None:
-        raise RuntimeError(f"standalone maintenance command did not report its result log:\n{output}")
-    return Path(match.group(1).strip())
+def maintenance_logs(logs_root: Path) -> set[Path]:
+    if not logs_root.is_dir():
+        return set()
+    return {
+        path
+        for path in logs_root.glob("vapor-maintenance-*.log")
+        if path.is_file() and not path.is_symlink()
+    }
+
+
+def handoff_log_path(logs_root: Path, previous_logs: set[Path]) -> Path:
+    new_logs = maintenance_logs(logs_root) - previous_logs
+    if not new_logs:
+        raise RuntimeError(
+            f"standalone maintenance command did not create a new maintenance result log under {logs_root}"
+        )
+    if len(new_logs) > 1:
+        raise RuntimeError("standalone maintenance command created multiple new maintenance result logs")
+    return next(iter(new_logs))
 
 
 def wait_for_handoff(log_path: Path, expected_operation: str, timeout_seconds: int = 1200) -> None:
@@ -244,15 +258,18 @@ def run_install_smoke(setup: Path, expected_version: str, smoke_root: Path) -> N
     sentinel.parent.mkdir(parents=True, exist_ok=True)
     sentinel.write_text("preserve through ordinary app removal", encoding="utf-8")
     installed_setup = expected_root / "bin" / "x86_64-pc-windows-gnullvm" / "vapor-setup.exe"
-    repair_output = run_setup_command(installed_setup, repair_command_args(), env)
-    wait_for_handoff(handoff_log_path(repair_output), "repair")
+    logs_root = vapor_data / "logs"
+    repair_logs_before = maintenance_logs(logs_root)
+    run_setup_command(installed_setup, repair_command_args(), env)
+    wait_for_handoff(handoff_log_path(logs_root, repair_logs_before), "repair")
     if pointer.read_text(encoding="utf-8").strip() != expected_version:
         raise RuntimeError("detached repair did not activate the signed stable release")
     if not entrypoint.is_file():
         raise RuntimeError("detached repair did not leave a usable Vapor entrypoint")
 
-    uninstall_output = run_setup_command(installed_setup, uninstall_command_args(), env)
-    wait_for_handoff(handoff_log_path(uninstall_output), "uninstall")
+    uninstall_logs_before = maintenance_logs(logs_root)
+    run_setup_command(installed_setup, uninstall_command_args(), env)
+    wait_for_handoff(handoff_log_path(logs_root, uninstall_logs_before), "uninstall")
     if expected_root.exists() or pointer.exists():
         raise RuntimeError("detached uninstall left Vapor release files or the active pointer behind")
     if sentinel.read_text(encoding="utf-8") != "preserve through ordinary app removal":

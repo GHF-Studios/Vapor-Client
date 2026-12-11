@@ -198,11 +198,33 @@ def run_setup(setup: Path, args: list[str], env: dict[str, str]) -> str:
     return result.stdout.strip()
 
 
-def wait_for_windows_handoff(output: str, operation: str, timeout: int = 1200) -> None:
-    match = re.search(r"^.*Result log:\s*(.+)$", output, re.MULTILINE)
-    if not match:
-        raise RuntimeError(f"Windows {operation} did not report its maintenance result log")
-    log_path = Path(match.group(1).strip())
+def maintenance_logs(logs_root: Path) -> set[Path]:
+    if not logs_root.is_dir():
+        return set()
+    return {
+        path
+        for path in logs_root.glob("vapor-maintenance-*.log")
+        if path.is_file() and not path.is_symlink()
+    }
+
+
+def wait_for_windows_handoff(
+    operation: str,
+    *,
+    logs_root: Path,
+    previous_logs: set[Path],
+    timeout: int = 1200,
+) -> None:
+    new_logs = maintenance_logs(logs_root) - previous_logs
+    if not new_logs:
+        raise RuntimeError(
+            f"Windows {operation} did not create a maintenance result log under {logs_root}"
+        )
+    if len(new_logs) > 1:
+        raise RuntimeError(
+            f"Windows {operation} created multiple maintenance result logs"
+        )
+    log_path = next(iter(new_logs))
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
@@ -256,25 +278,29 @@ def run_lifecycle(setup: Path, bundle: Path, version: str, platform: str, smoke_
         pointer = data_root / "apps" / "vapor" / "active.version"
         sentinel = data_root / "state" / "candidate-preserves-user-data.txt"
 
-        run_setup(setup, ["app", "install", "--bundle", str(bundle)], env)
+        run_setup(setup, ["install", "--bundle", str(bundle)], env)
         first = expected_release
         if first.resolve() != expected_release.resolve():
             raise RuntimeError(f"setup installed outside isolated Vapor data: {first}")
         if pointer.read_text(encoding="utf-8").strip() != version:
             raise RuntimeError("setup did not activate the signed candidate")
 
-        run_setup(setup, ["app", "install", "--bundle", str(bundle)], env)
+        run_setup(setup, ["install", "--bundle", str(bundle)], env)
         second = expected_release
         if second.resolve() != expected_release.resolve():
             raise RuntimeError("repeated setup changed the active release root")
 
         sentinel.parent.mkdir(parents=True, exist_ok=True)
         sentinel.write_text("preserve through uninstall", encoding="utf-8")
-        repair_output = run_setup(
-            setup, ["app", "repair", "--bundle", str(bundle)], env,
-        )
+        logs_root = data_root / "logs"
+        repair_logs_before = maintenance_logs(logs_root)
+        run_setup(setup, ["repair", "--bundle", str(bundle)], env)
         if os.name == "nt":
-            wait_for_windows_handoff(repair_output, "repair")
+            wait_for_windows_handoff(
+                "repair",
+                logs_root=logs_root,
+                previous_logs=repair_logs_before,
+            )
         if pointer.read_text(encoding="utf-8").strip() != version:
             raise RuntimeError("repair did not preserve the active signed candidate")
         if not (expected_release / "bin" / PLATFORMS[platform] / (
@@ -282,9 +308,14 @@ def run_lifecycle(setup: Path, bundle: Path, version: str, platform: str, smoke_
         )).is_file():
             raise RuntimeError("repair did not leave a usable Vapor entrypoint")
 
-        uninstall_output = run_setup(setup, ["app", "uninstall", "--confirm"], env)
+        uninstall_logs_before = maintenance_logs(logs_root)
+        run_setup(setup, ["uninstall", "--confirm"], env)
         if os.name == "nt":
-            wait_for_windows_handoff(uninstall_output, "uninstall")
+            wait_for_windows_handoff(
+                "uninstall",
+                logs_root=logs_root,
+                previous_logs=uninstall_logs_before,
+            )
         if expected_release.exists() or pointer.exists():
             raise RuntimeError("uninstall left release files or active pointer behind")
         if sentinel.read_text(encoding="utf-8") != "preserve through uninstall":
