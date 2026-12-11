@@ -1,6 +1,98 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+### Explicit movable root — 2026-12-11
+
+- Foreground owner request supersedes the older default-home design in
+  `vapor-single-home`: first setup must ask for an explicit absolute folder on
+  any mounted drive; there is no HOME, XDG, or LocalAppData default.
+- Full-root scope: Linux and Windows share one relative tree containing all
+  Vapor-owned app releases, managed tools and their state, Rust/Cargo homes,
+  downloaded/extracted tool payloads, canonical `sources/` checkouts, setup and
+  app state, logs, caches/targets, output, configuration, content, and
+  production staging/temp work. Do not scatter this across OS-default data or
+  cache folders. Host OS registrations/dependencies, Steam-owned products,
+  website bootstrap, and explicitly opened user projects outside `sources/`
+  remain ownership exceptions, not alternate Vapor data roots.
+- Preserve existing Linux data during implementation. Do not migrate, delete,
+  or reinstall live data until the full path contract works and the owner
+  chooses/validates the destination. A source folder opened outside the root is
+  not made movable by this design; the reproducible canonical Vapor checkout
+  home is `<root>/sources`.
+- The new disk is `/dev/sdb1`, mounted at `/mnt/storage_alpha` as Btrfs and
+  verified `rw` with roughly 930 GiB free. The selected root is
+  `/mnt/storage_alpha/Vapor`; its marker and `targets/` directory exist. No
+  existing Vapor data or source checkout has been moved.
+- Do not create another large Cargo target or run a clean/full build in this
+  pass. One focused path-test target already exists under
+  `/mnt/storage_alpha/Vapor/targets/path-reform`; preserve it. The focused
+  `vapor_product_layout` test passed 20/20 using this same target, which is now
+  about 23 MiB. Any later one-time install/bootstrap validation must be a small
+  explicit step, with
+  generated output directed to this root. Current SSD free space was about
+  78 GiB at the last check.
+- Design and implementation plan:
+  `docs/superpowers/specs/2026-12-11-explicit-vapor-root-design.md` and
+  `docs/superpowers/plans/2026-12-11-explicit-vapor-root.md`.
+- Mutation scope: shared product layout, Core installation path resolution,
+  every production root-relative writer, child process environments, external
+  launch handoffs, standalone Installer CLI/GUI, and canonical docs. This is
+  part of the existing foreground workstream.
+- Current path audit found two blockers before claiming a complete pivot:
+  (1) fresh-root state uses `data/state`, while a few Client/provider/status
+  paths still assumed top-level `state`; those readers now use the shared state
+  resolver, retaining its legacy fallback; (2) Steam depot launch scripts are
+  outside the selected root, so a root moved to another drive must be supplied
+  explicitly through `VAPOR_ROOT` or a future user-selected Steam handoff.
+  Generated Linux and Windows toolchain activation scripts now reject an
+  invalid explicit root rather than silently accepting or climbing away from
+  it. These changes have not yet had a full Rust test run.
+- Next action: finish the production-path inventory, settle the Steam handoff
+  boundary, and run narrowly scoped Vapor-managed checks without creating a
+  second large Cargo target. The selected root currently contains only its
+  marker, path skeleton, and a 13 MiB focused test target; existing installation
+  and checkout data remain untouched.
+
 ## Umbrella goal checkpoint — 2026-12-06
+
+### Foreground selection — 2026-12-07
+
+- The user selected Vapor Git workflows before Cargo snapshot implementation.
+  This foreground slice owns the related CLI, GUI, and branch workflow docs
+  until its next checkpoint. The snapshot workstream is queued and its path
+  claim is narrowed in its own checkpoint so the two active areas do not edit
+  the same paths concurrently.
+- Live local Vapor inspection reports a valid Developer role, complete source
+  graph with six registered checkouts, and compatible system Git 2.56.0. Rust,
+  Rust Analyzer, Linux/Windows GNU targets and linkers, SteamCMD, Tracy, and
+  Tracy analysis are ready. Managed OpenSSH is absent but provisioned on demand
+  by the platform-access operations; setup inspection reports no diagnostics.
+- The deployed local app still identifies itself as `0.5.0-pre-alpha-0.1.1`.
+  This is behind the public Windows release `.1.5` and Linux release `.1.4`; the
+  next paired release identity should be `0.5.0-pre-alpha-0.1.6`.
+- GitHub Actions run [#78](https://github.com/GHF-Studios/Vapor-Client/actions/runs/47759276279)
+  built and signed the `.1.6` candidate, but both native install gates failed
+  before publication. Its Windows log shows the verifier called the removed
+  `vapor-setup app install` grammar; `vapor-setup` exposes `install` directly.
+- The release workflow already starts automatically for every `main` push and
+  only publishes after the signed Linux and Windows lifecycle gates both pass.
+  It does not publish `dev` commits or failed candidates, and it has not yet
+  proved reliable in practice.
+- Locally corrected the verifier's setup command grammar and Windows detached
+  maintenance-log discovery. Windows GUI-subsystem binaries can return no
+  stdout, so the verifier now identifies the new log under the isolated Vapor
+  User Data `logs` directory. Both release-verifier test suites pass (15 tests).
+- The verifier fix and signed-bundle setup support in the Vapor GUI/Installer
+  checkouts remain local and uncommitted; Client `dev` is ten commits behind
+  `origin/dev`. No new run or publication occurred. The local installed version
+  remains `.1.1`; `.1.6` is unavailable until compatible source changes reach
+  `main` and both native gates pass.
+- Independent read-only reviews found two branch-list presentation defects:
+  the symbolic remote `origin/HEAD` pointer is shown like a branch, and branch
+  names are printed without terminal-control escaping. Fix these before
+  continuing to broader GitHub collaboration. Snapshot review confirms that
+  restore/build composition exists but has no production Developer or hosted
+  CI caller; the next snapshot proof remains a manually dispatched, bounded
+  Ubuntu 22.04 measurement capture.
 
 - Keep this as one umbrella goal, but advance it through small, ordered
   checkpoints rather than activating every connected thread at once:
@@ -23,6 +115,11 @@
   Hosted Actions must not dispatch work back to a developer machine. Steam
   desktop is not required; SteamCMD remains a managed Developer tool; Git is
   supplied by the host OS; the self-hosted runner path is retired.
+- Product delivery has two supported channels: Steam-registered applications
+  may use Steam for distribution and updates, while standalone applications
+  use Vapor's signed release and download/CDN path. The delivery channel is a
+  product-level choice; it does not make Steam a prerequisite for Vapor or
+  standalone Vapor apps.
 - Current local test evidence: Vapor-managed CLI tests passed (62 CLI tests
   plus 2 SDK CLI tests); Core workspace tests passed; Installer tests passed
   (16 core + 9 UI); Studio tests passed (19 UI tests) after refreshing its
@@ -174,6 +271,14 @@
   runner listener or managed-Git build.
 
 ## Vapor-native branch management — 2026-12-06
+
+- Current implementation slice (2026-12-07): ordinary local branch list,
+  create, and checkout commands in `Vapor-CLI`. Scope is limited to the
+  registered Superworkspace and existing local Git provider. Listing may show
+  cached remote-tracking refs but must not fetch; create adds one local ref
+  without checkout; checkout only switches to an existing local branch after
+  clean-worktree and active-operation checks, with ignored-file protection.
+  No task-record mutation, branch deletion, fetch, or push is included.
 
 - Owner direction: Vapor should be the user-facing layer for Git branch work
   across its declared workspace, guiding and recommending workflows while Git
@@ -2365,3 +2470,767 @@ Core-owned portable restore follow-up on 2026-12-06:
   unused-variable warnings; no test failed.
 - These are Linux test results. Windows-native install/restore and full erase
   remain unverified. Unrelated local changes remain unstaged and uncommitted.
+
+## 2026-12-06 signed local install and release-gate checkpoint
+
+- The standalone Installer now accepts a signed immutable release bundle for
+  `app install`, `app update`, and `app repair`; default online stable installs
+  remain unchanged. Before touching the installed app it verifies the pinned
+  manifest signature, release identity, archive size/digest, and safe bundle
+  files. Windows repair carries the selected bundle path through its detached
+  maintenance worker. Duplicate or malformed source arguments are rejected.
+- The explicit main-branch `publish` workflow now signs one candidate, runs
+  install/repeat/repair/uninstall checks against that exact signed bundle on
+  native Ubuntu and Windows, and only then publishes those same bytes. The
+  Windows post-publication smoke now checks the current `%LOCALAPPDATA%` app
+  path and does not rely on console output from the GUI-subsystem setup binary.
+  A Linux verifier-path typo was corrected. Candidate-only dispatch still does
+  not sign or publish.
+- Local checks passed: Vapor-managed Installer/UI tests (23 + 9), signed
+  candidate verifier tests (5), published Windows smoke tests (8), Python
+  syntax compilation, formatting, and `git diff --check`. No Actions workflow
+  was dispatched; no release was signed with live credentials, published, or
+  deployed. Native Windows lifecycle behavior therefore remains to be proven by
+  the gated workflow.
+- These changes are still local and uncommitted. Existing unrelated dirty files
+  and the pre-existing `app_release.rs` edit were preserved.
+
+## 2026-12-06 Developer restore toolchain preflight
+
+- Closed a concrete reproducibility gap: portable Developer restore now compares
+  the profile's exported Rust channel/version/date with the toolchain pin in the
+  active Vapor release before resolving Git, creating source paths, cloning, or
+  provisioning tools. A mismatch fails with both identities and tells the user
+  to install the matching Vapor release before retrying; restore no longer
+  reports a successful setup that silently used a different Rust compiler.
+- Added a regression test that proves mismatch rejection happens before source
+  clone or Developer provisioning and leaves the destination absent. The
+  portable-setup CLI docs now state the compatibility requirement; other
+  managed provider versions continue using the running Vapor release's policy
+  and remain reported as observations.
+- Red/green evidence: the new test failed first because restore proceeded
+  without checking the pin, then passed after the preflight was added. The
+  Vapor-managed `sdk test` workspace run passed (including 264 `vapor_core`
+  tests). Existing unrelated compiler warnings remain. Formatting check on the
+  whole pre-existing `setup_restore.rs` reports several old formatting drifts;
+  the new code was kept locally formatted, with no broad formatting rewrite.
+- Committed and pushed as `Vapor/dev` `aa8b4a0` and `Vapor-CLI/dev` `a05b779`;
+  `Vapor-Client/dev` now pins both in `a9821c1`. Other pre-existing worktree
+  changes remain untouched. Windows-native restore remains unverified. The
+  restore path deliberately does not mutate immutable release metadata to
+  impersonate an older Vapor release.
+
+## 2026-12-07 portable host-prerequisite classification
+
+- Setup inspection and portable Developer profiles now identify compatible
+  system Git as a host prerequisite, separate from Vapor-managed tools. This
+  matches the agreed ownership rule: Vapor detects Git and gives OS guidance;
+  it does not install or remove it.
+- Inventory/profile schema is now 4. Restore accepts legacy portable schema 3
+  profiles, including their historical Git entry under `managed_tools`, and
+  compares that observation against current host Git readiness/version.
+- Added Core regression coverage for new exports, schema-3 deserialization,
+  and both old/new restore observation handling. Vapor-managed Core tests and
+  CLI tests passed; the local Client was then built and deployed through
+  `client deploy local`. A fresh Vapor process confirmed schema 4 output with
+  `git` under `host prerequisites` and SteamCMD/Rust/Cargo under `managed tools`.
+- No source roots or caches were moved or deleted. Windows-native behavior is
+  still unverified.
+
+## 2026-12-07 native release lifecycle gate
+
+- Committed and pushed `Vapor-Client/dev` commit `12c4f9b`: explicit stable
+  publication now signs one immutable candidate, validates install/repeat/
+  repair/uninstall on native Linux and Windows, and requires both lifecycle
+  jobs before publisher credentials can advance the stable feed.
+- The release Python suite passes (17 tests). A read-only workflow review
+  confirmed candidate-only and workspace-check modes cannot publish, and no
+  native platform gate is skipped on the publish path.
+- The workflow has not yet been dispatched, so real signed-candidate install
+  behavior remains unverified. The server still receives the two already-
+  validated bundles in separate calls; a failure between calls can leave a
+  partial stable-feed update. No product build or local deploy was run for this
+  workflow-only change.
+
+## Ordinary local branch commands — 2026-12-07
+
+- Added `branch list [--repository NAME]`, `branch create --repository NAME
+  --name BRANCH [--from REF]`, and `branch checkout --repository NAME
+  --branch BRANCH` to Vapor CLI. List is offline and shows cached remote refs
+  as potentially stale. Create adds a single local ref without switching.
+  Checkout requires a clean repository and no active Git operation and uses
+  Git's ignored-file overwrite guard. Existing task checkout now shares the
+  same safe switch helper.
+- Vapor-managed `fmt --project vapor-cli` passed; `test --project vapor-cli`
+  passed 135 CLI tests and 2 SDK CLI tests, including scratch-Git safety
+  coverage. After the Client compile, `client deploy local` succeeded. The
+  deployed binary's read-only branch listing was smoke-checked against the
+  registered CLI repo and showed `dev`, `main`, and cached origin refs without
+  contacting the remote.
+- No real branch was created or switched; no public release, push, or server
+  deployment occurred. Working trees remain intentionally dirty with existing
+  unrelated edits; no cleanup or commit was performed.
+
+## Shared Git branch inventory in CLI and Studio — 2026-12-07
+
+- Moved branch-ref inspection into `Vapor` Core as a shared read-only API.
+  The CLI list now consumes it, and the Client service includes current branch,
+  local branches, cached remote-tracking branches, and per-repository errors in
+  its Superworkspace snapshot. The protocol fields default when decoding older
+  snapshots.
+- Added a Studio "Git branches" panel under the existing workspace view. It
+  consumes the Client service snapshot; it does not call Git directly, fetch,
+  or mutate repositories. This establishes shared behavior and state across
+  CLI and GUI before adding branch-changing controls.
+- Fixed CLI presentation of symbolic `origin/HEAD` aliases and invisible
+  directional/control characters. A fresh installed CLI process confirmed the
+  alias is omitted. No branch was created, checked out, fetched, committed, or
+  pushed.
+- Vapor-managed `fmt --project vapor` and `fmt --project vapor-studio` passed.
+  `test --project vapor` passed on retry after an unrelated fake-Git provider
+  test transiently failed on the first run; `test --project vapor-studio`
+  passed (19 tests). Existing unrelated warnings remain.
+- `client deploy local` rebuilt and deployed locally to the existing
+  `0.5.0-pre-alpha-0.1.1` install path. The deploy succeeded; GUI visual
+  inspection was not available in this session. No public release or server
+  deployment occurred. Existing unrelated dirty worktrees were preserved.
+
+## Incremental Vapor Client updates and shared GUI workflows — 2026-12-07
+
+- The user has reinforced two first-class requirements for this workstream:
+  Vapor's GUI is the primary intended interface and must participate in the
+  same shared actions/state as the CLI; and Vapor needs a coherent incremental
+  update/version-transition mechanism, not only fresh install/repair paths.
+- Update/distribution policy has two delivery paths: Steam for apps registered
+  with Steam, and Vapor's own release/download distribution for standalone
+  apps. Keep update/version semantics coherent while using the app's selected
+  distribution provider; do not assume Vapor CDN is the only path.
+- Preserve the agreed Pre-Alpha rolling-version convention when designing
+  update selection. The user corrected the next rolling iteration to `0.1.6`;
+  do not silently reset or reinterpret that sequence during updater work.
+- Keep both requirements in the active goal. Build the shared service/Core
+  behavior first, then connect GUI and CLI to it; do not make the GUI a separate
+  implementation. Treat incremental update design as a queued work item in this
+  workstream, including version discovery, compatibility, staged replacement,
+  repair/rollback semantics, and how the installed Client receives updates
+  through the appropriate Steam or Vapor distribution path.
+- Current focused implementation remains shared local Git branch actions.
+  Incremental updater work is recorded here for sequencing after this Git
+  workflow tranche rather than expanding the current patch opportunistically.
+
+### Distribution-provider clarification — 2026-12-07
+
+- Updates are not a single Vapor-CDN-only mechanism. Each app follows its
+  declared distribution route: Steam-registered apps can publish depots through
+  SteamPipe and receive distribution/updates through Steam's CDN; standalone
+  apps use Vapor's signed release feed and Vapor-hosted artifact delivery.
+  Steam and Vapor are both first-class distribution options, not a primary path
+  plus an implicit fallback. Keep shared update intent/status while keeping
+  provider mechanics separate, and do not require Steam for standalone apps.
+- Current implementation evidence: Steam publication stages manifest-declared
+  depots and invokes SteamCMD; Steam handles later depot delivery. Standalone
+  update verifies the signed latest manifest and activates a downloaded full
+  archive. It is not yet a delta updater; repair forces replacement and
+  installed-version activation is available. Remote signed-history selection
+  and a distinct GUI update flow remain unfinished. These are queued behind
+  the current shared Git workflow slice.
+- The user now wants successful Vapor-Client default-branch commits published
+  automatically. The existing stable-release workflow is still
+  `workflow_dispatch` only. Keep automatic stable publication behind the same
+  successful native Linux and Windows build, package, signed-candidate install,
+  and lifecycle gates; candidate/workspace-check runs must remain non-publishing.
+  The local install's `.1.1` label is stale; `.1.6` is not a published release
+  yet and must only be claimed after the paired publication completes.
+
+## Shared branch mutations across Core, Client service, CLI, and Studio — 2026-12-07
+
+- Added Core operations to create a local branch without switching or setting
+  an upstream, and to switch only to an existing local branch after checking
+  for dirty worktree state, active Git operations, and ignored-file collisions.
+  Both operations use Vapor's managed Git provider and exact local refs.
+- Added typed Client service actions. They accept a registered repository name,
+  resolve its root from the configured Vapor Superworkspace (never a frontend-
+  supplied path), require Developer readiness, reject fixture sessions and
+  active operations, and refresh the common snapshot after success.
+- CLI create/checkout now delegate to those shared Core safety operations.
+  Studio's existing branch panel now exposes create and checkout controls via
+  the shared Client actions and snapshot; it does not call Git itself.
+- Added tests for branch creation without checkout/upstream, invalid/duplicate
+  names, missing start points, dirty/remote-only checkout rejection, successful
+  and no-op checkout, Developer action identity, and fixture-mode refusal.
+  Vapor Core/service tests passed, Vapor CLI tests passed (135 CLI + 2 SDK CLI),
+  and Vapor Studio tests passed (19). Managed format operations passed for all
+  three projects.
+- Rebuilt and locally deployed the Client into the existing
+  `0.5.0-pre-alpha-0.1.1` install path. The deployed bundle contains
+  `vapor-studio`; no real source branch was created or switched, and no public
+  release, commit, push, or remote deployment occurred. GUI visuals were not
+  manually inspected in this session.
+
+## Shared local change inventory in Studio — 2026-12-07
+
+- Vapor Core now inspects porcelain-v2 Git status through the identity-safe
+  host Git provider, exposing staged, unstaged, untracked, and conflicted paths
+  without contacting a remote or mutating the repository. The common Client
+  snapshot carries those categories with backward-compatible decoding.
+- Studio displays those shared facts under each registered repository and has
+  an explicit refresh action. The GUI is not invoking Git itself. Diff viewing,
+  path-scoped stage/unstage, and selected-path commit are still CLI-only and
+  remain the next part of the foreground Git workflow.
+- TDD caught the absent Core API and a missing protocol re-export; both were
+  corrected. Vapor-managed `fmt --project vapor` and `fmt --project
+  vapor-studio` passed. `test --project vapor` passed the Core workspace suite;
+  `test --project vapor-studio` passed all 19 UI tests. Existing unrelated
+  dead-code and unused-variable warnings remain.
+- `client deploy local` succeeded and rebuilt/deployed the Client bundle to
+  the existing local install path labeled `0.5.0-pre-alpha-0.1.1`. That label
+  is stale; this work did not publish `.1.6` or change the release version.
+  No public build, push, commit, or deployment occurred. GUI visuals were not
+  manually inspected.
+
+### Automatic standalone release publication — implementation in local `dev`
+
+- The workflow now treats each push to `main` as a publish request, but publish
+  still requires both native Linux and Windows builds, package validation,
+  signing, and both signed-candidate install/lifecycle gates. Manual candidate
+  and workspace-check dispatches remain non-publishing. Steam-registered
+  products continue to use Steam/SteamPipe; standalone Vapor uses the signed
+  Vapor feed.
+- Public downloads currently show Windows `0.5.0-pre-alpha-0.1.5` and Linux
+  `0.5.0-pre-alpha-0.1.4`; this cross-platform bootstrap skew previously made
+  the package job reject an otherwise paired build. The release version helper
+  now selects the highest signed bootstrap SemVer and increments its patch, so
+  these two inputs produce `0.5.0-pre-alpha-0.1.6` for both artifacts.
+- `client deploy local` changes the installed code but preserves the existing
+  local app-instance path/version (`0.5.0-pre-alpha-0.1.1`). It does not publish
+  or bump the release identity. The local version will become `.1.6` only when
+  the paired stable release is built and published, then installed/updated.
+- These workflow and versioning changes remain uncommitted in local `dev` and
+  therefore are not active on `main` yet. They have not been dispatched to
+  Actions and no release was published. The existing secret-protected signing
+  and restricted SSH publication jobs remain the only publication path.
+
+### Release status reconciliation — 2026-12-07
+
+- Correction: `origin/main` already has a push trigger for `main`; the
+  automatic-publication policy is not wholly absent from the deployed
+  workflow. Run #67 (commit `3218f858`) exercised that path: native staging and
+  package validation succeeded, but publication failed in the restricted VPS
+  publisher with a Python syntax error (`expected ':'`, stdin line 50).
+- Platform commit `cca144a` was deployed after that run and includes the
+  publisher validation fix for signed schema-3 bundles. Its focused publisher
+  tests passed locally (4/4). A successful Client publication has not yet
+  confirmed the end-to-end fix.
+- Current live stable feeds are still asymmetric: Windows
+  `0.5.0-pre-alpha-0.1.5`, Linux `0.5.0-pre-alpha-0.1.4`. The active local app
+  instance remains `0.5.0-pre-alpha-0.1.1`; local deploy replaces code without
+  changing the signed release identity. There is no published `.1.6` yet.
+- The local `dev` release changes compute `.1.6` from those two feed versions,
+  and gate publication on native Linux and Windows signed-candidate lifecycle
+  checks. The version helper's four focused tests pass and it emits
+  `0.5.0-pre-alpha-0.1.6` for the current feed pair. These improved parity
+  gates/version-selection changes remain uncommitted and are not on `main`.
+- Before calling this reliable enough for automatic publication, integrate the
+  paired native lifecycle gates and version selection into `main`, then confirm
+  one successful paired `.1.6` publication and activate it locally. The current
+  constant Actions concurrency group also keeps at most one pending run, so a
+  burst of main pushes can replace an older pending run; it does not guarantee
+  an individual publication attempt for every commit in that case.
+
+### Shared branch push preview and confirmation — 2026-12-07
+
+- Added a Core-owned guarded push preview/confirm API, exposed through the
+  shared Client service/protocol, with Studio controls. Preview shows source,
+  destination, remote tip, commits to send, and working-tree dirt; confirmation
+  is separate. Git URLs and credentials are omitted from the GUI snapshot.
+  Core recomputes the plan, requires exact fetch/push endpoint stability,
+  blocks non-fast-forward updates and custom transport/push-option policies,
+  and pushes one ref with an expected-tip lease.
+- The Steam/Vapor distribution split remains first-class: Steam-registered
+  products can use SteamPipe/Steam CDN; standalone apps use Vapor's signed
+  feed/artifact path. This pass did not change updater behavior or publication.
+- Vapor-managed `fmt --project vapor` passed; `test --project vapor` passed
+  after correcting two test-fixture assumptions. `test --project vapor-studio`
+  passed (19 UI tests). `client deploy local` succeeded and deployed the new
+  code into the existing local install path `0.5.0-pre-alpha-0.1.1`; it does
+  not change that release identity. GUI visuals still need a user check.
+- Changes remain uncommitted in the existing dirty `dev` checkout; no remote
+  push, commit, public publication, or branch mutation occurred. The local
+  install label remains `.1.1`; `.1.6` still requires the paired release path
+  and activation/update step described above.
+
+### Automatic stable publication and `.1.6` follow-up — 2026-12-07
+
+- The live `main` workflow already automatically starts a stable publication
+  run for each push to `main`. It publishes only after the same run's native
+  Linux and Windows builds, package validation, signing, and signed candidate
+  install/lifecycle gates all pass. Dev candidate/workspace checks do not
+  publish. This is the intended automatic path; do not add a second publisher.
+- Downloads still report Windows `0.5.0-pre-alpha-0.1.5` and Linux
+  `0.5.0-pre-alpha-0.1.4`; the paired release helper will produce `.1.6`.
+  The local active pointer is still `.1.1`, because local code deployment does
+  not change the immutable App Instance release identity.
+- Main run #75 failed on both OS builds because the root checkout pinned an
+  outdated Vapor-GUI lockfile. GUI lock refresh `006de75` was pinned by PR #33
+  and merged as `593e5f4`; run #76 then passed both OS build/stage lanes but
+  failed packaging because the combined stage omitted the Linux
+  `bin/vapor-launch.sh` launcher. PR #34 added that launcher to the combined
+  candidate and merged as `5ffe4de`.
+- The resulting automatic main run #77 (`47752476506`) is currently in
+  progress. Its native Linux build/stage and sidecar-free Linux setup smoke
+  have passed; the Windows build is still running. No `.1.6` publication or
+  local activation is verified yet. Once the full gated run succeeds, install
+  or update the local App Instance from the signed feed to move off `.1.1`.
+
+### Release run #77 failure and launcher permission fix — 2026-12-07
+
+- Correction: run #77 finished **failed**, not in progress. Both native builds
+  and stage jobs completed, then packaging failed because `vapor-launch.sh`
+  lost its executable bit across GitHub artifact download. The combined-stage
+  gate correctly rejected the non-executable launcher.
+- PR #35 (`Restore launcher permissions in release packaging`, commit
+  `8e645f6`) restores execute permission immediately after copying the Linux
+  launcher from the downloaded artifact. It was merged to protected `main`
+  as `a3c85b06`; the merge automatically started stable-release run #78
+  (`47759276279`). Its final paired gates and publication are not yet verified;
+  the run is left for the user to inspect rather than continuously polled.
+- Product delivery remains a two-route choice: Steam-registered apps can use
+  SteamPipe/Steam CDN for updates and distribution; standalone apps use the
+  signed Vapor feed/artifact route. This describes product delivery, not a
+  Steam requirement for Vapor itself.
+- No `.1.6` stable release or local version activation is confirmed yet. The
+  local app instance still reports `.1.1` until a successful paired publish is
+  installed or updated.
+
+### Release trigger and current `.1.6` attempt — 2026-12-07
+
+- The live downloads page still serves Windows `0.5.0-pre-alpha-0.1.5` and
+  Linux `0.5.0-pre-alpha-0.1.4`; it has no `.1.6` yet. The paired version
+  selector advances from the highest platform version, so this release attempt
+  is expected to build `.1.6`. Local `client deploy local` does not change the
+  signed app-instance version label; it will remain `.1.1` until `.1.6` is
+  published and installed/updated.
+- Automatic publication is already enabled on the live `main` workflow: every
+  main push runs the paired release pipeline, and publication requires both
+  native build/package checks plus signed Linux and Windows install gates.
+  `concurrency: {group: vapor-stable-release, queue: max}` allows up to 100
+  pending workflow runs (GitHub's documented limit), rather than replacing
+  every pending run. Manual candidate/workspace-check dispatches remain
+  non-publishing.
+- Run #78 (`47759276279`, commit `a3c85b0`) is the automatic attempt for the
+  launcher-permission fix. At the last browser inspection, its Linux and
+  Windows build/stage jobs were still running; no `.1.6` publication is yet
+  verified. Per Leslie's preference, leave this run for Leslie to report rather
+  than repeatedly polling it.
+
+### Shared merge-conflict inspection and resolution — 2026-12-07
+
+- The branch-management pass now carries the CLI's conflict visibility into
+  shared Core, Client protocol/service, and Studio: bounded base/ours/theirs
+  previews are part of the local repository snapshot, and a Developer action
+  explicitly selects ours or theirs for one exact conflicted path.
+- Resolving only stages that chosen path. It does not commit, continue, or
+  abort a merge. Saved-task continuation and abort are now separate typed
+  Developer actions shared by Core, Client service/protocol, CLI, and Studio;
+  they require the active merge to match the exact saved task, base commit, and
+  task branch recorded by Git.
+- File sides distinguish deleted, empty, binary, and oversized content;
+  submodule conflicts expose gitlink commit IDs rather than attempting to read
+  commits as file blobs. The regression test for submodule conflicts passed.
+- Vapor-managed `fmt --project vapor`, `fmt --project vapor-studio`,
+  `test --project vapor`, and `test --project vapor-studio` passed. The Client
+  was rebuilt and locally deployed into the existing App Instance path, whose
+  signed version remains `.1.1`; this local code deploy is separate from signed
+  release publication and activation. No live merge was changed.
+- The delivery distinction remains explicit: Steam-registered products can
+  use SteamPipe/Steam CDN, while standalone Vapor products use the signed Vapor
+  feed/artifact route. Client `main` auto-publication is the standalone feed
+  lane and does not imply automatic Steam publishing.
+
+### Saved task merge continuation in shared Client state — 2026-12-07
+
+- Studio now identifies a matching saved task merge from the shared local Git
+  snapshot, offers Continue only after unresolved paths are gone, and exposes
+  Abort separately. Both dispatch through the Client service and the same Core
+  safeguards used by the CLI; no remote is contacted.
+- Discovery skips a stale task record if its local task branch was deleted,
+  allowing a later valid matching task to be found. Malformed branch names and
+  other Git inspection failures still fail closed.
+- Fixed the CLI abort test fixture to include the saved base commit, and added
+  a stale-deleted-branch regression. Vapor-managed CLI tests passed (136),
+  Vapor workspace tests passed (301), Studio tests passed earlier in this
+  pass (19), formatting and builds passed, and `client deploy local` completed.
+- The active signed local App Instance remains `0.5.0-pre-alpha-0.1.1`:
+  source deployment replaces code, not the signed release label. Automatic
+  stable publication remains tied to pushes on `main` and requires both native
+  Linux and Windows release gates; the current #78 attempt was left for Leslie
+  to inspect. No remote push, commit, or public release occurred in this pass.
+
+### Current publication checkpoint — 2026-12-07
+
+- Confirmed why the machine still reports `.1.1`: its active signed App
+  Instance pointer is `~/.local/share/vapor/apps/vapor/active.version`. Local
+  source deployment does not rewrite that pointer. Once `.1.6` is published,
+  `vapor-installer app update --channel stable` will fetch and activate it.
+- Automatic stable publication is already configured for every push to
+  Client `main`, but only after signed bundle creation and both native Linux
+  and Windows install/repair/uninstall gates pass. This is stricter than
+  “compile succeeded”; failed or cancelled lifecycle gates intentionally do
+  not publish. `dev` commits are not published to the stable feed.
+- Main run #78 (`47759276279`, commit `a3c85b0`) failed in both lifecycle gates
+  because the verifier called the removed `vapor-setup app ...` command. The
+  signed build itself progressed through packaging/signing. No `.1.6`
+  publication occurred.
+- The local verifier now invokes the current top-level commands and reads
+  Windows maintenance result logs from Vapor User Data, since the Windows GUI
+  executable does not provide stdout. Its 15 focused Python tests and
+  `git diff --check` pass. This fix is still local and uncommitted.
+- The candidate setup binary also needs the in-progress signed-bundle install
+  support in Vapor-Installer and Vapor-GUI. Those source changes are still
+  local; the required focused commits/gitlink update have not been integrated
+  into the release branch. The local experimental switch to paired SSH
+  publication is likewise not on `main` and must not be used until its
+  Platform receiver is deployed. No release, local update, or publication was
+  performed at this checkpoint.
+
+### Windows lifecycle follow-up — 2026-12-11
+
+- The post-publish Windows smoke had the same obsolete `vapor-setup app ...`
+  grammar. It now uses the top-level `install`, `repair`, and `uninstall`
+  commands and finds the newly created `vapor-maintenance-*.log` under the
+  isolated Vapor data root, rather than expecting stdout from a GUI-subsystem
+  executable.
+- The detached PowerShell maintenance worker was also passing the obsolete
+  `app` prefix to `vapor-setup.exe`; it now invokes the top-level command with
+  `--handoff-worker`. Its Rust source assertions were updated with it.
+- Both candidate and published release-verifier test suites pass locally
+  (16 tests total), and `git diff --check` passes. These fixes and the local
+  signed-bundle support remain uncommitted; no fresh release run or `.1.6`
+  publish has been triggered. The Linux and Windows release gates remain
+  required before any stable publication.
+
+### Explicit movable-root continuation — 2026-12-11
+
+- The selected root remains `/mnt/storage_alpha/Vapor`; no existing source,
+  install, or User Data tree was moved. All focused Rust builds used the single
+  Cargo target at `/mnt/storage_alpha/Vapor/targets/path-reform`, now about
+  1.2 GiB. No target was copied or duplicated.
+- New Vapor child processes set `TMPDIR`, `TEMP`, and `TMP` to `<root>/tmp`.
+  Vapor creates that directory inside the selected root and rejects a symlink
+  or non-directory at that path. The Linux and Windows activation scripts now
+  use the same root-relative temp location.
+- SteamCMD now runs with its installation directory as its working directory;
+  relative app-build script paths are resolved before switching directories.
+  This prevents SteamCMD from dropping incidental files into the caller's
+  project checkout.
+- Corrected stale source-state test expectations to the canonical `<root>/data/state`
+  path and fixed full-uninstall ownership recognition for the unified root.
+- Focused verification: `vapor_core` 308/308 tests, `vapor_sdk_core` 10/10,
+  `vapor_client --lib` check, and product-layout suite 20/20 passed. `git diff
+  --check` passes in Client and Vapor. No full rebuild, migration, commit,
+  push, install, release, or deployment was performed.
+- Remaining: run Installer CLI/UI explicit-root tests through the existing
+  target; finish the Steam depot launcher handoff so a launcher outside the
+  chosen drive can resolve or reselect the root; check install/repair against
+  a selected path; and obtain native Windows runtime validation. Rooted
+  external integrations (Steam, host Git/SSH config) remain explicit boundary
+  questions, not grounds for silently adding another Vapor data root.
+
+### Explicit root follow-up — 2026-12-11
+
+- Steam depot launchers now discover the selected root through a minimal
+  per-user `.vapor-root` locator when they are outside the chosen drive. The
+  locator contains only the absolute root path; install, app data, logs, and
+  build outputs remain inside that root. The installer writes/refreshes the
+  locator after successful setup/repair. If it is absent or stale, the depot
+  launcher opens the root chooser instead of inventing a default.
+- Added validation for the locator and a setup registration test. Product
+  layout tests pass (24), Installer tests pass (27), and Installer UI tests
+  pass (9); Linux launcher syntax and all three checkout `diff --check` passes
+  are clean. The Windows launcher preserves CRLF and has static coverage, but
+  still needs a native Windows run.
+- A Linux fixture smoke test launches the depot wrapper from a separate path
+  and confirms it resolves a root containing spaces through `.vapor-root`; a
+  second fixture confirms a stale pointer opens the chooser. Windows root
+  locator creation now prefers `USERPROFILE` over a potentially unrelated
+  `HOME`, matching the Windows launcher's lookup path.
+- The Steam entrypoint also resolves the active standalone release below the
+  selected root directly, so Steam launch options that bypass the shell
+  wrapper do not fall back to the legacy home layout. Its 13 tests pass,
+  including active-release lookup from a selected root. The remaining platform
+  proof is still a native Windows run and a live installed Linux launcher run.
+- The single focused target is now 4.1 GiB at
+  `/mnt/storage_alpha/Vapor/targets/path-reform`; the HDD has about 926 GiB
+  free and the system drive about 75 GiB free. No second target was created,
+  copied, or absorbed. No old checkout or user data was moved.
+- Updated the root design/implementation plan and installer/discovery docs to
+  describe the locator and its relocation behavior. A manual move of the root
+  still requires refreshing `.vapor-root`; no automatic move operation has
+  been implemented.
+- No fresh release, publish, deployment, commit, or push was performed. The
+  remaining release gate is an installed Linux launcher test followed by
+  native Windows install/repair/launcher validation and a review of the broad
+  pre-existing dirty changes before any integration.
+
+### Explicit-root closure plan — 2026-12-11
+
+- Clarified the test build directory: `/mnt/storage_alpha/Vapor/targets/path-reform`
+  is a temporary `CARGO_TARGET_DIR`, not a crate, Cargo profile, or canonical
+  Vapor directory. Cargo's profiles are beneath it. Keep this one existing
+  target; do not rename, copy, or seed another large target during the path
+  reform.
+- The updated implementation plan now closes the full root contract in five
+  ordered phases: one shared path authority; audit/fix all production writers;
+  unify setup/update/repair/role-change/uninstall/erase/relocation; finish
+  Linux/Windows/Steam external-entrypoint handoffs; then validate both operating
+  systems without another cold target.
+- A read-only audit found the legacy Platform SSH path could silently read or
+  write `~/Vapor/user-data/platform/ssh-access` when the selected root had no
+  SSH state. The resolver now always selects `<root>/platform/ssh-access` and
+  leaves the old files untouched. The product-layout suite passed 24/24 using
+  the existing target on `/mnt/storage_alpha`.
+- Remaining concrete closure items include documenting an explicit import or
+  re-authentication path for old SSH files, ensuring erase-all removes a
+  locator only when it points at the erased root, and eliminating non-root
+  persistent fallback logging when the Steam entrypoint cannot locate a root.
+  The `.vapor-root` locator, reversible shell/desktop registration,
+  external user projects, Steam-owned payloads, and short-lived uninstall
+  handoff files remain documented ownership exceptions.
+- No user tree, install, or data was moved. No release, deploy, commit, or push
+  occurred. Native Windows and live installed-root behavior remain unverified.
+
+### Explicit-root implementation checkpoint — 2026-12-11
+
+- `VaporRootLayout` is now the sole source of managed path formulas. The old
+  `VaporUserDataLayout` remains only as a source-compatible adapter and
+  delegates every path accessor to `VaporRootLayout`; no second root is
+  represented by that type.
+- Confirmed full erase now previews the external `.vapor-root` pointer when it
+  targets the selected root, and removes it only if it still resolves to that
+  exact root at execution time. A pointer to another Vapor root is preserved.
+  The CLI and GUI erase previews display the external pointer explicitly.
+- Steam entrypoint logging no longer creates a persistent fallback under the
+  OS temp directory when root discovery fails. With no root, it has no log
+  file and the game subprocess output is discarded; with a root, logs remain
+  under `<root>/logs`.
+- User-facing setup summaries and CLI help now say “Vapor root” where the old
+  language misleadingly described one User Data monolith.
+- Verification: product-layout tests 26/26; Vapor Core uninstall tests 11/11; Steam
+  entrypoint tests 15/15; Installer and Installer UI all-target checks passed.
+  Formatting and `git diff --check` passed in the affected repositories.
+- The one HDD Cargo target grew from 4.1 GiB to 5.0 GiB while filling missing
+  incremental check artifacts; the system drive stayed at about 75 GiB free.
+  No second target, user data move, install, deploy, publish, commit, or push
+  occurred.
+- Still open: implement a reviewed move/reselection flow that verifies the
+  destination before refreshing launch references; exercise a real Linux root
+  on the non-system mount including spaces; run the installed launcher and
+  erase preview end to end; and obtain native Windows install/repair/launcher
+  validation. Do not treat static Windows path tests as native parity proof.
+
+### Explicit-root safety follow-up — 2026-12-11
+
+- Full-erasure planning now refuses any selected folder without the exact
+  `Vapor-Root.toml` ownership marker. It does not initialize or adopt an
+  unmarked folder; a regression test confirms unrelated contents remain.
+- Steam entrypoint discovery now uses the explicit `VAPOR_HOME` override or
+  the active release below the selected Vapor root. It no longer guesses
+  another install through `~/Vapor` or `PATH` when the selected root lacks an
+  active release.
+- The Core suite passed 309/309, product-layout passed 26/26, and Steam
+  entrypoint passed 16/16 using the one existing target. `cargo fmt --all
+  --check` reports pre-existing formatting drift in unrelated files as well as
+  two new-line formatting issues, which were corrected locally; it was not run
+  to rewrite unrelated files. No live data, root, or install was changed.
+- These safety fixes do not close the five-phase work: live Linux install and
+  relocation validation, a real root path with spaces on the mounted HDD, and
+  native Windows lifecycle validation remain outstanding.
+
+### Resumed release integration attempt — 2026-12-11
+
+- Re-ran the focused release verifier tests after resuming: all 16 passed.
+  The Vapor-managed Installer and GUI workspace suites also passed (33 and
+  176 tests), and the Linux Client was incrementally rebuilt and locally
+  deployed.
+- The GitHub connector could read repository permissions but lacked write
+  access. The saved CLI token was separately invalid; completing the already
+  authorized GitHub CLI login restored the write path. This was an integration
+  authorization issue, not a branch-protection rejection.
+- Merged Vapor-Installer PR #2 (`d6383f0`) and Vapor-GUI PR #3 (`3b42be1`)
+  into their `dev` branches. Client PR #36 updates those two gitlinks and the
+  candidate/published lifecycle verifiers; it merged to `main` as
+  `9d90737c666c405d3cb0c9f68e141c6679fbb03e`.
+- Automatic stable run #48692557465 started from that merge. It must pass the
+  native Linux and Windows build/package/install/repair/uninstall gates before
+  publishing. At this checkpoint it is in progress; `.1.6` is not yet verified
+  as published, and the run is left for Leslie to inspect/report.
+
+### Explicit-root move reselection — 2026-12-11
+
+- Added `vapor-installer app select-root --root DIRECTORY` and a matching
+  Installer GUI action. After the owner manually moves a Vapor root, both
+  validate its exact marker, active release metadata, and entrypoint before
+  updating only the per-user `.vapor-root` launcher pointer. Neither initializes,
+  copies, downloads, moves, nor deletes root contents; the prior root remains
+  available for rollback.
+- Focused review found no actionable issue. `cargo test -p vapor_installer`
+  passed 29/29 on the sole existing HDD target; the moved-root fixture also
+  passed with temporary files under `/mnt/storage_alpha/Vapor Test/tmp`, proving
+  the path-with-spaces case on the mounted Btrfs filesystem. Installer GUI
+  all-target check passed. A mistakenly started default-target build
+  was interrupted at 97 MiB and its generated ignored `Vapor-Installer/target`
+  directory removed; system drive returned to the prior 75 GiB free state.
+- This makes root reselection available, not proven in a live install. Linux
+  installed-launcher move/reselect, mount-with-spaces proof, and native Windows
+  lifecycle parity remain open. No live install or user data was moved and no
+  release was published.
+
+### Explicit-root audit closure — 2026-12-11
+
+- A focused production-path audit found the last old-layout writes in Player /
+  Developer setup receipts, the home anchor, and the CLI bootstrap-failure
+  reader. Fresh state now goes through the shared `data/state` resolver, with
+  the legacy `state` fallback retained only through that same resolver. Child
+  setup environments now explicitly carry `VAPOR_ROOT`.
+- Newly generated Superworkspace metadata now points to `../tools` and uses
+  relative app/tool paths under `../apps/vapor/releases/<version>`, so it
+  follows a moved `<root>/sources` tree without embedding the machine's mount
+  path or naming the removed `user-data` layout.
+- `vapor-setup install` now requires `--root`; repair and uninstall accept the
+  selected root and pass it through the detached maintenance handoff. Signed
+  candidate and published Windows smoke verifiers now exercise the same
+  platform-neutral root layout and explicit root flags, including a root path
+  containing spaces. These scripts are tested locally but are not native
+  Windows runtime proof.
+- Marker discovery now rejects symlinked root-marker files, matching strict
+  selection/validation behavior.
+- Windows full erase intentionally stages only its short-lived detached
+  self-removal worker/handshake in OS temp because that worker must survive
+  deleting the selected root. This is now documented as a narrow exception;
+  managed data and build artifacts remain root-owned.
+- Focused results: `vapor-setup` CLI tests 7/7, root layout tests 27/27,
+  Installer tests 30/30, signed-candidate verifier tests 8/8, published
+  Windows verifier tests 9/9. All Cargo builds used only
+  `/mnt/storage_alpha/Vapor/targets/path-reform`; no clean/full build, live
+  move, install, deployment, publish, commit, or push occurred.
+- Still open: run a real Linux root and launcher flow from the mounted drive,
+  verify move/reselection end to end, and obtain native Windows install,
+  repair, uninstall, launcher, and path-with-spaces results before claiming
+  cross-platform completion.
+
+### State-path and source-home review follow-up — 2026-12-11
+
+- Review caught that `state_root_for` also needed to reject a symlink at the
+  selected root itself. It now checks the root before child paths, and
+  `VaporInstallation::from_explicit_root` performs that check before
+  canonicalization. Regression tests cover the resolver and public Core entry.
+- The Installer's default Superworkspace root is now the selected
+  `<VAPOR_ROOT>`; its `sources/` directory contains checkouts. Generated
+  manifest references to `apps/` and `tools/` are relative to that same root.
+  The Installer's root-selection helper, generated manifest path, and source
+  checkout helper are covered together.
+- Verification: Core 310/310, product-layout 29/29, and Installer 31/31 pass.
+  All builds used the sole existing HDD target. No live root or user files
+  were touched.
+
+### Selected-root subprocess closure — 2026-12-11
+
+- Follow-up audit found managed child processes inheriting the operating
+  system's temp directory. Rustup, Git, OpenSSH, SteamCMD publishing and
+  Workshop operations, Client service processes, and generic Vapor background
+  commands now route temp files to `<VAPOR_ROOT>/tmp`; checked setup rejects a
+  symlinked root or temp directory.
+- Linux and Windows launchers pass that temp path to child processes. They
+  reject symlink/reparse root, marker, and temp entries. Windows reads launcher
+  pointers with UTF-8 codepage enabled for non-ASCII user-selected paths. The
+  explicit `VAPOR_HOME` app-instance override remained supported at that
+  checkpoint; the split-root follow-up below supersedes it.
+- The maintenance-worker test now models the selected root (`D:\\Vapor`), not
+  the former `user-data` directory.
+- Verification used only `/mnt/storage_alpha/Vapor/targets/path-reform`:
+  product layout 29/29, Core 313/313, Client provider 81/81, Client application
+  25/25, Client process 23/23, Steam provider 6/6, and Installer 31/31. Linux
+  launcher syntax and scoped Rust formatting checks passed.
+- Linux launcher contract smoke passed with a disposable fake release under
+  `/mnt/storage_alpha/Vapor Root Smoke`; the real launcher resolved the marked
+  root-with-spaces on the mounted HDD and passed `VAPOR_ROOT` and all three temp
+  variables to its child. The fixture removed itself. This is not a real Vapor
+  install/repair/relocation test.
+- Remaining gate: real Linux install, repair/update, role, erase, and relocation
+  lifecycle proof, then native Windows install/repair/launcher validation. The
+  only Cargo target is 12 GiB, with about 919 GiB free on the HDD and 75 GiB on
+  the system drive. No live data or installation was moved; no publish or
+  deployment was made.
+- Native Windows runbook is recorded in
+  `docs/superpowers/plans/2026-12-11-explicit-vapor-root.md`; it exercises a
+  disposable Unicode/space path on a non-system drive, install, launch,
+  repair/update, Developer role promotion/demotion, move/reselection,
+  uninstall, and erase-all. It awaits a signed candidate and a Windows-host
+  run.
+
+### Final focused review — 2026-12-11
+
+- Independent review found three remaining root-contract issues. Fixed them:
+  OpenSSH health-check key generation now writes below the selected root's
+  validated `tmp` and rejects symlinked temp bases; Windows requires an exact
+  root-marker match; and rootless non-installer launches invoke the setup
+  chooser while installer bootstrap remains available.
+- A second review confirmed the Windows chooser returns its own exit status and
+  the installer bypass remains intact.
+- Final focused checks passed on the sole target:
+  product layout 29/29, Core 314/314, Client provider 81/81, Client
+  application 25/25, Client process 23/23, Steam provider 6/6, Installer
+  31/31, formatting, Linux launcher syntax, and whitespace validation.
+- Code review and Linux disposable launcher smoke are complete. Live Linux
+  install/repair/role/move/erase and native Windows runtime validation remain
+  open. No live install or user data was changed; no release was published.
+- A minimal local Installer CLI build was then used for a real signed-stable
+  install attempt at a disposable Unicode/space root with an isolated home.
+  The installer rejected the currently published Linux archive because it
+  lacks the required `vapor-steam-provider` executable. The partial empty
+  root and test home were removed after confirming there were no user files;
+  the live root locator and install were untouched. A new complete signed
+  candidate is needed before continuing the lifecycle test.
+
+### Split-root launcher audit — 2026-12-11
+
+- Root pointer resolution rejects a symlink/junction target before
+  canonicalization. Steam Entrypoint now takes its app home only from the
+  selected root's active release; an inherited `VAPOR_HOME` cannot pair one
+  release's code with another root's mutable data.
+- Linux and Windows launchers use the selected root's active release. Both
+  reject symlinked active-release directories and `Vapor-Home.toml`; Linux also
+  validates the binary path and logs directory. Windows checks the path chain
+  for app/release binaries and logs before launching or writing.
+- Verification on the single existing target:
+  product-layout 30/30, Core 315/315, SDK Core 10/10, Steam Entrypoint 18/18;
+  product-layout and Entrypoint cross-check for the Windows GNU-LLVM target;
+  Linux launcher syntax and disposable root-with-spaces/symlink smoke checks
+  pass. The target is 12 GiB on `/mnt/storage_alpha`; no second target was
+  created.
+- Native Windows runtime, full Linux install/repair/role/move/erase lifecycle,
+  and new signed candidate remain open. No live installation or user data was
+  changed; no commit, push, publication, or deployment occurred.
+
+### Stable candidate lifecycle gate — 2026-12-11
+
+- Reconciled the two local release-verifier commits onto current `main` without
+  merging the broader dirty `dev` work. PR #37 is merged as `2bd2698`.
+- The release package allowlist already requires `vapor-steam-provider` for
+  Linux and Windows, and a packaging regression test rejects a missing provider.
+  PR #37 adds the installed-lifecycle assertions: provider and entrypoint must
+  exist after install/repair; Windows maintenance uses the installed setup
+  binary and verifies its result log.
+- Automatic stable release run #80 (`48768447373`) is in progress on `main`.
+  It publishes only after Linux and Windows signed-candidate install, repeat,
+  repair, and uninstall gates pass. This run is the first live proof that the
+  built and packaged provider works through both setup lifecycles.
+- The independent Platform paired-publisher work remains local and unmerged.
+  Its receiver currently accepts only `publish stable-pair`, while main's
+  workflow still sends two per-platform commands. Do not deploy that receiver
+  or activate the shared `active.version` API until a compatible Client
+  workflow cutover is prepared. Four full-suite Platform failures were checked
+  against a clean `origin/dev` archive and reproduce there: three require root
+  ownership in this restricted test environment, and one rollback fixture omits
+  two helper functions. They do not touch the release-pair code and remain a
+  separate baseline/test-fixture follow-up.

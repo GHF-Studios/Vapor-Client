@@ -1,10 +1,8 @@
 # Workstream — Standalone Vapor Single Home
 
-- State: suspended
-- Goal: make `C:\Users\David Jackson\Vapor` the single Windows Vapor root and
-  `$HOME/Vapor` the single Linux Vapor root; move Vapor-owned Steam app files
-  into it, route all Vapor operations to it, consolidate verified duplicates,
-  and keep the Loo Cast Steam mount limited to its Packagepack product.
+- State: superseded
+- Goal: historical proposal to derive the Vapor root from the operating
+  system's user-home directory.
 - Ordered successor: resume `workshop-content-superpass` after a coherent
   standalone-home migration checkpoint.
 - Depends on: owner-approved single-root layout in the current conversation.
@@ -12,7 +10,7 @@
 - Remaining path claim: none. The only remaining item is a visible manual
   Player/Developer GUI walkthrough by the owner; source follow-up may reopen
   this workstream if that walkthrough reveals a defect.
-- Decisions: one `VAPOR_HOME` root; `bin`, `tools`, `sources`, `cache`,
+- Historical decisions (superseded 2026-12-11): one `VAPOR_HOME` root; `bin`, `tools`, `sources`, `cache`,
   `content`, `config`, `data`, and `output` are children of that root. Cargo and
   Rustup use homes under `tools`; one shared Cargo target cache lives under
   `cache/build/<target-triple>`. Preserve the current build target until the
@@ -157,3 +155,20 @@
   CLI/recovery path; the visible GUI walkthrough remains unverified and is
   retained as a manual follow-up. Overlapping source claims are released to
   the Alpha v0.5 journey workstream.
+
+- Superseded by explicit movable-root direction on 2026-12-11: the user rejects
+  an OS-derived default such as `~/Vapor` or `%USERPROFILE%\\Vapor`. The new
+  design requires a user-selected absolute root on any drive and a shared
+  relative layout across Linux and Windows. Implementation is owned by
+  `standalone-vapor-runtime`.
+- Explicit-root safety update (2026-12-11): implicit `VAPOR_ROOT` and legacy
+  `VAPOR_USER_DATA_ROOT` now require a valid marked Vapor root and reject linked
+  roots before canonicalization. Core validates explicit state paths on both
+  sides of canonicalization; this prevents an unmarked arbitrary releases tree
+  or root symlink from being adopted for destructive uninstall/update actions.
+  Existing `state/` is preserved when reinitializing a marked root. Windows
+  uninstall without `--root` now uses the detached maintenance handoff. Focused
+  tests pass (Core 316, product layout 32, Installer 34, Installer UI 9), with
+  Cargo output kept on `/mnt/storage_alpha/Vapor/targets/path-reform`. Native
+  Windows lifecycle still awaits the paired release gate; no live root/data
+  migration was performed.
