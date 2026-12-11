@@ -137,6 +137,28 @@ class SignedCandidateVerifierTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsafe path"):
             verifier.extract_bootstrap(malicious, self.root / "bad-bootstrap", "windows-x86_64")
 
+    def test_windows_handoff_finds_new_result_log_when_gui_binary_has_no_stdout(self):
+        logs = self.root / "Vapor" / "logs"
+        logs.mkdir(parents=True)
+        previous = set()
+        result_log = logs / "vapor-maintenance-123-0.log"
+        result_log.write_text("Vapor maintenance worker exit code: 0", encoding="utf-8")
+
+        verifier.wait_for_windows_handoff(
+            "repair", logs_root=logs, previous_logs=previous, timeout=0.1,
+        )
+
+    def test_windows_handoff_ignores_old_result_logs(self):
+        logs = self.root / "Vapor" / "logs"
+        logs.mkdir(parents=True)
+        old_log = logs / "vapor-maintenance-100-0.log"
+        old_log.write_text("Vapor maintenance worker exit code: 0", encoding="utf-8")
+
+        with self.assertRaisesRegex(RuntimeError, "did not create a maintenance result log"):
+            verifier.wait_for_windows_handoff(
+                "repair", logs_root=logs, previous_logs={old_log}, timeout=0,
+            )
+
     def test_lifecycle_runs_install_twice_repair_and_uninstall_preserving_sentinel(self):
         bundle, _ = self.create_bundle()
         setup = self.root / "bootstrap" / "vapor-setup"
@@ -150,16 +172,16 @@ class SignedCandidateVerifierTests(unittest.TestCase):
             app = root / "apps" / "vapor"
             release = app / "releases" / self.version
             pointer = app / "active.version"
-            if args[1] == "install":
+            if args[0] == "install":
                 entrypoint = release / "bin" / verifier.PLATFORMS["linux-x86_64"] / "vapor-entrypoint"
                 entrypoint.parent.mkdir(parents=True, exist_ok=True)
                 entrypoint.write_text("entrypoint")
                 pointer.parent.mkdir(parents=True, exist_ok=True)
                 pointer.write_text(self.version)
                 return f"Vapor {self.version} is active from {release} (stable / linux-x86_64)."
-            if args[1] == "repair":
+            if args[0] == "repair":
                 return "Repaired."
-            if args[1] == "uninstall":
+            if args[0] == "uninstall":
                 import shutil
                 shutil.rmtree(app)
                 return "Removed."
@@ -169,10 +191,10 @@ class SignedCandidateVerifierTests(unittest.TestCase):
              patch.object(verifier, "run_setup", side_effect=fake_run_setup):
             verifier.run_lifecycle(setup, bundle, self.version, "linux-x86_64", self.root / "smoke")
         self.assertEqual([call[:2] for call in calls], [
-            ["app", "install"], ["app", "install"], ["app", "repair"], ["app", "uninstall"],
+            ["install", "--bundle"], ["install", "--bundle"],
+            ["repair", "--bundle"], ["uninstall", "--confirm"],
         ])
-        self.assertTrue(all("--bundle" in call for call in calls[:3]))
-        self.assertIn("--confirm", calls[3])
+        self.assertTrue(all(call[2] == str(bundle) for call in calls[:3]))
 
 
 if __name__ == "__main__":

@@ -109,16 +109,32 @@ class PublishedWindowsSetupInstallVerificationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "digest"):
             verify_setup_payload(b"MZtest Executable", verified)
 
-    def test_standalone_maintenance_reports_an_observable_result_log(self):
-        log = handoff_log_path("Repair was scheduled. Result log: C:\\Users\\test\\Vapor\\logs\\repair.log")
-        self.assertEqual(str(log), "C:\\Users\\test\\Vapor\\logs\\repair.log")
-        with self.assertRaisesRegex(RuntimeError, "did not report its result log"):
-            handoff_log_path("Repair was not scheduled")
-
     def test_setup_verifier_uses_actual_standalone_app_commands(self):
-        self.assertEqual(install_command_args(), ["app", "install", "--channel", "stable"])
-        self.assertEqual(repair_command_args(), ["app", "repair"])
-        self.assertEqual(uninstall_command_args(), ["app", "uninstall", "--confirm"])
+        self.assertEqual(install_command_args(), ["install", "--channel", "stable"])
+        self.assertEqual(repair_command_args(), ["repair"])
+        self.assertEqual(uninstall_command_args(), ["uninstall", "--confirm"])
+
+    def test_setup_verifier_finds_the_new_windows_maintenance_log_without_stdout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            logs = Path(temp)
+            previous = logs / "vapor-maintenance-100-0.log"
+            previous.write_text("old", encoding="utf-8")
+            current = logs / "vapor-maintenance-200-0.log"
+            current.write_text("Vapor maintenance worker exit code: 0", encoding="utf-8")
+
+            log_path = handoff_log_path(logs, {previous})
+
+            self.assertEqual(log_path, current)
+
+    def test_setup_verifier_rejects_ambiguous_or_missing_new_maintenance_logs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            logs = Path(temp)
+            with self.assertRaisesRegex(RuntimeError, "did not create a new maintenance result log"):
+                handoff_log_path(logs, set())
+            (logs / "vapor-maintenance-1.log").touch()
+            (logs / "vapor-maintenance-2.log").touch()
+            with self.assertRaisesRegex(RuntimeError, "multiple new maintenance result logs"):
+                handoff_log_path(logs, set())
 
     def test_setup_verifier_derives_the_isolated_root_without_console_output(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -128,7 +144,7 @@ class PublishedWindowsSetupInstallVerificationTests(unittest.TestCase):
             expected = root / "LocalAppData" / "Vapor" / "apps" / "vapor" / "releases" / "0.5.0-pre-alpha-0.2.0"
 
             def setup_installs_silently(_setup, args, _env):
-                self.assertEqual(args, ["app", "install", "--channel", "stable"])
+                self.assertEqual(args, ["install", "--channel", "stable"])
                 return ""
 
             with patch("verify_published_windows_setup_install.run_setup_command", side_effect=setup_installs_silently):
