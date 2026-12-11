@@ -237,7 +237,7 @@ pub fn clone_source_into_superworkspace(
         },
     };
     let source = source_preset(source_name)?;
-    let sources_root = super_root.join(SOURCES_DIR);
+    let sources_root = sources_directory(&super_root);
     fs::create_dir_all(&sources_root)
         .map_err(io("create source clone directory", &sources_root))?;
     clone_source(&vapor_home, &sources_root, source, revision)?;
@@ -289,6 +289,7 @@ pub fn ide_run_main() -> Result<(), String> {
     let entrypoint = app_bin_dir.join(executable("vapor-entrypoint"));
 
     set_env_var(VAPOR_INSTALL_ROOT_ENV, &app_root);
+    set_env_var("VAPOR_ROOT", &tools_root);
     set_env_var("VAPOR_USER_DATA_ROOT", &tools_root);
     set_env_var("RUSTUP_HOME", tools_root.join("tools/rustup/home"));
     set_env_var("CARGO_HOME", tools_root.join("tools/cargo/home"));
@@ -336,7 +337,7 @@ pub fn ide_run_main() -> Result<(), String> {
             println!("  remote: {}", source.remote);
             println!(
                 "  target: {}",
-                super_root.join(SOURCES_DIR).join(source.name).display()
+                source_checkout_path(&super_root, source.name).display()
             );
             println!();
             let answer = prompt("Clone this source now? [y/N] ")?;
@@ -590,11 +591,11 @@ pub fn source_status_at(
     println!("Super workspace: {}", super_root.display());
     println!(
         "Source clones:   {}",
-        super_root.join(SOURCES_DIR).display()
+        sources_directory(&super_root).display()
     );
     println!();
     for source in SOURCE_PRESETS {
-        let root = super_root.join(SOURCES_DIR).join(source.name);
+        let root = source_checkout_path(&super_root, source.name);
         println!("{}", source.name);
         println!("  role: {}", source.role);
         println!("  remote: {}", source.remote);

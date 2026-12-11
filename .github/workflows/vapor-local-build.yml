@@ -52,7 +52,7 @@ concurrency:
 jobs:
   build-stage:
     name: Vapor-managed ${{ inputs.target_os }} build
-    if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') }}
     outputs:
       version: ${{ steps.bootstrap.outputs.version }}
     runs-on: ubuntu-22.04
@@ -196,11 +196,17 @@ jobs:
           echo "$vapor_bin" >> "$GITHUB_PATH"
           echo "VAPOR_RELEASE_CLI=$vapor_bin/vapor" >> "$GITHUB_ENV"
 
-      - name: Provision Vapor-managed build toolchain
+      - name: Prepare the Vapor-managed build toolchain and verify system Git
         shell: bash
         run: |
           set -euo pipefail
-          "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" toolchain install
+          installer="$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer"
+          "$installer" toolchain install
+          git_provider="$(command -v git)"
+          test -x "$git_provider"
+          echo "VAPOR_GIT=$git_provider" >> "$GITHUB_ENV"
+          export VAPOR_GIT="$git_provider"
+          "$VAPOR_RELEASE_CLI" provider git run --version
           "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --app-root "$VAPOR_HOME"
           "$VAPOR_RELEASE_CLI" --help >/dev/null
 
@@ -211,7 +217,7 @@ jobs:
           VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          export VAPOR_GIT="$(command -v git)" && test -x "$VAPOR_GIT" && export GIT_TERMINAL_PROMPT=0
+          export GIT_TERMINAL_PROMPT=0
           export GIT_CONFIG_COUNT=2
           export GIT_CONFIG_KEY_0=credential.https://github.com.useHttpPath
           export GIT_CONFIG_VALUE_0=true
@@ -262,6 +268,16 @@ jobs:
             "$VAPOR_RELEASE_CLI" sdk --workspace "$workspace" check
           done
 
+      - name: Prepare virtual X11 for Linux release tools
+        if: ${{ inputs.validation != 'workspace-check' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb
+          fi
+
       - name: Build and stage release targets through Vapor
         if: ${{ inputs.validation != 'workspace-check' }}
         shell: bash
@@ -271,8 +287,8 @@ jobs:
           set -euo pipefail
           cd "$VAPOR_CI_CLIENT_SOURCE"
           read -r -a target_args <<< '${{ steps.target.outputs.args }}'
-          XDG_SESSION_TYPE=x11 VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
-          VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root stage-standalone "${target_args[@]}"
+          xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
+          xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root stage-standalone "${target_args[@]}"
           stage="$VAPOR_CI_USER_DATA_ROOT/output/standalone/release"
           test -d "$stage"
           echo "VAPOR_STAGED_ROOT=$stage" >> "$GITHUB_ENV"

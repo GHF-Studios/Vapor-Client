@@ -36,14 +36,16 @@ post-publication Windows smoke repeats the install/repair/uninstall checks
 against the published stable pointer. Upgrade/downgrade and full wipe remain
 unverified.
 
-The workflow runs only when manually dispatched; pushes to `main` do not start
-it or publish a release. A `candidate` run on either `main` or `dev` stops after
-candidate upload. Only an explicit `publish` dispatch from `main` can proceed to
-publication: both native Windows and Linux build/stage jobs and candidate
-packaging must succeed before the separate job uses the `vapor-stable-release`
-protected environment to sign the immutable bundles and publish them through
-the restricted SSH publisher. The `workspace-check` mode is non-publishing on
-every branch, including `main`.
+The workflow automatically starts on every push to `main` and selects the
+`publish` mode. Both native Windows and Linux build/stage jobs and the signed
+candidate install/lifecycle gates must succeed before a separate job uses the
+`vapor-stable-release` protected environment to sign the immutable bundles and
+publish them through the restricted SSH publisher. Manual `candidate` runs on
+`main` or `dev` stop after candidate upload; `workspace-check` is
+non-publishing on every branch. Vapor's standalone release feed is one delivery
+route: products registered with Steam may instead use SteamPipe/Steam CDN,
+through its separate reviewed publishing workflow. A product's delivery route
+does not make the Steam desktop client a Vapor prerequisite.
 
 Source revisions are acquired through Vapor's source command. The runner's
 read-only `GITHUB_TOKEN` is exposed only to that acquisition step and is used

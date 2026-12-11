@@ -5,48 +5,128 @@ target="x86_64-unknown-linux-gnu"
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || pwd)
 steam_root=$(CDPATH= cd -- "$script_dir/.." 2>/dev/null && pwd || printf '%s' "$script_dir/..")
 
-case "${VAPOR_USER_DATA_ROOT:-}" in
-    /*) vapor_data_home=$VAPOR_USER_DATA_ROOT ;;
-    *)
-        case "${XDG_DATA_HOME:-}" in
-            /*) vapor_data_home="$XDG_DATA_HOME/vapor" ;;
-            *) vapor_data_home="${HOME:?HOME is required to locate Vapor User Data}/.local/share/vapor" ;;
-        esac
-        ;;
-esac
-
-app_root=
-if [ -n "${VAPOR_HOME:-}" ] && [ -f "$VAPOR_HOME/Vapor-Home.toml" ]; then
-    vapor_home_candidate=$(CDPATH= cd -- "$VAPOR_HOME" 2>/dev/null && pwd || true)
-    case "$vapor_home_candidate/" in
-        "$steam_root/"*) ;;
-        *) app_root=$VAPOR_HOME ;;
+vapor_root=${VAPOR_ROOT:-}
+valid_vapor_root() {
+    root_to_check=$1
+    case "$root_to_check" in
+        /*) ;;
+        *) return 1 ;;
     esac
-fi
+    [ -d "$root_to_check" ] && [ ! -L "$root_to_check" ] || return 1
+    marker="$root_to_check/Vapor-Root.toml"
+    [ -f "$marker" ] && [ ! -L "$marker" ] || return 1
+    [ -d "$root_to_check/tmp" ] && [ ! -L "$root_to_check/tmp" ] || return 1
+    marker_contents=$(cat -- "$marker" 2>/dev/null) || return 1
+    [ "$marker_contents" = 'schema = 1
 
-if [ -z "$app_root" ]; then
-    active_version_file="$vapor_data_home/apps/vapor/active.version"
-    if [ -f "$active_version_file" ]; then
-        active_version=
-        IFS= read -r active_version <"$active_version_file" || true
-        case "$active_version" in
-            ""|.|..|.*|*[!0-9A-Za-z.+-]*) active_version= ;;
-        esac
-        if [ -n "$active_version" ]; then
-            active_release="$vapor_data_home/apps/vapor/releases/$active_version"
-            if [ -f "$active_release/Vapor-Home.toml" ]; then
-                app_root=$active_release
+[vapor]
+id = "ghf-studios/vapor-root"' ]
+}
+root_file_valid() {
+    candidate=$1
+    case "$candidate" in
+        "$vapor_root"/*) ;;
+        *) return 1 ;;
+    esac
+    [ -f "$candidate" ] && [ ! -L "$candidate" ]
+}
+root_directory_chain_valid() {
+    candidate=$1
+    case "$candidate" in
+        "$vapor_root"/*) ;;
+        *) return 1 ;;
+    esac
+    relative=${candidate#"$vapor_root"/}
+    current=$vapor_root
+    while [ -n "$relative" ]; do
+        part=${relative%%/*}
+        if [ "$relative" = "$part" ]; then relative=; else relative=${relative#*/}; fi
+        current=$current/$part
+        if [ -e "$current" ] || [ -L "$current" ]; then
+            [ -d "$current" ] && [ ! -L "$current" ] || return 1
+        else
+            return 0
+        fi
+    done
+}
+if [ -n "$vapor_root" ]; then
+    valid_vapor_root "$vapor_root" || vapor_root=
+fi
+if [ -z "$vapor_root" ] && [ -z "${VAPOR_ROOT:-}" ]; then
+    candidate=$script_dir
+    while [ -n "$candidate" ] && [ "$candidate" != "/" ]; do
+        if valid_vapor_root "$candidate"; then
+            vapor_root=$candidate
+            break
+        fi
+        parent=$(dirname -- "$candidate")
+        [ "$parent" = "$candidate" ] && break
+        candidate=$parent
+    done
+    if [ -z "$vapor_root" ] && [ -n "${HOME:-}" ]; then
+        root_pointer="$HOME/.vapor-root"
+        if [ -f "$root_pointer" ] && [ ! -L "$root_pointer" ] \
+            && [ "$(wc -l <"$root_pointer" 2>/dev/null || echo 0)" -eq 1 ]; then
+            IFS= read -r candidate <"$root_pointer" || true
+            if [ -n "$candidate" ] && valid_vapor_root "$candidate"; then
+                vapor_root=$candidate
             fi
         fi
     fi
 fi
+case "$vapor_root" in
+    /*) ;;
+    *)
+        launch_target=${1:-shell}
+        if [ "$#" -gt 0 ]; then shift; fi
+        if [ "$launch_target" = "installer" ] || [ "$launch_target" = "vapor-installer" ]; then
+            bootstrap_installer="$steam_root/bin/$target/vapor-installer"
+            if [ -x "$bootstrap_installer" ]; then
+                if [ "$#" -eq 0 ]; then set -- install; fi
+                exec "$bootstrap_installer" "$@"
+            fi
+        fi
+        bootstrap_entrypoint="$steam_root/bin/$target/vapor-entrypoint"
+        if [ -x "$bootstrap_entrypoint" ]; then
+            exec "$bootstrap_entrypoint" chooser
+        fi
+        echo "error: no Vapor root is selected; choose a root during setup or set VAPOR_ROOT" >&2
+        exit 1
+        ;;
+esac
+while [ "$vapor_root" != "/" ] && [ "${vapor_root%/}" != "$vapor_root" ]; do
+    vapor_root=${vapor_root%/}
+done
+vapor_data_home=$vapor_root
+export TMPDIR="$vapor_root/tmp" TEMP="$vapor_root/tmp" TMP="$vapor_root/tmp"
 
-if [ -z "$app_root" ]; then
-    if [ -f "$steam_root/Vapor-Home.toml" ]; then
-        app_root=$steam_root
-    elif [ -n "${HOME:-}" ] && [ -f "$HOME/Vapor/Vapor-Home.toml" ]; then
-        app_root=$HOME/Vapor
-    fi
+app_root=
+active_version_file="$vapor_data_home/apps/vapor/active.version"
+if [ -e "$active_version_file" ] || [ -L "$active_version_file" ]; then
+    root_directory_chain_valid "$(dirname -- "$active_version_file")" \
+        && root_file_valid "$active_version_file" || {
+        echo "error: selected Vapor active-version path escapes the root or contains a symlink" >&2
+        exit 1
+    }
+    active_version=
+    IFS= read -r active_version <"$active_version_file" || true
+    case "$active_version" in
+        ""|.|..|.*|*[!0-9A-Za-z.+-]*)
+            echo "error: selected Vapor active-version file is malformed" >&2
+            exit 1
+            ;;
+    esac
+    active_release="$vapor_data_home/apps/vapor/releases/$active_version"
+    root_directory_chain_valid "$active_release" \
+        && root_file_valid "$active_release/Vapor-Home.toml" || {
+        echo "error: selected Vapor release escapes the root or contains a symlink" >&2
+        exit 1
+    }
+    app_root=$active_release
+    root_directory_chain_valid "$app_root/bin/$target" || {
+        echo "error: selected Vapor binary path escapes the root or contains a symlink" >&2
+        exit 1
+    }
 fi
 
 steam_entrypoint="$steam_root/bin/$target/vapor-entrypoint"
@@ -79,12 +159,33 @@ fi
 vapor="$app_root/bin/$target/vapor"
 installer="$app_root/bin/$target/vapor-installer"
 entrypoint="$app_root/bin/$target/vapor-entrypoint"
-export VAPOR_USER_DATA_ROOT="$vapor_data_home"
+for executable in "$vapor" "$installer" "$entrypoint"; do
+    if [ -e "$executable" ] || [ -L "$executable" ]; then
+        root_file_valid "$executable" || {
+            echo "error: selected Vapor executable escapes the root or is a symlink: $executable" >&2
+            exit 1
+        }
+    fi
+done
+export VAPOR_ROOT="$vapor_root"
 log_dir="$vapor_data_home/logs"
 launch_log="$log_dir/launch-wrapper.log"
+root_directory_chain_valid "$log_dir" || {
+    echo "error: selected Vapor logs path escapes the root or contains a symlink" >&2
+    exit 1
+}
 mkdir -p "$log_dir" 2>/dev/null || true
+if [ -e "$launch_log" ] || [ -L "$launch_log" ]; then
+    root_file_valid "$launch_log" || {
+        echo "error: selected Vapor launch log escapes the root or is a symlink" >&2
+        exit 1
+    }
+fi
 
 log() {
+    if [ -e "$launch_log" ] || [ -L "$launch_log" ]; then
+        root_file_valid "$launch_log" || return 0
+    fi
     timestamp=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null || date 2>/dev/null || echo "unknown-time")
     printf '%s vapor-launch[%s]: %s\n' "$timestamp" "$$" "$*" >>"$launch_log" 2>/dev/null || true
 }
