@@ -196,37 +196,13 @@ jobs:
           echo "$vapor_bin" >> "$GITHUB_PATH"
           echo "VAPOR_RELEASE_CLI=$vapor_bin/vapor" >> "$GITHUB_ENV"
 
-      - name: Start a virtual X11 display for managed Tracy provisioning
-        if: runner.os == 'Linux'
+      - name: Prepare the Vapor-managed build toolchain and verify system Git
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -n "${DISPLAY:-}" ]]; then
-            echo "Using the runner's existing display: $DISPLAY"
-            exit 0
-          fi
-          if ! command -v Xvfb >/dev/null 2>&1; then
-            echo 'The Linux runner has no display and does not provide Xvfb, which the managed Tracy provider requires.' >&2
-            exit 1
-          fi
-          Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp >"$RUNNER_TEMP/vapor-xvfb.log" 2>&1 &
-          xvfb_pid=$!
-          for attempt in {1..40}; do
-            if kill -0 "$xvfb_pid" 2>/dev/null && [[ -S /tmp/.X11-unix/X99 ]]; then
-              echo 'DISPLAY=:99' >> "$GITHUB_ENV"
-              exit 0
-            fi
-            sleep 0.25
-          done
-          cat "$RUNNER_TEMP/vapor-xvfb.log" >&2 || true
-          echo 'Xvfb did not become ready for the managed Tracy provider.' >&2
-          exit 1
-
-      - name: Provision the full Vapor-managed Developer environment
-        shell: bash
-        run: |
-          set -euo pipefail
-          "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" dev-env install
+          installer="$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer"
+          "$installer" toolchain install
+          "$VAPOR_RELEASE_CLI" provider git run --version
           "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --app-root "$VAPOR_HOME"
           "$VAPOR_RELEASE_CLI" --help >/dev/null
 
