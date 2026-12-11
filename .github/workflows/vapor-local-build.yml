@@ -301,7 +301,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd "$VAPOR_ROOT"
+          cd "$GITHUB_WORKSPACE/Vapor"
           installer="$VAPOR_RELEASE_INSTALLER"
           "$installer" toolchain install
           git_provider="$(command -v git)"
@@ -322,7 +322,7 @@ jobs:
           export GIT_CONFIG_COUNT=2
           export GIT_CONFIG_KEY_0=credential.https://github.com.useHttpPath
           export GIT_CONFIG_VALUE_0=true
-          cd "$VAPOR_ROOT"
+          cd "$GITHUB_WORKSPACE/Vapor"
           helper="$RUNNER_TEMP/vapor-git-credential"
           cat > "$helper" <<'SH'
           #!/bin/sh
@@ -364,7 +364,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint; do
+          cd "$GITHUB_WORKSPACE/Vapor"; for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint; do
             workspace="$VAPOR_CI_CLIENT_SOURCE/$name"
             test -f "$workspace/Cargo.toml"
             "$VAPOR_RELEASE_CLI" sdk --workspace "$workspace" check
@@ -387,7 +387,7 @@ jobs:
           VAPOR_DISTRIBUTION_JOB: steam-release-v1
         run: |
           set -euo pipefail
-          cd "$VAPOR_CI_CLIENT_SOURCE"
+          cd "$VAPOR_CI_CLIENT_SOURCE/Vapor"
           read -r -a target_args <<< '${{ steps.target.outputs.args }}'
           xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
           xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root stage-standalone "${target_args[@]}"
