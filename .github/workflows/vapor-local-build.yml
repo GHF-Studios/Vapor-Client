@@ -97,8 +97,58 @@ jobs:
           echo "VAPOR_TARGET_OS=$TARGET_OS" >> "$GITHUB_ENV"
           echo "Vapor build targets: $args"
 
-      - name: Download and verify the signed Linux Vapor setup
+      - name: Check out the exact Client revision for bootstrap
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_revision || github.sha }}
+          submodules: false
+
+      - name: Initialize only the bootstrap source dependencies
+        shell: bash
+        env:
+          VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          helper="$RUNNER_TEMP/vapor-bootstrap-git-credential"
+          cat > "$helper" <<'HELPER'
+          #!/bin/sh
+          protocol= host= path=
+          while IFS= read -r line; do
+            case "$line" in
+              protocol=*) protocol=$(printf '%s' "$line" | cut -d= -f2-) ;;
+              host=*) host=$(printf '%s' "$line" | cut -d= -f2-) ;;
+              path=*) path=$(printf '%s' "$line" | cut -d= -f2-) ;;
+            esac
+          done
+          case "$protocol:$host:$path" in
+            https:github.com:GHF-Studios/*) printf 'username=x-access-token\npassword=%s\n' "$VAPOR_SOURCE_READ_TOKEN" ;;
+          esac
+          HELPER
+          chmod 700 "$helper"
+          export GIT_TERMINAL_PROMPT=0
+          export GIT_CONFIG_COUNT=2
+          export GIT_CONFIG_KEY_0=credential.https://github.com.useHttpPath
+          export GIT_CONFIG_VALUE_0=true
+          export GIT_CONFIG_KEY_1=credential.helper
+          export GIT_CONFIG_VALUE_1="!$helper"
+          git submodule update --init Vapor Vapor-CLI Vapor-Installer
+
+      - name: Install bootstrap Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.0
+
+      - name: Build Vapor's bootstrap entrypoints from source
         id: bootstrap
+        shell: bash
+        env:
+          VAPOR_BOOTSTRAP_BASE_VERSION: 0.5.0-pre-alpha-0.1.6
+          VAPOR_BOOTSTRAP_RUST_TOOLCHAIN: 1.97.0
+        run: bash release/bootstrap-vapor-ci.sh "$GITHUB_WORKSPACE"
+
+      - name: Download and verify the signed Linux Vapor setup (legacy, disabled)
+        if: false
+        id: legacy-bootstrap
         shell: bash
         run: |
           set -euo pipefail
@@ -218,7 +268,8 @@ jobs:
               output.write(f"version={version}\n")
           PY
 
-      - name: Install the signed Vapor App Instance from its verified bundle
+      - name: Install the signed Vapor App Instance from its verified bundle (legacy, disabled)
+        if: false
         shell: bash
         run: |
           set -euo pipefail
@@ -250,14 +301,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          installer="$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer"
+          installer="$VAPOR_RELEASE_INSTALLER"
           "$installer" toolchain install
           git_provider="$(command -v git)"
           test -x "$git_provider"
           echo "VAPOR_GIT=$git_provider" >> "$GITHUB_ENV"
           export VAPOR_GIT="$git_provider"
           "$VAPOR_RELEASE_CLI" provider git run --version
-          "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --app-root "$VAPOR_HOME"
           "$VAPOR_RELEASE_CLI" --help >/dev/null
 
       - name: Resolve the exact Client revision through Vapor's system-Git provider
