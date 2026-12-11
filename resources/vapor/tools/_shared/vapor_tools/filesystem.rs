@@ -52,8 +52,10 @@ fn user_data_root() -> Result<PathBuf, String> {
 }
 
 fn write_receipt(_app_root: &Path, name: &str, state: &str) -> Result<(), String> {
-    let path = user_data_root()?
-        .join("state/installer")
+    let root = user_data_root()?;
+    let path = vapor_core::product_layout::state_root_for(&root)
+        .map_err(|error| error.to_string())?
+        .join("installer")
         .join(format!("{name}.toml"));
     let body = format!(
         "schema = 1\nstate = \"{state}\"\ntool = \"resources/vapor/tools/production/app_setup/{name}\"\n"

@@ -20,7 +20,6 @@ const RUSTUP_INIT_AARCH64_LINUX: &str =
 const RUSTUP_INIT_X86_64_WINDOWS: &str =
     "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-gnu/rustup-init.exe";
 const PLAYER_DIRS: &[&str] = &[
-    "state/installer",
     "logs",
     "diagnostics/runs",
     "downloads",

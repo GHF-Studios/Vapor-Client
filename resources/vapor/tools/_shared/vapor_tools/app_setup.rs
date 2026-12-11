@@ -9,6 +9,12 @@ fn setup_player(vapor_home: &Path) -> Result<(), String> {
         fs::create_dir_all(&path).map_err(io("create Vapor User Data directory", &path))?;
         println!("ensured {relative}");
     }
+    let installer_state = vapor_core::product_layout::state_root_for(&user_data)
+        .map_err(|error| error.to_string())?
+        .join("installer");
+    fs::create_dir_all(&installer_state)
+        .map_err(io("create Vapor installer state directory", &installer_state))?;
+    println!("ensured {}", installer_state.display());
     write_vapor_home_anchor(vapor_home)?;
     write_receipt(vapor_home, "player", "ready")?;
     println!();
@@ -70,7 +76,6 @@ fn teardown_development(vapor_home: &Path) -> Result<(), String> {
         "tools/zig",
         "tools/llvm-mingw",
         "tools/cross",
-        "state/installer/dev-env.toml",
     ] {
         let path = tools_root.join(relative);
         ensure_contained(&tools_root, &path)?;
@@ -80,6 +85,16 @@ fn teardown_development(vapor_home: &Path) -> Result<(), String> {
         } else {
             println!("skipped absent {relative}");
         }
+    }
+    let dev_env_receipt = vapor_core::product_layout::state_root_for(&tools_root)
+        .map_err(|error| error.to_string())?
+        .join("installer/dev-env.toml");
+    ensure_contained(&tools_root, &dev_env_receipt)?;
+    if dev_env_receipt.exists() {
+        remove_path(&dev_env_receipt).map_err(io("remove Developer setup receipt", &dev_env_receipt))?;
+        println!("removed {}", dev_env_receipt.display());
+    } else {
+        println!("skipped absent {}", dev_env_receipt.display());
     }
     println!();
     println!("Status: Vapor developer toolchain removed");

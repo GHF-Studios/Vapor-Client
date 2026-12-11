@@ -1,6 +1,14 @@
 static SOURCE_CLONE_SEQUENCE: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
+pub(crate) fn sources_directory(super_root: &Path) -> PathBuf {
+    super_root.join(SOURCES_DIR)
+}
+
+fn source_checkout_path(super_root: &Path, source_name: &str) -> PathBuf {
+    sources_directory(super_root).join(source_name)
+}
+
 fn source_preset(name: &str) -> Result<SourcePreset, String> {
     SOURCE_PRESETS
         .iter()
@@ -263,22 +271,27 @@ fn superworkspace_name(root: &Path) -> String {
 }
 
 fn superworkspace_manifest(name: &str, vapor_home: &Path, mounted: &[SourcePreset]) -> String {
+    let release = vapor_home
+        .file_name()
+        .map(|name| name.to_string_lossy())
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or_else(|| "active".into());
+    let active_app = format!("apps/vapor/releases/{}", toml_escape(&release));
     let mut source = String::new();
     source.push_str("schema = 2\n\n");
     source.push_str("[super-workspace]\n");
     source.push_str(&format!("name = \"{}\"\n", toml_escape(name)));
     source.push_str("sources-directory = \"sources\"\n");
-    source.push_str("tools = \"user-data\"\n\n");
+    source.push_str("tools = \"tools\"\n\n");
     source.push_str("[app-root]\n");
     source.push_str("name = \"Vapor Home\"\n");
     source.push_str(&format!("env-var = \"{}\"\n", VAPOR_HOME_ENV));
-    source.push_str(&format!(
-        "path = \"{}\"\n\n",
-        toml_escape(&vapor_home.to_string_lossy())
-    ));
+    source.push_str(&format!("path = \"{active_app}\"\n\n"));
     source.push_str("[tooling]\n");
-    source.push_str("location = \"user-data/resources/vapor/tools\"\n");
-    source.push_str("rust-toolchain-owner = \"user-data\"\n\n");
+    source.push_str(&format!(
+        "location = \"{active_app}/resources/vapor/tools\"\n"
+    ));
+    source.push_str("rust-toolchain-owner = \"tools\"\n\n");
     for source_clone in mounted {
         source.push_str("[[sources]]\n");
         source.push_str(&format!("name = \"{}\"\n", source_clone.name));
@@ -300,4 +313,54 @@ fn parse_toml_string(value: &str) -> Option<String> {
 
 fn toml_escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+#[cfg(test)]
+mod root_layout_tests {
+    use super::{source_checkout_path, sources_directory, superworkspace_manifest, SourcePreset};
+    use std::path::Path;
+
+    #[test]
+    fn generated_superworkspace_uses_the_selected_root_layout() {
+        let selected_root = Path::new("/mnt/vapor");
+        let manifest = superworkspace_manifest(
+            "sources",
+            Path::new("/mnt/vapor/apps/vapor/releases/0.5.0-pre-alpha-0.1.6"),
+            &[SourcePreset {
+                name: "Vapor-Client",
+                role: "product",
+                remote: "https://example.invalid/Vapor-Client.git",
+                branch: "dev",
+            }],
+        );
+
+        assert!(manifest.contains("tools = \"tools\""));
+        assert!(manifest.contains("path = \"apps/vapor/releases/0.5.0-pre-alpha-0.1.6\""));
+        assert!(manifest.contains(
+            "location = \"apps/vapor/releases/0.5.0-pre-alpha-0.1.6/resources/vapor/tools\""
+        ));
+        assert!(manifest.contains("rust-toolchain-owner = \"tools\""));
+        assert!(!manifest.contains("user-data"));
+        assert!(!manifest.contains("/mnt/vapor"));
+
+        let declared_sources = manifest
+            .lines()
+            .find_map(|line| line.strip_prefix("sources-directory = \""))
+            .and_then(|line| line.strip_suffix('"'))
+            .expect("generated manifest declares its source directory");
+        let declared_checkout = manifest
+            .lines()
+            .filter_map(|line| {
+                line.strip_prefix("path = \"")
+                    .and_then(|path| path.strip_suffix('"'))
+                    .filter(|path| path.starts_with("sources/"))
+            })
+            .next()
+            .expect("generated manifest declares its checkout");
+        let manifest_resolved_path = selected_root.join(declared_checkout);
+        assert_eq!(manifest_resolved_path, selected_root.join("sources/Vapor-Client"));
+        assert_eq!(source_checkout_path(selected_root, "Vapor-Client"), manifest_resolved_path);
+        assert_eq!(declared_sources, "sources");
+        assert_eq!(sources_directory(selected_root), selected_root.join("sources"));
+    }
 }

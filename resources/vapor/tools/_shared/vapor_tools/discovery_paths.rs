@@ -33,9 +33,8 @@ fn super_workspace_root() -> Result<PathBuf, String> {
 }
 
 fn canonical_superworkspace_root() -> Result<PathBuf, String> {
-    canonical_user_home()
-        .map(|home| home.join("Vapor"))
-        .ok_or_else(|| "could not determine the canonical Vapor source home".to_owned())
+    vapor_core::product_layout::vapor_root()
+        .ok_or_else(|| "Vapor root is not selected; choose a root before managing sources".to_owned())
 }
 
 fn canonical_user_home() -> Option<PathBuf> {
@@ -295,7 +294,12 @@ fn remove_vapor_home_anchor() -> Result<bool, String> {
 }
 
 fn vapor_home_anchor_file() -> Option<PathBuf> {
-    vapor_core::product_layout::user_data_root().map(|root| root.join("state/home.path"))
+    vapor_core::product_layout::user_data_root()
+        .and_then(|root| {
+            vapor_core::product_layout::state_root_for(&root)
+                .ok()
+                .map(|state| state.join("home.path"))
+        })
 }
 
 fn arg_path(flag: &str) -> Option<PathBuf> {
