@@ -202,6 +202,10 @@ jobs:
           set -euo pipefail
           installer="$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer"
           "$installer" toolchain install
+          git_provider="$(command -v git)"
+          test -x "$git_provider"
+          echo "VAPOR_GIT=$git_provider" >> "$GITHUB_ENV"
+          export VAPOR_GIT="$git_provider"
           "$VAPOR_RELEASE_CLI" provider git run --version
           "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --app-root "$VAPOR_HOME"
           "$VAPOR_RELEASE_CLI" --help >/dev/null
