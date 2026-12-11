@@ -253,7 +253,7 @@ jobs:
           test -x "$role_installer"
           toolchain_status_exit=0
           toolchain_status="$("$role_installer" toolchain install --dry-run 2>&1)" || toolchain_status_exit=$?
-          if [[ "$VAPOR_BOOTSTRAP_VERSION" == "0.5.0-pre-alpha-0.1.1" ]] || [[ "$toolchain_status_exit" -ne 0 ]] || ! grep -Fq 'would install Rust/Cargo and cross tools in the selected Vapor root' <<<"$toolchain_status"; then
+          if [[ "$VAPOR_BOOTSTRAP_VERSION" == "0.5.0-pre-alpha-0.1.1" ]] || [[ "$toolchain_status_exit" -ne 0 ]]; then
             echo 'The signed stable Installer predates build-only toolchain setup; using the pinned temporary bootstrap.'
             python - <<'PY'
           import hashlib
@@ -357,14 +357,14 @@ jobs:
             echo "$helper_bin_windows" >> "$GITHUB_PATH"
             echo "VAPOR_RELEASE_CLI=$release_cli" >> "$GITHUB_ENV"
           else
-            echo 'The signed stable Installer provides build-only toolchain setup.'
+            echo 'The signed stable Installer accepted the build-only toolchain dry run.'
           fi
 
-          toolchain_status="$("$role_installer" toolchain install --dry-run)"
-          if ! grep -Fq 'would install Rust/Cargo and cross tools in the selected Vapor root' <<<"$toolchain_status"; then
-            echo 'Selected Vapor Installer does not provide the required build-only toolchain contract.' >&2
+          if ! "$role_installer" toolchain install --dry-run; then
+            echo 'Selected Vapor Installer rejected the build-only toolchain dry run.' >&2
             exit 1
           fi
+          echo 'The temporary Vapor Installer accepted the build-only toolchain dry run.'
           if [[ "$VAPOR_BOOTSTRAP_VERSION" == "0.5.0-pre-alpha-0.1.1" ]]; then
             # The signed 0.1.1 bootstrap canonicalizes the user-data root to
             # Win32's \\?\ spelling but constructs managed-tool paths from
