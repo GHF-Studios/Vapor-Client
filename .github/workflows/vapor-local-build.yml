@@ -108,7 +108,11 @@ jobs:
           import os
           import pathlib
           import re
+          import io
           import subprocess
+          import tarfile
+          import time
+          import urllib.error
           import urllib.request
 
           origin = "https://vapor.ghf-studios.site"
@@ -116,12 +120,21 @@ jobs:
           key_id = "vapor-release-2026-11-24"
           raw_key = bytes.fromhex("1e3ab22c2cf6cb7c67cf92ca5a9e242e8fc697c15ed04589da4cbd7ed1842a43")
           endpoint = f"{origin}/api/updates/v1/vapor/releases/0.5.0-pre-alpha-0.1.4/{platform}/manifest.json"
-          with urllib.request.urlopen(endpoint, timeout=30) as response:
-              manifest_bytes = response.read(64 * 1024 + 1)
+          def read_release_url(url, limit):
+              for attempt in range(5):
+                  try:
+                      with urllib.request.urlopen(url, timeout=30) as response:
+                          return response.read(limit + 1)
+                  except urllib.error.HTTPError as error:
+                      if error.code not in {404, 429, 500, 502, 503, 504} or attempt == 4:
+                          raise
+                      time.sleep(2 ** attempt)
+              raise SystemExit("release metadata remained unavailable")
+
+          manifest_bytes = read_release_url(endpoint, 64 * 1024)
           if len(manifest_bytes) > 64 * 1024:
               raise SystemExit("release manifest exceeds the size limit")
-          with urllib.request.urlopen(endpoint + ".sig", timeout=30) as response:
-              signature_hex = response.read(256).decode("ascii").strip()
+          signature_hex = read_release_url(endpoint + ".sig", 256).decode("ascii").strip()
           if not re.fullmatch(r"[0-9a-f]{128}", signature_hex):
               raise SystemExit("release signature is malformed")
 
@@ -144,22 +157,6 @@ jobs:
           version = manifest.get("version")
           if not isinstance(version, str) or not re.fullmatch(r"0\.5\.0-pre-alpha-(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version):
               raise SystemExit("stable bootstrap version violates the pinned pre-alpha SemVer policy")
-          setup = manifest.get("setup")
-          if not isinstance(setup, dict):
-              raise SystemExit("signed manifest has no setup payload")
-          expected_url = f"{origin}/api/updates/v1/vapor/releases/{version}/{platform}/vapor-setup"
-          setup_url, setup_size, setup_digest = setup.get("url"), setup.get("size"), setup.get("sha256")
-          if setup_url != expected_url or not isinstance(setup_size, int) or not 0 < setup_size <= 512 * 1024 * 1024:
-              raise SystemExit("setup payload identity or size is invalid")
-          if not isinstance(setup_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", setup_digest):
-              raise SystemExit("setup payload digest is invalid")
-
-          with urllib.request.urlopen(setup_url, timeout=300) as response:
-              setup_bytes = response.read(setup_size + 1)
-          if len(setup_bytes) != setup_size or hashlib.sha256(setup_bytes).hexdigest() != setup_digest:
-              raise SystemExit("setup payload does not match its signed size and digest")
-          setup_path = temp / "vapor-setup"
-          setup_path.write_bytes(setup_bytes)
           artifact = manifest.get("artifact")
           if not isinstance(artifact, dict):
               raise SystemExit("signed manifest has no application archive")
@@ -178,21 +175,54 @@ jobs:
           (bundle_path / "manifest.json").write_bytes(manifest_bytes)
           (bundle_path / "manifest.json.sig").write_bytes(bytes.fromhex(signature_hex))
           (bundle_path / "vapor.tar.gz").write_bytes(archive_bytes)
+          target = "x86_64-unknown-linux-gnu"
+          installer_member = f"bin/{target}/vapor-installer"
+          bootstrap_root = temp / "vapor-bootstrap"
+          bootstrap_bin = bootstrap_root / "bin" / target
+          bootstrap_bin.mkdir(parents=True)
+          extracted = set()
+          with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:gz") as package:
+              for member in package:
+                  member_path = pathlib.PurePosixPath(member.name)
+                  if member_path.is_absolute() or ".." in member_path.parts:
+                      raise SystemExit(f"unsafe path in signed release archive: {member.name}")
+                  member_name = member_path.as_posix()
+                  if member_name != installer_member:
+                      continue
+                  if member_name in extracted:
+                      raise SystemExit(f"signed archive contains duplicate bootstrap file: {member_name}")
+                  if not member.isfile() or member.size <= 0 or member.size > 512 * 1024 * 1024:
+                      raise SystemExit(f"signed archive contains invalid bootstrap file: {member_name}")
+                  stream = package.extractfile(member)
+                  if stream is None:
+                      raise SystemExit(f"could not read bootstrap member: {member_name}")
+                  installer_path = bootstrap_root.joinpath(*member_path.parts)
+                  size = 0
+                  with installer_path.open("wb") as output:
+                      for block in iter(lambda: stream.read(1024 * 1024), b""):
+                          size += len(block)
+                          output.write(block)
+                  if size != member.size:
+                      raise SystemExit(f"bootstrap member size mismatch: {member_name}")
+                  extracted.add(member_name)
+          if extracted != {installer_member}:
+              raise SystemExit("signed Linux release archive is missing vapor-installer")
+          installer_path.chmod(0o700)
+          bundle_path_text = str(bundle_path)
+          installer_path_text = str(installer_path)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write(f"VAPOR_BOOTSTRAP_BUNDLE={bundle_path}\n")
-          setup_path.chmod(0o700)
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write(f"VAPOR_SETUP={setup_path}\n")
+              env.write(f"VAPOR_BOOTSTRAP_BUNDLE={bundle_path_text}\n")
+              env.write(f"VAPOR_BOOTSTRAP_INSTALLER={installer_path_text}\n")
               env.write(f"VAPOR_BOOTSTRAP_VERSION={version}\n")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"version={version}\n")
           PY
 
-      - name: Install or refresh the signed Vapor App Instance
+      - name: Install the signed Vapor App Instance from its verified bundle
         shell: bash
         run: |
           set -euo pipefail
-          install_output="$("$VAPOR_SETUP" install --root "$VAPOR_USER_DATA_ROOT" --bundle "$VAPOR_BOOTSTRAP_BUNDLE" 2>&1)" || {
+          install_output="$("$VAPOR_BOOTSTRAP_INSTALLER" app install --root "$VAPOR_USER_DATA_ROOT" --bundle "$VAPOR_BOOTSTRAP_BUNDLE" 2>&1)" || {
             printf '%s\n' "$install_output" >&2
             exit 1
           }
@@ -205,7 +235,7 @@ jobs:
           version = re.escape(sys.argv[1])
           match = re.search(rf"^Vapor {version} is active from (.+) \(stable / linux-x86_64\)\.?$", text, re.MULTILINE)
           if match is None:
-              raise SystemExit("setup did not report the expected verified stable App Instance")
+              raise SystemExit("installer did not report the expected verified stable App Instance")
           print(match.group(1))
           PY
           )"
@@ -329,9 +359,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rm -f -- "$RUNNER_TEMP/vapor-git-credential" "$RUNNER_TEMP/vapor-setup" \
+          rm -f -- "$RUNNER_TEMP/vapor-git-credential" \
             "$RUNNER_TEMP/vapor-release-public.der" "$RUNNER_TEMP/vapor-release-manifest.json" \
             "$RUNNER_TEMP/vapor-release-manifest.sig"
+          rm -rf -- "$RUNNER_TEMP/vapor-bootstrap" "$RUNNER_TEMP/vapor-bootstrap-bundle"
 
   linux-native-smoke:
     name: Native Linux setup smoke

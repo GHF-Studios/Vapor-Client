@@ -77,6 +77,8 @@ jobs:
           import re
           import subprocess
           import tarfile
+          import time
+          import urllib.error
           import urllib.request
 
           origin = "https://vapor.ghf-studios.site"
@@ -85,12 +87,20 @@ jobs:
           key_id = "vapor-release-2026-11-24"
           raw_key = bytes.fromhex("1e3ab22c2cf6cb7c67cf92ca5a9e242e8fc697c15ed04589da4cbd7ed1842a43")
           api = f"{origin}/api/updates/v1/vapor/releases/0.5.0-pre-alpha-0.1.3/{platform}/manifest.json"
-          with urllib.request.urlopen(api, timeout=30) as response:
-              manifest_bytes = response.read(64 * 1024 + 1)
-              if len(manifest_bytes) > 64 * 1024:
-                  raise SystemExit("release manifest is too large")
-          with urllib.request.urlopen(api + ".sig", timeout=30) as response:
-              signature_hex = response.read(256).decode("ascii").strip()
+          def read_release_url(url, limit):
+              for attempt in range(5):
+                  try:
+                      with urllib.request.urlopen(url, timeout=30) as response:
+                          return response.read(limit + 1)
+                  except urllib.error.HTTPError as error:
+                      if error.code not in {404, 429, 500, 502, 503, 504} or attempt == 4:
+                          raise
+                      time.sleep(2 ** attempt)
+              raise SystemExit("release metadata remained unavailable")
+          manifest_bytes = read_release_url(api, 64 * 1024)
+          if len(manifest_bytes) > 64 * 1024:
+              raise SystemExit("release manifest is too large")
+          signature_hex = read_release_url(api + ".sig", 256).decode("ascii").strip()
           if not re.fullmatch(r"[0-9a-f]{128}", signature_hex):
               raise SystemExit("release signature is malformed")
           manifest = json.loads(manifest_bytes)
@@ -143,6 +153,7 @@ jobs:
           bootstrap_bin = bootstrap_root / "bin" / target
           bootstrap_bin.mkdir(parents=True)
           expected_setup_member = f"bin/{target}/vapor-setup.exe"
+          expected_installer_member = f"bin/{target}/vapor-installer.exe"
           expected_runtime_member = f"bin/{target}/libunwind.dll"
           extracted = set()
           with tarfile.open(archive_path, "r:gz") as package:
@@ -151,7 +162,7 @@ jobs:
                   if member_path.is_absolute() or ".." in member_path.parts:
                       continue
                   member_name = member_path.as_posix()
-                  if member_name not in {expected_setup_member, expected_runtime_member}:
+                  if member_name not in {expected_setup_member, expected_installer_member, expected_runtime_member}:
                       continue
                   if member_name in extracted:
                       raise SystemExit(f"bootstrap archive contains a duplicate required file: {member_name}")
@@ -173,44 +184,33 @@ jobs:
                   if member_name == expected_setup_member and (size != setup_size or digest.hexdigest() != setup_digest):
                       raise SystemExit("vapor-setup does not match its authenticated size and digest")
                   extracted.add(member_name)
-          if extracted != {expected_setup_member, expected_runtime_member}:
-              raise SystemExit("signed Windows archive is missing vapor-setup.exe or libunwind.dll")
-          setup_path = bootstrap_bin / "vapor-setup.exe"
-          setup_shell_path = subprocess.check_output(["cygpath", "-u", str(setup_path)], text=True).strip()
+          if extracted != {expected_setup_member, expected_installer_member, expected_runtime_member}:
+              raise SystemExit("signed Windows archive is missing setup, installer, or libunwind.dll")
+          installer_path = bootstrap_bin / "vapor-installer.exe"
+          installer_shell_path = subprocess.check_output(["cygpath", "-u", str(installer_path)], text=True).strip()
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write(f"VAPOR_BOOTSTRAP_SETUP={setup_shell_path}\n")
+              env.write(f"VAPOR_BOOTSTRAP_INSTALLER={installer_shell_path}\n")
               env.write(f"VAPOR_BOOTSTRAP_VERSION={version}\n")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"version={version}\n")
           PY
 
-      - name: Install the signed Vapor App Instance
+      - name: Install the signed Vapor App Instance from its verified bundle
         shell: bash
         run: |
           set -euo pipefail
           vapor_root_shell="$(cygpath -u "$RUNNER_TEMP")/vapor-root"
           vapor_root_windows="$(cygpath -w "$vapor_root_shell")"
           mkdir -p "$vapor_root_shell"
-          if install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --root "$vapor_root_windows" --bundle "$(cygpath -w "$RUNNER_TEMP/vapor-bootstrap-bundle")" 2>&1)"; then
-            echo 'Installed the signed bootstrap into the explicitly selected runner-local Vapor root.'
-            echo "VAPOR_ROOT=$vapor_root_windows" >> "$GITHUB_ENV"
-            export VAPOR_ROOT="$vapor_root_windows"
-          elif grep -Eiq "(unexpected|unknown) (argument|option).*--root|unrecognized option.*--root" <<<"$install_output"; then
-            echo 'The currently published bootstrap predates explicit-root installation; using its legacy install path for this bootstrap-only step.'
-            install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --bundle "$(cygpath -w "$RUNNER_TEMP/vapor-bootstrap-bundle")" 2>&1)" || {
-              printf '%s\n' "$install_output" >&2
-              exit 1
-            }
-          else
+          install_output="$("$VAPOR_BOOTSTRAP_INSTALLER" app install --root "$vapor_root_windows" --bundle "$(cygpath -w "$RUNNER_TEMP/vapor-bootstrap-bundle")" 2>&1)" || {
             printf '%s\n' "$install_output" >&2
             exit 1
-          fi
+          }
           printf '%s\n' "$install_output"
           vapor_root_windows="$(VAPOR_INSTALL_OUTPUT="$install_output" python - "$VAPOR_BOOTSTRAP_VERSION" <<'PY'
+          import os
           import re
           import sys
-          import os
-
           version = re.escape(sys.argv[1])
           text = os.environ["VAPOR_INSTALL_OUTPUT"]
           match = re.search(
@@ -219,7 +219,7 @@ jobs:
               re.MULTILINE,
           )
           if match is None:
-              raise SystemExit("setup did not report the expected verified stable App Instance")
+              raise SystemExit("installer did not report the expected verified stable App Instance")
           print(match.group(1))
           PY
           )"
