@@ -198,6 +198,38 @@ def run_setup(setup: Path, args: list[str], env: dict[str, str]) -> str:
     return result.stdout.strip()
 
 
+def require_installed_runtime(release_root: Path, platform: str) -> None:
+    target = PLATFORMS[platform]
+    executable_suffix = ".exe" if platform == "windows-x86_64" else ""
+    required = (
+        f"vapor-entrypoint{executable_suffix}",
+        f"vapor-steam-provider{executable_suffix}",
+    )
+    binary_root = release_root / "bin" / target
+    missing = [name for name in required if not (binary_root / name).is_file()]
+    if missing:
+        raise RuntimeError(
+            f"installed {platform} release is missing required runtime file(s): "
+            + ", ".join(missing)
+        )
+
+
+def maintenance_setup_for_lifecycle(
+    bootstrap_setup: Path, release_root: Path, platform: str,
+) -> Path:
+    if platform != "windows-x86_64":
+        return bootstrap_setup
+    installed_setup = (
+        release_root / "bin" / PLATFORMS[platform] / "vapor-setup.exe"
+    )
+    if installed_setup.is_symlink() or not installed_setup.is_file():
+        raise RuntimeError(
+            "installed Windows release is missing its regular vapor-setup.exe "
+            "maintenance executable"
+        )
+    return installed_setup
+
+
 def maintenance_logs(logs_root: Path) -> set[Path]:
     if not logs_root.is_dir():
         return set()
@@ -248,23 +280,19 @@ def isolated_environment(root: Path, platform: str) -> tuple[dict[str, str], Pat
         if os.name != "nt":
             raise RuntimeError("Windows setup lifecycle must run on a native Windows host")
         profile = root / "UserProfile"
-        local = profile / "AppData" / "Local"
-        local.mkdir(parents=True)
+        profile.mkdir(parents=True)
         env["USERPROFILE"] = str(profile)
-        env["LOCALAPPDATA"] = str(local)
-        data_root = local / "Vapor"
     else:
         if os.name == "nt":
             raise RuntimeError("Linux setup lifecycle must run on a native Linux host")
         home = root / "home"
-        xdg = home / ".local" / "share"
-        xdg.mkdir(parents=True)
+        home.mkdir(parents=True)
         env["HOME"] = str(home)
-        env["XDG_DATA_HOME"] = str(xdg)
-        data_root = xdg / "vapor"
-    env["VAPOR_USER_DATA_ROOT"] = str(data_root)
+    selected_root = root / "candidate" / "Vapor Root With Spaces"
+    env["VAPOR_ROOT"] = str(selected_root)
+    env.pop("VAPOR_USER_DATA_ROOT", None)
     env.pop("VAPOR_HOME", None)
-    return env, data_root
+    return env, selected_root
 
 
 def run_lifecycle(setup: Path, bundle: Path, version: str, platform: str, smoke_root: Path) -> None:
@@ -273,28 +301,32 @@ def run_lifecycle(setup: Path, bundle: Path, version: str, platform: str, smoke_
     smoke_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="vapor-candidate-smoke-", dir=smoke_root) as temp:
         isolated = Path(temp)
-        env, data_root = isolated_environment(isolated, platform)
-        expected_release = data_root / "apps" / "vapor" / "releases" / version
-        pointer = data_root / "apps" / "vapor" / "active.version"
-        sentinel = data_root / "state" / "candidate-preserves-user-data.txt"
+        env, vapor_root = isolated_environment(isolated, platform)
+        expected_release = vapor_root / "apps" / "vapor" / "releases" / version
+        pointer = vapor_root / "apps" / "vapor" / "active.version"
+        sentinel = vapor_root / "data" / "state" / "candidate-preserves-user-data.txt"
 
-        run_setup(setup, ["install", "--bundle", str(bundle)], env)
+        run_setup(setup, ["install", "--root", str(vapor_root), "--bundle", str(bundle)], env)
         first = expected_release
         if first.resolve() != expected_release.resolve():
             raise RuntimeError(f"setup installed outside isolated Vapor data: {first}")
+        require_installed_runtime(expected_release, platform)
         if pointer.read_text(encoding="utf-8").strip() != version:
             raise RuntimeError("setup did not activate the signed candidate")
 
-        run_setup(setup, ["install", "--bundle", str(bundle)], env)
+        run_setup(setup, ["install", "--root", str(vapor_root), "--bundle", str(bundle)], env)
         second = expected_release
         if second.resolve() != expected_release.resolve():
             raise RuntimeError("repeated setup changed the active release root")
+        maintenance_setup = maintenance_setup_for_lifecycle(
+            setup, expected_release, platform,
+        )
 
         sentinel.parent.mkdir(parents=True, exist_ok=True)
         sentinel.write_text("preserve through uninstall", encoding="utf-8")
-        logs_root = data_root / "logs"
+        logs_root = vapor_root / "logs"
         repair_logs_before = maintenance_logs(logs_root)
-        run_setup(setup, ["repair", "--bundle", str(bundle)], env)
+        run_setup(maintenance_setup, ["repair", "--root", str(vapor_root), "--bundle", str(bundle)], env)
         if os.name == "nt":
             wait_for_windows_handoff(
                 "repair",
@@ -303,13 +335,10 @@ def run_lifecycle(setup: Path, bundle: Path, version: str, platform: str, smoke_
             )
         if pointer.read_text(encoding="utf-8").strip() != version:
             raise RuntimeError("repair did not preserve the active signed candidate")
-        if not (expected_release / "bin" / PLATFORMS[platform] / (
-            "vapor-entrypoint.exe" if platform == "windows-x86_64" else "vapor-entrypoint"
-        )).is_file():
-            raise RuntimeError("repair did not leave a usable Vapor entrypoint")
+        require_installed_runtime(expected_release, platform)
 
         uninstall_logs_before = maintenance_logs(logs_root)
-        run_setup(setup, ["uninstall", "--confirm"], env)
+        run_setup(maintenance_setup, ["uninstall", "--root", str(vapor_root), "--confirm"], env)
         if os.name == "nt":
             wait_for_windows_handoff(
                 "uninstall",

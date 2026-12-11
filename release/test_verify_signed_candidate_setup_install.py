@@ -159,23 +159,47 @@ class SignedCandidateVerifierTests(unittest.TestCase):
                 "repair", logs_root=logs, previous_logs={old_log}, timeout=0,
             )
 
+    def test_installed_release_requires_platform_steam_provider(self):
+        for platform, executable_suffix in (
+            ("linux-x86_64", ""),
+            ("windows-x86_64", ".exe"),
+        ):
+            with self.subTest(platform=platform):
+                release = self.root / platform
+                binary_dir = release / "bin" / verifier.PLATFORMS[platform]
+                binary_dir.mkdir(parents=True)
+                (binary_dir / f"vapor-entrypoint{executable_suffix}").write_bytes(b"entrypoint")
+
+                with self.assertRaisesRegex(RuntimeError, f"vapor-steam-provider{executable_suffix}"):
+                    verifier.require_installed_runtime(release, platform)
+
+                (binary_dir / f"vapor-steam-provider{executable_suffix}").write_bytes(b"provider")
+                verifier.require_installed_runtime(release, platform)
+
     def test_lifecycle_runs_install_twice_repair_and_uninstall_preserving_sentinel(self):
         bundle, _ = self.create_bundle()
         setup = self.root / "bootstrap" / "vapor-setup"
         setup.parent.mkdir()
         setup.write_text("placeholder")
         calls = []
+        executables = []
+        environments = []
 
-        def fake_run_setup(_setup, args, env):
+        def fake_run_setup(executable, args, env):
             calls.append(args)
-            root = Path(env["VAPOR_USER_DATA_ROOT"])
+            executables.append(executable)
+            environments.append(env.copy())
+            root = Path(env["VAPOR_ROOT"])
             app = root / "apps" / "vapor"
             release = app / "releases" / self.version
             pointer = app / "active.version"
             if args[0] == "install":
-                entrypoint = release / "bin" / verifier.PLATFORMS["linux-x86_64"] / "vapor-entrypoint"
-                entrypoint.parent.mkdir(parents=True, exist_ok=True)
+                target = verifier.PLATFORMS["linux-x86_64"]
+                binary_dir = release / "bin" / target
+                binary_dir.mkdir(parents=True, exist_ok=True)
+                entrypoint = binary_dir / "vapor-entrypoint"
                 entrypoint.write_text("entrypoint")
+                (binary_dir / "vapor-steam-provider").write_text("provider")
                 pointer.parent.mkdir(parents=True, exist_ok=True)
                 pointer.write_text(self.version)
                 return f"Vapor {self.version} is active from {release} (stable / linux-x86_64)."
@@ -191,10 +215,57 @@ class SignedCandidateVerifierTests(unittest.TestCase):
              patch.object(verifier, "run_setup", side_effect=fake_run_setup):
             verifier.run_lifecycle(setup, bundle, self.version, "linux-x86_64", self.root / "smoke")
         self.assertEqual([call[:2] for call in calls], [
-            ["install", "--bundle"], ["install", "--bundle"],
-            ["repair", "--bundle"], ["uninstall", "--confirm"],
+            ["install", "--root"], ["install", "--root"],
+            ["repair", "--root"], ["uninstall", "--root"],
         ])
-        self.assertTrue(all(call[2] == str(bundle) for call in calls[:3]))
+        expected_root = Path(calls[0][2])
+        self.assertEqual(expected_root.name, "Vapor Root With Spaces")
+        self.assertEqual(expected_root.parent.name, "candidate")
+        self.assertEqual(calls[0], ["install", "--root", str(expected_root), "--bundle", str(bundle)])
+        self.assertEqual(calls[1], calls[0])
+        self.assertEqual(calls[2], ["repair", "--root", str(expected_root), "--bundle", str(bundle)])
+        self.assertEqual(calls[3], ["uninstall", "--root", str(expected_root), "--confirm"])
+        self.assertEqual(executables[0], setup)
+        self.assertEqual(executables[1], setup)
+        self.assertEqual(executables[2], setup)
+        self.assertEqual(executables[3], setup)
+        self.assertTrue(all(call_env["VAPOR_ROOT"] == str(expected_root) for call_env in environments))
+
+    def test_windows_maintenance_uses_the_installed_setup_executable(self):
+        bootstrap = self.root / "bootstrap" / "vapor-setup.exe"
+        release_root = self.root / "release"
+        installed = release_root / "bin" / verifier.PLATFORMS["windows-x86_64"] / "vapor-setup.exe"
+        installed.parent.mkdir(parents=True)
+        installed.write_bytes(b"MZinstalled setup")
+
+        selected = verifier.maintenance_setup_for_lifecycle(
+            bootstrap, release_root, "windows-x86_64",
+        )
+
+        self.assertEqual(selected, installed)
+
+    def test_windows_maintenance_requires_the_installed_setup_executable(self):
+        with self.assertRaisesRegex(RuntimeError, "missing its regular vapor-setup.exe"):
+            verifier.maintenance_setup_for_lifecycle(
+                self.root / "bootstrap" / "vapor-setup.exe",
+                self.root / "release",
+                "windows-x86_64",
+            )
+
+    def test_linux_maintenance_continues_using_the_bootstrap_executable(self):
+        bootstrap = self.root / "bootstrap" / "vapor-setup"
+        self.assertEqual(
+            verifier.maintenance_setup_for_lifecycle(
+                bootstrap, self.root / "release", "linux-x86_64",
+            ),
+            bootstrap,
+        )
+
+    def test_isolated_environment_selects_one_platform_neutral_root(self):
+        env, selected_root = verifier.isolated_environment(self.root / "profile", "linux-x86_64")
+        self.assertEqual(selected_root, self.root / "profile" / "candidate" / "Vapor Root With Spaces")
+        self.assertEqual(env["VAPOR_ROOT"], str(selected_root))
+        self.assertNotIn("VAPOR_USER_DATA_ROOT", env)
 
 
 if __name__ == "__main__":
