@@ -301,6 +301,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cd "$VAPOR_ROOT"
           installer="$VAPOR_RELEASE_INSTALLER"
           "$installer" toolchain install
           git_provider="$(command -v git)"
@@ -321,6 +322,7 @@ jobs:
           export GIT_CONFIG_COUNT=2
           export GIT_CONFIG_KEY_0=credential.https://github.com.useHttpPath
           export GIT_CONFIG_VALUE_0=true
+          cd "$VAPOR_ROOT"
           helper="$RUNNER_TEMP/vapor-git-credential"
           cat > "$helper" <<'SH'
           #!/bin/sh
