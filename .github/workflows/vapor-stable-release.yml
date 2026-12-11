@@ -533,7 +533,7 @@ jobs:
         run: |
           set -euo pipefail
           client="$HOME/Vapor/sources/Vapor-Client"
-          cd "$client/Vapor"
+          cd "$client"
           # Source cloning records the checkout in the Superworkspace, but it
           # does not make it Vapor's active source. Select this exact checkout
           # for the one-shot managed build without changing saved user state.
@@ -546,7 +546,7 @@ jobs:
         run: |
           set -euo pipefail
           client="$HOME/Vapor/sources/Vapor-Client"
-          cd "$client/Vapor"
+          cd "$client"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           "$VAPOR_RELEASE_CLI" root stage-standalone --target x86_64-pc-windows-gnullvm | tee "$runner_temp/vapor-stage.log"
           python - "$runner_temp/vapor-stage.log" "$GITHUB_ENV" <<'PY'
