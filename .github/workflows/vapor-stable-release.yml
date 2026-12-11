@@ -299,6 +299,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cd "$GITHUB_WORKSPACE/Vapor"
           vapor_root_shell="$(cygpath -u "$VAPOR_HOME")"
           role_installer="$(cygpath -u "$VAPOR_RELEASE_INSTALLER")"
           release_cli="$(cygpath -u "$VAPOR_RELEASE_CLI")"
@@ -437,6 +438,7 @@ jobs:
           VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          cd "$GITHUB_WORKSPACE/Vapor"
           # The published bootstrap predates the system-Git-only provider
           # contract and accepts an explicit executable path. Point it at the
           # runner's system Git for this source-acquisition step only; this
@@ -515,6 +517,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cd "$GITHUB_WORKSPACE/Vapor"
           sources="$HOME/Vapor/sources"
           for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint; do
             workspace="$sources/Vapor-Client/$name"
@@ -530,7 +533,7 @@ jobs:
         run: |
           set -euo pipefail
           client="$HOME/Vapor/sources/Vapor-Client"
-          cd "$client"
+          cd "$client/Vapor"
           # Source cloning records the checkout in the Superworkspace, but it
           # does not make it Vapor's active source. Select this exact checkout
           # for the one-shot managed build without changing saved user state.
@@ -543,7 +546,7 @@ jobs:
         run: |
           set -euo pipefail
           client="$HOME/Vapor/sources/Vapor-Client"
-          cd "$client"
+          cd "$client/Vapor"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           "$VAPOR_RELEASE_CLI" root stage-standalone --target x86_64-pc-windows-gnullvm | tee "$runner_temp/vapor-stage.log"
           python - "$runner_temp/vapor-stage.log" "$GITHUB_ENV" <<'PY'
