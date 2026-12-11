@@ -387,7 +387,7 @@ jobs:
           VAPOR_DISTRIBUTION_JOB: steam-release-v1
         run: |
           set -euo pipefail
-          cd "$VAPOR_CI_CLIENT_SOURCE/Vapor"
+          cd "$VAPOR_CI_CLIENT_SOURCE"
           read -r -a target_args <<< '${{ steps.target.outputs.args }}'
           xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
           xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root stage-standalone "${target_args[@]}"
