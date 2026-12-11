@@ -76,3 +76,7 @@ fi
 } >> "$GITHUB_ENV"
 printf '%s\n' "$bin_path" >> "$GITHUB_PATH"
 printf 'version=%s\n' "$VAPOR_BOOTSTRAP_BASE_VERSION" >> "$GITHUB_OUTPUT"
+
+# The source-built bootstrap must include the client service paired with the CLI.
+cargo +"$rust_toolchain" build --locked --release --manifest-path "$source_root/Vapor/Cargo.toml" -p vapor_client_service --bin vapor-client-service
+install -m 0755 "$target_dir/release/vapor-client-service$suffix" "$bin/vapor-client-service$suffix"
