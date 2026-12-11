@@ -59,13 +59,65 @@ jobs:
     outputs:
       version: ${{ steps.bootstrap.outputs.version }}
     steps:
-      - name: Select Python for signed bootstrap verification
+      - name: Check out the exact Client revision for bootstrap
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          submodules: false
+
+      - name: Initialize only the bootstrap source dependencies
+        shell: bash
+        env:
+          VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runner_temp="$RUNNER_TEMP"
+          if command -v cygpath >/dev/null 2>&1; then runner_temp="$(cygpath -u "$runner_temp")"; fi
+          helper="$runner_temp/vapor-bootstrap-git-credential"
+          cat > "$helper" <<'HELPER'
+          #!/bin/sh
+          protocol= host= path=
+          while IFS= read -r line; do
+            case "$line" in
+              protocol=*) protocol=$(printf '%s' "$line" | cut -d= -f2-) ;;
+              host=*) host=$(printf '%s' "$line" | cut -d= -f2-) ;;
+              path=*) path=$(printf '%s' "$line" | cut -d= -f2-) ;;
+            esac
+          done
+          case "$protocol:$host:$path" in
+            https:github.com:GHF-Studios/*) printf 'username=x-access-token\npassword=%s\n' "$VAPOR_SOURCE_READ_TOKEN" ;;
+          esac
+          HELPER
+          chmod 700 "$helper"
+          export GIT_TERMINAL_PROMPT=0
+          export GIT_CONFIG_COUNT=2
+          export GIT_CONFIG_KEY_0=credential.https://github.com.useHttpPath
+          export GIT_CONFIG_VALUE_0=true
+          export GIT_CONFIG_KEY_1=credential.helper
+          export GIT_CONFIG_VALUE_1="!$helper"
+          git submodule update --init Vapor Vapor-CLI Vapor-Installer
+
+      - name: Install bootstrap Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.0
+
+      - name: Build Vapor's bootstrap entrypoints from source
+        id: bootstrap
+        shell: bash
+        env:
+          VAPOR_BOOTSTRAP_BASE_VERSION: 0.5.0-pre-alpha-0.1.6
+          VAPOR_BOOTSTRAP_RUST_TOOLCHAIN: 1.97.0
+        run: bash release/bootstrap-vapor-ci.sh "$GITHUB_WORKSPACE"
+
+      - name: Select Python for release verification tools
         uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
-      - name: Verify and install the signed Vapor bootstrap
-        id: bootstrap
+      - name: Verify the signed Vapor bootstrap (legacy, disabled)
+        if: false
+        id: legacy-bootstrap
         shell: bash
         run: |
           set -euo pipefail
@@ -195,7 +247,8 @@ jobs:
               output.write(f"version={version}\n")
           PY
 
-      - name: Install the signed Vapor App Instance from its verified bundle
+      - name: Install the signed Vapor App Instance from its verified bundle (legacy, disabled)
+        if: false
         shell: bash
         run: |
           set -euo pipefail
@@ -247,8 +300,8 @@ jobs:
         run: |
           set -euo pipefail
           vapor_root_shell="$(cygpath -u "$VAPOR_HOME")"
-          role_installer="$vapor_root_shell/bin/x86_64-pc-windows-gnullvm/vapor-installer.exe"
-          release_cli="$vapor_root_shell/bin/x86_64-pc-windows-gnullvm/vapor.exe"
+          role_installer="$(cygpath -u "$VAPOR_RELEASE_INSTALLER")"
+          release_cli="$(cygpath -u "$VAPOR_RELEASE_CLI")"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           test -x "$role_installer"
           toolchain_status_exit=0
@@ -375,7 +428,6 @@ jobs:
           else
             "$role_installer" toolchain install
           fi
-          "$role_installer" superworkspace create --app-root "$VAPOR_HOME"
           "$release_cli" --help >/dev/null
 
       - name: Resolve and clone exact source revisions through Vapor
