@@ -214,6 +214,22 @@ def require_installed_runtime(release_root: Path, platform: str) -> None:
         )
 
 
+def maintenance_setup_for_lifecycle(
+    bootstrap_setup: Path, release_root: Path, platform: str,
+) -> Path:
+    if platform != "windows-x86_64":
+        return bootstrap_setup
+    installed_setup = (
+        release_root / "bin" / PLATFORMS[platform] / "vapor-setup.exe"
+    )
+    if installed_setup.is_symlink() or not installed_setup.is_file():
+        raise RuntimeError(
+            "installed Windows release is missing its regular vapor-setup.exe "
+            "maintenance executable"
+        )
+    return installed_setup
+
+
 def maintenance_logs(logs_root: Path) -> set[Path]:
     if not logs_root.is_dir():
         return set()
@@ -302,12 +318,15 @@ def run_lifecycle(setup: Path, bundle: Path, version: str, platform: str, smoke_
         second = expected_release
         if second.resolve() != expected_release.resolve():
             raise RuntimeError("repeated setup changed the active release root")
+        maintenance_setup = maintenance_setup_for_lifecycle(
+            setup, expected_release, platform,
+        )
 
         sentinel.parent.mkdir(parents=True, exist_ok=True)
         sentinel.write_text("preserve through uninstall", encoding="utf-8")
         logs_root = vapor_root / "logs"
         repair_logs_before = maintenance_logs(logs_root)
-        run_setup(setup, ["repair", "--root", str(vapor_root), "--bundle", str(bundle)], env)
+        run_setup(maintenance_setup, ["repair", "--root", str(vapor_root), "--bundle", str(bundle)], env)
         if os.name == "nt":
             wait_for_windows_handoff(
                 "repair",
@@ -319,7 +338,7 @@ def run_lifecycle(setup: Path, bundle: Path, version: str, platform: str, smoke_
         require_installed_runtime(expected_release, platform)
 
         uninstall_logs_before = maintenance_logs(logs_root)
-        run_setup(setup, ["uninstall", "--root", str(vapor_root), "--confirm"], env)
+        run_setup(maintenance_setup, ["uninstall", "--root", str(vapor_root), "--confirm"], env)
         if os.name == "nt":
             wait_for_windows_handoff(
                 "uninstall",

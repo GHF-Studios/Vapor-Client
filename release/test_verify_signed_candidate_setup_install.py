@@ -182,10 +182,12 @@ class SignedCandidateVerifierTests(unittest.TestCase):
         setup.parent.mkdir()
         setup.write_text("placeholder")
         calls = []
+        executables = []
         environments = []
 
-        def fake_run_setup(_setup, args, env):
+        def fake_run_setup(executable, args, env):
             calls.append(args)
+            executables.append(executable)
             environments.append(env.copy())
             root = Path(env["VAPOR_ROOT"])
             app = root / "apps" / "vapor"
@@ -223,7 +225,41 @@ class SignedCandidateVerifierTests(unittest.TestCase):
         self.assertEqual(calls[1], calls[0])
         self.assertEqual(calls[2], ["repair", "--root", str(expected_root), "--bundle", str(bundle)])
         self.assertEqual(calls[3], ["uninstall", "--root", str(expected_root), "--confirm"])
+        self.assertEqual(executables[0], setup)
+        self.assertEqual(executables[1], setup)
+        self.assertEqual(executables[2], setup)
+        self.assertEqual(executables[3], setup)
         self.assertTrue(all(call_env["VAPOR_ROOT"] == str(expected_root) for call_env in environments))
+
+    def test_windows_maintenance_uses_the_installed_setup_executable(self):
+        bootstrap = self.root / "bootstrap" / "vapor-setup.exe"
+        release_root = self.root / "release"
+        installed = release_root / "bin" / verifier.PLATFORMS["windows-x86_64"] / "vapor-setup.exe"
+        installed.parent.mkdir(parents=True)
+        installed.write_bytes(b"MZinstalled setup")
+
+        selected = verifier.maintenance_setup_for_lifecycle(
+            bootstrap, release_root, "windows-x86_64",
+        )
+
+        self.assertEqual(selected, installed)
+
+    def test_windows_maintenance_requires_the_installed_setup_executable(self):
+        with self.assertRaisesRegex(RuntimeError, "missing its regular vapor-setup.exe"):
+            verifier.maintenance_setup_for_lifecycle(
+                self.root / "bootstrap" / "vapor-setup.exe",
+                self.root / "release",
+                "windows-x86_64",
+            )
+
+    def test_linux_maintenance_continues_using_the_bootstrap_executable(self):
+        bootstrap = self.root / "bootstrap" / "vapor-setup"
+        self.assertEqual(
+            verifier.maintenance_setup_for_lifecycle(
+                bootstrap, self.root / "release", "linux-x86_64",
+            ),
+            bootstrap,
+        )
 
     def test_isolated_environment_selects_one_platform_neutral_root(self):
         env, selected_root = verifier.isolated_environment(self.root / "profile", "linux-x86_64")
