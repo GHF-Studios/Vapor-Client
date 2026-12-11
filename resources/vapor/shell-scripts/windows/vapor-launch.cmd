@@ -1,36 +1,144 @@
 @echo off
 setlocal EnableExtensions
+chcp 65001 >nul
 
 set "TARGET=x86_64-pc-windows-gnullvm"
 set "SCRIPT_DIR=%~dp0"
 for %%I in ("%SCRIPT_DIR%..") do set "STEAM_ROOT=%%~fI"
 
-if not defined LOCALAPPDATA set "LOCALAPPDATA=%USERPROFILE%\AppData\Local"
-if not "%LOCALAPPDATA:~1,2%"==":\" if not "%LOCALAPPDATA:~0,2%"=="\\" set "LOCALAPPDATA=%USERPROFILE%\AppData\Local"
-if not defined VAPOR_USER_DATA_ROOT set "VAPOR_USER_DATA_ROOT=%LOCALAPPDATA%\Vapor"
-set "VAPOR_USER_DATA_ROOT=%VAPOR_USER_DATA_ROOT:/=\%"
-if not "%VAPOR_USER_DATA_ROOT:~1,2%"==":\" if not "%VAPOR_USER_DATA_ROOT:~0,2%"=="\\" set "VAPOR_USER_DATA_ROOT=%LOCALAPPDATA%\Vapor"
-set "VAPOR_DATA_HOME=%VAPOR_USER_DATA_ROOT%"
+if defined VAPOR_ROOT goto validate_explicit_vapor_root
+set "VAPOR_ROOT=%SCRIPT_DIR%"
+goto resolve_vapor_root
+
+:validate_explicit_vapor_root
+set "VAPOR_ROOT=%VAPOR_ROOT:/=\%"
+call :vapor_root_marker_valid
+if not errorlevel 1 goto vapor_root_found
+goto vapor_root_missing
+
+:resolve_vapor_root
+call :vapor_root_marker_valid
+if not errorlevel 1 goto vapor_root_found
+for %%I in ("%VAPOR_ROOT%\..") do set "VAPOR_ROOT_PARENT=%%~fI"
+if /I "%VAPOR_ROOT_PARENT%"=="%VAPOR_ROOT%" goto try_registered_vapor_root
+set "VAPOR_ROOT=%VAPOR_ROOT_PARENT%"
+goto resolve_vapor_root
+
+:try_registered_vapor_root
+if not defined USERPROFILE goto vapor_root_missing
+set "ROOT_POINTER=%USERPROFILE%\.vapor-root"
+powershell -NoProfile -NonInteractive -Command "$p = Join-Path $env:USERPROFILE '.vapor-root'; try { $i = Get-Item -LiteralPath $p -Force -ErrorAction Stop; if ($i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) -or [IO.File]::ReadAllLines($p).Length -ne 1) { exit 1 } } catch { exit 1 }" >nul 2>nul
+if errorlevel 1 goto vapor_root_missing
+set "VAPOR_ROOT="
+set /p "VAPOR_ROOT=" < "%ROOT_POINTER%"
+if not defined VAPOR_ROOT goto vapor_root_missing
+call :vapor_root_marker_valid
+if errorlevel 1 goto vapor_root_missing
+goto vapor_root_found
+
+:vapor_root_marker_valid
+powershell -NoProfile -NonInteractive -Command "$r = $env:VAPOR_ROOT; if (-not [IO.Path]::IsPathRooted($r)) { exit 1 }; try { $root = Get-Item -LiteralPath $r -Force -ErrorAction Stop; if (-not $root.PSIsContainer -or ($root.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; $p = Join-Path $r 'Vapor-Root.toml'; $marker = Get-Item -LiteralPath $p -Force -ErrorAction Stop; if ($marker.PSIsContainer -or ($marker.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; $t = Get-Item -LiteralPath (Join-Path $r 'tmp') -Force -ErrorAction Stop; if (-not $t.PSIsContainer -or ($t.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; $s = [IO.File]::ReadAllText($p); $expected = 'schema = 1' + [char]10 + [char]10 + '[vapor]' + [char]10 + 'id = ' + [char]34 + 'ghf-studios/vapor-root' + [char]34 + [char]10; if ([string]::Equals($s, $expected, [StringComparison]::Ordinal)) { exit 0 } } catch {}; exit 1" >nul 2>nul
+exit /b %ERRORLEVEL%
+
+:vapor_root_child_chain_valid
+powershell -NoProfile -NonInteractive -Command "$r = [IO.Path]::GetFullPath($env:VAPOR_ROOT).TrimEnd('\'); $p = [IO.Path]::GetFullPath($env:VAPOR_CHECK_PATH); $prefix = $r + '\'; if (-not $p.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { exit 1 }; $current = $r; foreach ($part in $p.Substring($prefix.Length).Split([char]92)) { $current = Join-Path $current $part; $parent = Split-Path -Parent $current; $leaf = Split-Path -Leaf $current; try { $item = Get-ChildItem -LiteralPath $parent -Force -ErrorAction Stop | Where-Object { [string]::Equals($_.Name, $leaf, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1 } catch { exit 1 }; if ($null -eq $item) { break }; if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 } }; exit 0" >nul 2>nul
+exit /b %ERRORLEVEL%
+
+:vapor_root_file_valid
+powershell -NoProfile -NonInteractive -Command "$r = [IO.Path]::GetFullPath($env:VAPOR_ROOT).TrimEnd('\'); $p = [IO.Path]::GetFullPath($env:VAPOR_CHECK_PATH); $prefix = $r + '\'; if (-not $p.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { exit 1 }; try { $item = Get-Item -LiteralPath $p -Force -ErrorAction Stop; if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; exit 0 } catch { exit 1 }" >nul 2>nul
+exit /b %ERRORLEVEL%
+
+:vapor_root_found
+set "VAPOR_ROOT=%VAPOR_ROOT:/=\%"
+set "VAPOR_DATA_HOME=%VAPOR_ROOT%"
+set "TMPDIR=%VAPOR_ROOT%\tmp"
+set "TEMP=%VAPOR_ROOT%\tmp"
+set "TMP=%VAPOR_ROOT%\tmp"
+goto vapor_root_resolved
+
+:vapor_root_missing
+set "VAPOR_ROOT="
+set "VAPOR_DATA_HOME="
+set "ROOT_MISSING_TARGET=%~1"
+if /I "%ROOT_MISSING_TARGET%"=="--hold" set "ROOT_MISSING_TARGET=%~2"
+if /I "%ROOT_MISSING_TARGET%"=="installer" goto vapor_root_missing_installer
+if /I "%ROOT_MISSING_TARGET%"=="vapor-installer" goto vapor_root_missing_installer
+if not exist "%STEAM_ROOT%\bin\%TARGET%\vapor-entrypoint.exe" goto vapor_root_missing_no_entrypoint
+"%STEAM_ROOT%\bin\%TARGET%\vapor-entrypoint.exe" chooser
+exit /b %ERRORLEVEL%
+
+:vapor_root_missing_no_entrypoint
+echo error: Vapor root is not selected; launch Vapor setup to choose a root. 1>&2
+exit /b 9009
+
+:vapor_root_missing_installer
+set "ROOT_MISSING_TARGET="
+goto vapor_root_resolved
+
+:vapor_root_resolved
 
 set "APP_ROOT="
-if defined VAPOR_HOME if exist "%VAPOR_HOME%\Vapor-Home.toml" (
-    set "VAPOR_HOME_IS_STEAM="
-    for /f "delims=" %%S in ('powershell -NoProfile -Command "$depot = [IO.Path]::GetFullPath($env:STEAM_ROOT).TrimEnd('\') + '\'; $candidate = [IO.Path]::GetFullPath($env:VAPOR_HOME).TrimEnd('\') + '\'; if ($candidate.StartsWith($depot, [StringComparison]::OrdinalIgnoreCase)) { 'steam' } else { 'other' }" 2^>nul') do set "VAPOR_HOME_IS_STEAM=%%S"
-    if /I "%VAPOR_HOME_IS_STEAM%"=="other" set "APP_ROOT=%VAPOR_HOME%"
-    if not defined VAPOR_HOME_IS_STEAM if /I not "%VAPOR_HOME%"=="%STEAM_ROOT%" set "APP_ROOT=%VAPOR_HOME%"
+set "APP_ROOT_IS_SELECTED=0"
+set "ACTIVE_VERSION_FILE=%VAPOR_ROOT%\apps\vapor\active.version"
+if defined VAPOR_DATA_HOME (
+    set "VAPOR_CHECK_PATH=%VAPOR_ROOT%\apps\vapor"
+    call :vapor_root_child_chain_valid
+    if errorlevel 1 goto vapor_root_release_invalid
+    set "VAPOR_CHECK_PATH=%ACTIVE_VERSION_FILE%"
+    call :vapor_root_optional_file_valid
+    if errorlevel 1 goto vapor_root_release_invalid
 )
-set "ACTIVE_VERSION_FILE=%VAPOR_DATA_HOME%\apps\vapor\active.version"
-if not defined APP_ROOT if exist "%ACTIVE_VERSION_FILE%" for /f "usebackq delims=" %%V in (`findstr /r /x "[0-9][0-9A-Za-z.+-]*" "%ACTIVE_VERSION_FILE%"`) do set "APP_ROOT=%VAPOR_DATA_HOME%\apps\vapor\releases\%%V"
-if defined APP_ROOT if not exist "%APP_ROOT%\Vapor-Home.toml" set "APP_ROOT="
-if not defined APP_ROOT if exist "%STEAM_ROOT%\Vapor-Home.toml" set "APP_ROOT=%STEAM_ROOT%"
-if not defined APP_ROOT if exist "%USERPROFILE%\Vapor\Vapor-Home.toml" set "APP_ROOT=%USERPROFILE%\Vapor"
+if defined VAPOR_DATA_HOME if exist "%ACTIVE_VERSION_FILE%" (
+    set "VAPOR_CHECK_PATH=%ACTIVE_VERSION_FILE%"
+    call :vapor_root_file_valid
+    if errorlevel 1 goto vapor_root_release_invalid
+    powershell -NoProfile -NonInteractive -Command "$s = [IO.File]::ReadAllText($env:ACTIVE_VERSION_FILE); if ([regex]::IsMatch($s, '\A[0-9][0-9A-Za-z.+-]*(?:\r?\n)?\z')) { exit 0 }; exit 1" >nul 2>nul
+    if errorlevel 1 goto vapor_root_release_invalid
+)
+if exist "%ACTIVE_VERSION_FILE%" for /f "usebackq delims=" %%V in (`findstr /r /x "[0-9][0-9A-Za-z.+-]*" "%ACTIVE_VERSION_FILE%"`) do set "APP_ROOT=%VAPOR_ROOT%\apps\vapor\releases\%%V"
+if defined VAPOR_DATA_HOME if exist "%ACTIVE_VERSION_FILE%" if not defined APP_ROOT goto vapor_root_release_invalid
+if defined APP_ROOT set "APP_ROOT_IS_SELECTED=1"
+if defined APP_ROOT if not exist "%APP_ROOT%\Vapor-Home.toml" goto vapor_root_release_invalid
+if defined APP_ROOT if defined VAPOR_DATA_HOME if "%APP_ROOT_IS_SELECTED%"=="1" (
+    set "VAPOR_CHECK_PATH=%APP_ROOT%"
+    call :vapor_root_child_chain_valid
+    if errorlevel 1 goto vapor_root_release_invalid
+    set "VAPOR_CHECK_PATH=%APP_ROOT%\Vapor-Home.toml"
+    call :vapor_root_file_valid
+    if errorlevel 1 goto vapor_root_release_invalid
+)
+if defined APP_ROOT if defined VAPOR_DATA_HOME if "%APP_ROOT_IS_SELECTED%"=="1" (
+    set "VAPOR_CHECK_PATH=%APP_ROOT%\bin\%TARGET%"
+    call :vapor_root_child_chain_valid
+    if errorlevel 1 goto vapor_root_release_invalid
+)
 if defined APP_ROOT set "VAPOR_HOME=%APP_ROOT%"
 set "VAPOR=%APP_ROOT%\bin\%TARGET%\vapor.exe"
 set "INSTALLER=%APP_ROOT%\bin\%TARGET%\vapor-installer.exe"
 set "ENTRYPOINT=%APP_ROOT%\bin\%TARGET%\vapor-entrypoint.exe"
+if not "%APP_ROOT_IS_SELECTED%"=="1" if not exist "%INSTALLER%" set "INSTALLER=%STEAM_ROOT%\bin\%TARGET%\vapor-installer.exe"
+if not "%APP_ROOT_IS_SELECTED%"=="1" if not exist "%ENTRYPOINT%" set "ENTRYPOINT=%STEAM_ROOT%\bin\%TARGET%\vapor-entrypoint.exe"
+if "%APP_ROOT_IS_SELECTED%"=="1" (
+    set "VAPOR_CHECK_PATH=%VAPOR%"
+    call :vapor_root_file_valid
+    if errorlevel 1 goto vapor_root_release_invalid
+    set "VAPOR_CHECK_PATH=%INSTALLER%"
+    call :vapor_root_file_valid
+    if errorlevel 1 goto vapor_root_release_invalid
+    set "VAPOR_CHECK_PATH=%ENTRYPOINT%"
+    call :vapor_root_file_valid
+    if errorlevel 1 goto vapor_root_release_invalid
+)
 set "LOG_DIR=%VAPOR_DATA_HOME%\logs"
 set "LAUNCH_LOG=%LOG_DIR%\launch-wrapper.log"
-
+if defined VAPOR_DATA_HOME (
+    set "VAPOR_CHECK_PATH=%VAPOR_ROOT%\logs"
+    call :vapor_root_child_chain_valid
+    if errorlevel 1 goto vapor_root_logs_invalid
+) else (
+    set "LOG_DIR="
+    set "LAUNCH_LOG="
+)
 set "HOLD_TERMINAL=0"
 if /I "%~1"=="--hold" goto hold_arg
 goto launch_target_arg
@@ -51,6 +159,11 @@ set "LAUNCH_TARGET=shell"
 :launch_target_ready
 if not exist "%APP_ROOT%\Vapor-Home.toml" goto missing_vapor
 if not exist "%LOG_DIR%" mkdir "%LOG_DIR%" >nul 2>nul
+if defined LAUNCH_LOG (
+    set "VAPOR_CHECK_PATH=%LAUNCH_LOG%"
+    call :vapor_root_optional_file_valid
+    if errorlevel 1 goto vapor_root_logs_invalid
+)
 set "PATH=%APP_ROOT%\bin\%TARGET%;%APP_ROOT%\bin;%PATH%"
 
 set "FORWARD_ARGS="
@@ -154,3 +267,15 @@ if defined ComSpec (
 :done_no_hold_message
 popd >nul 2>nul
 exit /b %STATUS%
+
+:vapor_root_release_invalid
+echo error: the selected Vapor release path escapes the selected root or contains a junction. 1>&2
+exit /b 1
+
+:vapor_root_optional_file_valid
+powershell -NoProfile -NonInteractive -Command "$r = [IO.Path]::GetFullPath($env:VAPOR_ROOT).TrimEnd('\'); $p = [IO.Path]::GetFullPath($env:VAPOR_CHECK_PATH); $prefix = $r + '\'; if (-not $p.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { exit 1 }; $parent = Split-Path -Parent $p; if (-not (Test-Path -LiteralPath $parent -PathType Container)) { exit 0 }; $leaf = Split-Path -Leaf $p; try { $parentItem = Get-Item -LiteralPath $parent -Force -ErrorAction Stop; if (-not $parentItem.PSIsContainer -or ($parentItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; $item = Get-ChildItem -LiteralPath $parent -Force -ErrorAction Stop | Where-Object { [string]::Equals($_.Name, $leaf, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1 } catch { exit 1 }; if ($null -eq $item) { exit 0 }; if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; exit 0" >nul 2>nul
+exit /b %ERRORLEVEL%
+
+:vapor_root_logs_invalid
+echo error: the selected Vapor logs path escapes the selected root or contains a junction. 1>&2
+exit /b 1
