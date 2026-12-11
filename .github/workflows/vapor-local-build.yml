@@ -52,7 +52,7 @@ concurrency:
 jobs:
   build-stage:
     name: Vapor-managed ${{ inputs.target_os }} build
-    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') }}
+    if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
     outputs:
       version: ${{ steps.bootstrap.outputs.version }}
     runs-on: ubuntu-22.04
@@ -115,7 +115,7 @@ jobs:
           platform = "linux-x86_64"
           key_id = "vapor-release-2026-11-24"
           raw_key = bytes.fromhex("1e3ab22c2cf6cb7c67cf92ca5a9e242e8fc697c15ed04589da4cbd7ed1842a43")
-          endpoint = f"{origin}/api/updates/v1/vapor/stable/{platform}/latest.json"
+          endpoint = f"{origin}/api/updates/v1/vapor/releases/0.5.0-pre-alpha-0.1.4/{platform}/manifest.json"
           with urllib.request.urlopen(endpoint, timeout=30) as response:
               manifest_bytes = response.read(64 * 1024 + 1)
           if len(manifest_bytes) > 64 * 1024:
@@ -160,6 +160,26 @@ jobs:
               raise SystemExit("setup payload does not match its signed size and digest")
           setup_path = temp / "vapor-setup"
           setup_path.write_bytes(setup_bytes)
+          artifact = manifest.get("artifact")
+          if not isinstance(artifact, dict):
+              raise SystemExit("signed manifest has no application archive")
+          archive_url, archive_size, archive_digest = artifact.get("url"), artifact.get("size"), artifact.get("sha256")
+          expected_archive_url = f"{origin}/api/updates/v1/vapor/releases/{version}/{platform}/vapor.tar.gz"
+          if archive_url != expected_archive_url or type(archive_size) is not int or not 0 < archive_size <= 1024 * 1024 * 1024:
+              raise SystemExit("application archive identity or size is invalid")
+          if not isinstance(archive_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", archive_digest):
+              raise SystemExit("application archive digest is invalid")
+          with urllib.request.urlopen(archive_url, timeout=300) as response:
+              archive_bytes = response.read(archive_size + 1)
+          if len(archive_bytes) != archive_size or hashlib.sha256(archive_bytes).hexdigest() != archive_digest:
+              raise SystemExit("application archive does not match its signed size and digest")
+          bundle_path = temp / "vapor-bootstrap-bundle"
+          bundle_path.mkdir()
+          (bundle_path / "manifest.json").write_bytes(manifest_bytes)
+          (bundle_path / "manifest.json.sig").write_bytes(bytes.fromhex(signature_hex))
+          (bundle_path / "vapor.tar.gz").write_bytes(archive_bytes)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"VAPOR_BOOTSTRAP_BUNDLE={bundle_path}\n")
           setup_path.chmod(0o700)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               env.write(f"VAPOR_SETUP={setup_path}\n")
@@ -172,7 +192,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          install_output="$("$VAPOR_SETUP" install --channel stable 2>&1)" || {
+          install_output="$("$VAPOR_SETUP" install --root "$VAPOR_USER_DATA_ROOT" --bundle "$VAPOR_BOOTSTRAP_BUNDLE" 2>&1)" || {
             printf '%s\n' "$install_output" >&2
             exit 1
           }

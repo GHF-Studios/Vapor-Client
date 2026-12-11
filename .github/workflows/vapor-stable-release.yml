@@ -84,7 +84,7 @@ jobs:
           target = "x86_64-pc-windows-gnullvm"
           key_id = "vapor-release-2026-11-24"
           raw_key = bytes.fromhex("1e3ab22c2cf6cb7c67cf92ca5a9e242e8fc697c15ed04589da4cbd7ed1842a43")
-          api = f"{origin}/api/updates/v1/vapor/stable/{platform}/latest.json"
+          api = f"{origin}/api/updates/v1/vapor/releases/0.5.0-pre-alpha-0.1.3/{platform}/manifest.json"
           with urllib.request.urlopen(api, timeout=30) as response:
               manifest_bytes = response.read(64 * 1024 + 1)
               if len(manifest_bytes) > 64 * 1024:
@@ -138,7 +138,7 @@ jobs:
           if len(archive_bytes) != archive_size or hashlib.sha256(archive_bytes).hexdigest() != archive_digest:
               raise SystemExit("Vapor archive does not match its authenticated size and digest")
           archive_path = temp / "vapor-bootstrap.tar.gz"
-          archive_path.write_bytes(archive_bytes)
+          archive_path.write_bytes(archive_bytes); bundle_root = temp / "vapor-bootstrap-bundle"; bundle_root.mkdir(exist_ok=True); (bundle_root / "manifest.json").write_bytes(manifest_bytes); (bundle_root / "manifest.json.sig").write_bytes(bytes.fromhex(signature_hex)); (bundle_root / "vapor.tar.gz").write_bytes(archive_bytes)
           bootstrap_root = temp / "vapor-bootstrap"
           bootstrap_bin = bootstrap_root / "bin" / target
           bootstrap_bin.mkdir(parents=True)
@@ -191,13 +191,13 @@ jobs:
           vapor_root_shell="$(cygpath -u "$RUNNER_TEMP")/vapor-root"
           vapor_root_windows="$(cygpath -w "$vapor_root_shell")"
           mkdir -p "$vapor_root_shell"
-          if install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --root "$vapor_root_windows" --channel stable 2>&1)"; then
+          if install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --root "$vapor_root_windows" --bundle "$(cygpath -w "$RUNNER_TEMP/vapor-bootstrap-bundle")" 2>&1)"; then
             echo 'Installed the signed bootstrap into the explicitly selected runner-local Vapor root.'
             echo "VAPOR_ROOT=$vapor_root_windows" >> "$GITHUB_ENV"
             export VAPOR_ROOT="$vapor_root_windows"
           elif grep -Eiq "(unexpected|unknown) (argument|option).*--root|unrecognized option.*--root" <<<"$install_output"; then
             echo 'The currently published bootstrap predates explicit-root installation; using its legacy install path for this bootstrap-only step.'
-            install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --channel stable 2>&1)" || {
+            install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --bundle "$(cygpath -w "$RUNNER_TEMP/vapor-bootstrap-bundle")" 2>&1)" || {
               printf '%s\n' "$install_output" >&2
               exit 1
             }
