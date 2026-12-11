@@ -268,6 +268,16 @@ jobs:
             "$VAPOR_RELEASE_CLI" sdk --workspace "$workspace" check
           done
 
+      - name: Prepare virtual X11 for Linux release tools
+        if: ${{ inputs.validation != 'workspace-check' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb
+          fi
+
       - name: Build and stage release targets through Vapor
         if: ${{ inputs.validation != 'workspace-check' }}
         shell: bash
@@ -277,8 +287,8 @@ jobs:
           set -euo pipefail
           cd "$VAPOR_CI_CLIENT_SOURCE"
           read -r -a target_args <<< '${{ steps.target.outputs.args }}'
-          VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
-          VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root stage-standalone "${target_args[@]}"
+          xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
+          xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root stage-standalone "${target_args[@]}"
           stage="$VAPOR_CI_USER_DATA_ROOT/output/standalone/release"
           test -d "$stage"
           echo "VAPOR_STAGED_ROOT=$stage" >> "$GITHUB_ENV"
