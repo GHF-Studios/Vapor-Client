@@ -7,7 +7,7 @@ set -euo pipefail
 
 source_root="${1:?usage: bootstrap-vapor-ci.sh CLIENT_SOURCE_ROOT}"
 if command -v cygpath >/dev/null 2>&1; then
-  if [[ "$source_root" =~ ^[A-Za-z]:[\\/].* ]]; then source_root="$(cygpath -u "$source_root")"; fi
+  source_root="$(cygpath -u "$source_root")"
   runner_temp="$(cygpath -u "${RUNNER_TEMP:?RUNNER_TEMP is required}")"
 else
   runner_temp="${RUNNER_TEMP:?RUNNER_TEMP is required}"
@@ -16,7 +16,10 @@ fi
 [[ -f "$source_root/Vapor-CLI/Cargo.toml" ]]
 [[ -f "$source_root/Vapor-Installer/Cargo.toml" ]]
 [[ -f "$source_root/Vapor/crates/vapor_product_layout/Cargo.toml" ]]
-[[ "${VAPOR_BOOTSTRAP_BASE_VERSION:-}" =~ ^0\.5\.0-pre-alpha-(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+case "${VAPOR_BOOTSTRAP_BASE_VERSION:-}" in
+  0.5.0-pre-alpha-*) ;;
+  *) echo "Unsupported bootstrap version: ${VAPOR_BOOTSTRAP_BASE_VERSION:-unset}" >&2; exit 1 ;;
+esac
 rust_toolchain="${VAPOR_BOOTSTRAP_RUST_TOOLCHAIN:-1.97.0}"
 host_target="$(rustup run "$rust_toolchain" rustc -vV | sed -n 's/^host: //p')"
 [[ "$host_target" =~ ^[A-Za-z0-9_-]+$ ]]
@@ -60,9 +63,9 @@ fi
   printf 'VAPOR_USER_DATA_ROOT=%s\n' "$root_value"
   printf 'VAPOR_HOME=%s\n' "$home_value"
   printf 'VAPOR_RELEASE_CLI=%s\n' "$bin/vapor$suffix"
+  printf 'VAPOR_RELEASE_INSTALLER=%s\n' "$bin/vapor-installer$suffix"
   printf 'VAPOR_BOOTSTRAP_VERSION=%s\n' "$VAPOR_BOOTSTRAP_BASE_VERSION"
 } >> "$GITHUB_ENV"
 printf '%s\n' "$bin_path" >> "$GITHUB_PATH"
 printf 'version=%s\n' "$VAPOR_BOOTSTRAP_BASE_VERSION" >> "$GITHUB_OUTPUT"
-printf 'Bootstrapped Vapor CLI and Installer from source %s using Rust %s (%s).\n' \
-  "$(git -C "$source_root" rev-parse HEAD)" "$rust_toolchain" "$host_target"
+printf 'Bootstrapped Vapor CLI and Installer from source %s using Rust %s (%s).\n' "$(git -C "$source_root" rev-parse HEAD)" "$rust_toolchain" "$host_target"
