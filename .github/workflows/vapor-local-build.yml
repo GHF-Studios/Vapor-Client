@@ -52,7 +52,7 @@ concurrency:
 jobs:
   build-stage:
     name: Vapor-managed ${{ inputs.target_os }} build
-    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') }}
+    if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
     outputs:
       version: ${{ steps.bootstrap.outputs.version }}
     runs-on: ubuntu-22.04
