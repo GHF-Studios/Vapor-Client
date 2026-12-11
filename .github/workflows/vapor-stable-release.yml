@@ -486,7 +486,7 @@ jobs:
           # payload. Newer system-Git-only releases discover compatible Git
           # directly from PATH.
           sources="$HOME/Vapor/sources"
-          test -d "$sources"
+          mkdir -p "$sources"
           clone_pinned_source() {
             local name="$1" remote="$2" revision="$3"
             local stage="$sources/.${name}.release-bootstrap.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
