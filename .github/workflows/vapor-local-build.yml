@@ -172,7 +172,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          install_output="$("$VAPOR_SETUP" install --channel stable 2>&1)" || {
+          vapor_root="$HOME/Vapor"
+          mkdir -p "$vapor_root"
+          install_output="$("$VAPOR_SETUP" install --root "$vapor_root" --channel stable 2>&1)" || {
             printf '%s\n' "$install_output" >&2
             exit 1
           }
