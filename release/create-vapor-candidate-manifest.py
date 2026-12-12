@@ -22,6 +22,8 @@ VERSION_PATTERN = re.compile(
 TOOLCHAIN_VERSION_PATTERN = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\Z")
 TOOLCHAIN_DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
 TARGETS = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-gnullvm"]
+LINUX_ARCHIVE_NAME = "vapor-linux.tar.gz"
+WINDOWS_ARCHIVE_NAME = "vapor-windows.tar.gz"
 MAX_ARCHIVE_BYTES = 8 * 1024 * 1024 * 1024
 
 
@@ -133,6 +135,20 @@ def archive_entry(path: Path, label: str) -> dict[str, object]:
     return {"name": path.name, "size": metadata.st_size, "sha256": digest.hexdigest()}
 
 
+def validate_archive_inputs(linux: Path, windows: Path) -> None:
+    input_file(linux, "Linux archive")
+    input_file(windows, "Windows archive")
+    try:
+        if os.path.samefile(linux, windows):
+            raise ManifestError("Linux and Windows archives must not be the same file")
+    except OSError as error:
+        raise ManifestError("could not compare Linux and Windows archive files") from error
+    if linux.name != LINUX_ARCHIVE_NAME:
+        raise ManifestError(f"Linux archive must be named {LINUX_ARCHIVE_NAME}")
+    if windows.name != WINDOWS_ARCHIVE_NAME:
+        raise ManifestError(f"Windows archive must be named {WINDOWS_ARCHIVE_NAME}")
+
+
 def toolchain_identity(path: Path) -> dict[str, str]:
     input_file(path, "toolchain manifest")
     try:
@@ -165,6 +181,7 @@ def canonical_json(value: object) -> bytes:
 def create_manifest(args: argparse.Namespace) -> dict[str, object]:
     if not VERSION_PATTERN.fullmatch(args.version):
         raise ManifestError("candidate version is malformed")
+    validate_archive_inputs(args.linux_archive, args.windows_archive)
     source_root = args.source_root
     if source_root.is_symlink() or not source_root.is_dir():
         raise ManifestError("source root must be a real directory")

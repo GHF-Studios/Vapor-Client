@@ -39,7 +39,7 @@ class CandidateManifestTests(unittest.TestCase):
         self._commit(self.source, "initial")
 
         self.linux = self.root / "vapor-linux.tar.gz"
-        self.windows = self.root / "vapor-windows.zip"
+        self.windows = self.root / "vapor-windows.tar.gz"
         self.linux_bytes = b"linux archive bytes\n"
         self.windows_bytes = b"windows archive bytes\n"
         self.linux.write_bytes(self.linux_bytes)
@@ -115,7 +115,7 @@ class CandidateManifestTests(unittest.TestCase):
                     "sha256": hashlib.sha256(self.linux_bytes).hexdigest(),
                 },
                 "windows": {
-                    "name": "vapor-windows.zip",
+                    "name": "vapor-windows.tar.gz",
                     "size": len(self.windows_bytes),
                     "sha256": hashlib.sha256(self.windows_bytes).hexdigest(),
                 },
@@ -227,6 +227,45 @@ class CandidateManifestTests(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("archive", result.stderr.lower())
+        self.assertFalse(self.output.exists())
+
+    def test_rejects_swapped_platform_archives(self) -> None:
+        result = self._run(
+            "--linux-archive",
+            str(self.windows),
+            "--windows-archive",
+            str(self.linux),
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("vapor-linux.tar.gz", result.stderr)
+        self.assertFalse(self.output.exists())
+
+    def test_rejects_arbitrary_archive_name(self) -> None:
+        arbitrary = self.root / "candidate.tar.gz"
+        arbitrary.write_bytes(self.linux_bytes)
+
+        result = self._run("--linux-archive", str(arbitrary))
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("vapor-linux.tar.gz", result.stderr)
+        self.assertFalse(self.output.exists())
+
+    def test_rejects_same_archive_input_for_both_platforms(self) -> None:
+        result = self._run("--windows-archive", str(self.linux))
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("same file", result.stderr.lower())
+        self.assertFalse(self.output.exists())
+
+    def test_rejects_distinct_archive_paths_for_the_same_file(self) -> None:
+        self.windows.unlink()
+        os.link(self.linux, self.windows)
+
+        result = self._run()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("same file", result.stderr.lower())
         self.assertFalse(self.output.exists())
 
     def test_rejects_malformed_candidate_version(self) -> None:
