@@ -1,0 +1,88 @@
+# Local Vapor Release Candidate Design
+
+## Intent
+
+Keep expensive compilation and package assembly on the developer's persistent
+Vapor machine so Cargo's incremental target remains useful. Use GitHub Actions
+only for hosted checks and credentials that must not live on that machine.
+
+## Agreed boundaries
+
+- Vapor locally builds and packages the selected exact source revision for the
+  declared Linux and Windows targets.
+- The local candidate is unsigned and cannot publish or replace the stable
+  release.
+- Vapor uploads it as assets on a temporary GitHub draft release, then starts
+  the hosted verification workflow. Draft assets are staging data, not a public
+  release.
+- Actions downloads that exact candidate, verifies its source/submodule
+  provenance and hashes, runs native Linux and Windows setup/lifecycle gates,
+  and only then signs and publishes through the existing protected release
+  environment and VPS publisher.
+- Actions never dispatches work back to the developer machine. A candidate may
+  be built locally while offline; upload and hosted verification happen later.
+- Candidate staging has bounded retention and cleanup. Stable publication
+  remains an explicit, separate transition.
+- The local candidate operation requires a clean, committed source revision
+  reachable by the hosted workflow; it records Client HEAD and all recursive
+  submodule gitlinks before building.
+
+## Current constraint
+
+`vapor root build --release` already performs a local Vapor-managed release
+profile build. The separate `build_application_release*` API has a GitHub-job
+guard, but it is not the path used by `root build --release`; keep that guard
+and the guards on actual Steam/Workshop publication intact. The missing
+capability is a Vapor-owned local-candidate operation that composes the
+existing build and standalone staging/package steps, records provenance, and
+hands an unsigned candidate to hosted checks. The candidate must identify
+Client HEAD, every recursive submodule gitlink, target/toolchain identity, and
+SHA-256 digests for both packaged archives.
+
+Hosted jobs must use trusted scripts checked out from the workflow's protected
+`main` ref. They must never execute helper scripts supplied inside the
+unsigned candidate. Candidate archive paths and asset names are fixed by the
+workflow contract, and archive hashes are checked before extraction or signing.
+
+## Approaches considered
+
+1. **Draft GitHub release assets (selected):** uses the existing GitHub
+   repository as a temporary handoff, is inspectable, and needs no new service.
+   It requires local authenticated contents-write access and hosted contents-read
+   access. Draft assets must remain unavailable as public release downloads
+   until publication.
+2. **Vapor artifact endpoint:** avoids using GitHub for candidate storage, but
+   requires new service capacity, authentication, retention, and availability
+   work. Defer it.
+
+## Failure behavior
+
+- Missing target toolchain or an unsupported cross-build fails locally with a
+  clear target-specific error; it must not silently fall back to hosted
+  compilation.
+- A missing, altered, stale, or mismatched candidate fails hosted verification
+  before signing.
+- Native Linux or Windows lifecycle failure prevents publication.
+- Re-running candidate upload/dispatch is idempotent by candidate identity.
+- Draft cleanup must not delete stable releases or unrelated drafts.
+
+## Non-goals
+
+- No self-hosted runner or remote-to-local dispatch.
+- No distributed Cargo cache service in this change.
+- No change to stable signing keys, protected environment, VPS publisher, or
+  the requirement to pass both native lifecycle gates.
+- No automatic stable publication merely because local build succeeds.
+
+## Handoff access
+
+GitHub documents that draft releases are listed only to users with push access.
+The local Vapor command therefore needs repository contents-write access to
+create the draft and upload candidate assets, plus actions-write access to
+dispatch the trusted workflow. The hosted verifier needs contents-read access
+to retrieve the draft asset. Verify that unauthenticated public download fails
+and authenticated contents-read download succeeds before relying on draft
+privacy; if that check fails, use the authenticated Vapor artifact endpoint
+instead. The workflow must run from `main`, while candidate source identity is
+validated separately against the accepted source commit and recursive
+submodule gitlinks.
