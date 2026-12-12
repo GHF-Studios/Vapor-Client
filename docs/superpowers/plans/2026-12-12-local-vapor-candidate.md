@@ -36,14 +36,13 @@
 **Files:**
 - Create: `release/create-vapor-candidate-manifest.py`
 - Create: `release/test_create_vapor_candidate_manifest.py`
-- Modify: `docs/superpowers/specs/2026-12-12-local-vapor-candidate-design.md`
 
 **Interfaces:**
 - Script inputs: `--source-root`, `--linux-archive`, `--windows-archive`, `--version`, `--output`.
 - Output: canonical JSON with schema, candidate id, version, Client repository/commit, recursive submodule path+gitlink commit list, target triples, pinned Vapor toolchain identity, and each fixed archive's name/size/SHA-256.
 - Reject dirty tracked/untracked source, uninitialized or mismatched submodules, missing files, symlinks, and malformed version/hash metadata.
 
-- [ ] Add failing tests for valid manifest, dirty worktree, missing submodule, and archive tampering.
+- [ ] Add failing tests for valid manifest/archive digest, dirty worktree, uninitialized submodule, and missing archive.
 - [ ] Run the focused Python unittest and confirm the new cases fail before implementation.
 - [ ] Implement manifest generation using Git subprocesses and `hashlib`; never include absolute machine paths.
 - [ ] Run the focused unittest and confirm all cases pass.
