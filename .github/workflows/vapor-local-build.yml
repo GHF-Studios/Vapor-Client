@@ -209,7 +209,7 @@ jobs:
           echo "VAPOR_GIT=$git_provider" >> "$GITHUB_ENV"
           export VAPOR_GIT="$git_provider"
           "$VAPOR_RELEASE_CLI" provider git run --version
-          "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --app-root "$VAPOR_HOME"
+          "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --path "$HOME/Vapor" --app-root "$VAPOR_HOME"
           "$VAPOR_RELEASE_CLI" --help >/dev/null
 
       - name: Resolve the exact Client revision through Vapor's system-Git provider

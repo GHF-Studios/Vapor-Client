@@ -144,6 +144,7 @@ class WorkflowBoundaryTests(unittest.TestCase):
         workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
         self.assertIn('vapor_root="$HOME/Vapor"', workflow)
         self.assertIn('install --root "$vapor_root" --channel stable', workflow)
+        self.assertIn('superworkspace create --path "$HOME/Vapor" --app-root "$VAPOR_HOME"', workflow)
 
     def test_validation_never_publishes_and_publish_consumes_validation_run(self):
         root = Path(__file__).resolve().parents[1]
