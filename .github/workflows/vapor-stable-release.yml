@@ -491,9 +491,15 @@ jobs:
           # contract and accepts an explicit executable path. Point it at the
           # runner's system Git for this source-acquisition step only; this
           # does not install or package Git.
-          runner_git="$(command -v git)"
-          test -n "$runner_git"
-          export VAPOR_GIT="$(cygpath -w "$runner_git")"
+          runner_git_windows="$(where.exe git.exe 2>/dev/null | tr -d '\r' | sed -n '1p' || true)"
+          if [[ -z "$runner_git_windows" ]]; then
+            echo 'System Git is required, but the Windows runner did not expose git.exe on PATH.' >&2
+            exit 1
+          fi
+          runner_git="$(cygpath -u "$runner_git_windows")"
+          test -x "$runner_git"
+          "$runner_git" --version
+          export VAPOR_GIT="$runner_git_windows"
           # Pin the release-preparation API to the Platform revision currently
           # deployed on main. Updating this pin is an explicit release-pipeline
           # change; never resolve a mutable branch during a release build.

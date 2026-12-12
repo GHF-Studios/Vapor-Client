@@ -146,6 +146,22 @@ class WorkflowBoundaryTests(unittest.TestCase):
         self.assertIn('install --root "$vapor_root" --channel stable', workflow)
         self.assertIn('superworkspace create --path "$HOME/Vapor" --app-root "$VAPOR_HOME"', workflow)
 
+    def test_linux_build_uses_the_selected_vapor_root_for_staging(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
+        self.assertIn('echo "VAPOR_ROOT=$vapor_root" >> "$GITHUB_ENV"', workflow)
+        self.assertNotIn('echo "VAPOR_USER_DATA_ROOT=$user_data_root" >> "$GITHUB_ENV"', workflow)
+        self.assertIn('echo "VAPOR_CI_ROOT=$vapor_root" >> "$GITHUB_ENV"', workflow)
+        self.assertIn('stage="$VAPOR_CI_ROOT/output/standalone/release"', workflow)
+
+    def test_windows_release_resolves_the_host_git_executable(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/vapor-stable-release.yml").read_text()
+        self.assertIn('where.exe git.exe', workflow)
+        self.assertIn('|| true)', workflow)
+        self.assertNotIn('runner_git="$(command -v git)"', workflow)
+        self.assertIn('export VAPOR_GIT="$runner_git_windows"', workflow)
+
     def test_validation_never_publishes_and_publish_consumes_validation_run(self):
         root = Path(__file__).resolve().parents[1]
         workflow = (root / ".github/workflows/vapor-stable-release.yml").read_text()

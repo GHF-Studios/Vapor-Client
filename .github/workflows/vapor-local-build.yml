@@ -64,10 +64,6 @@ jobs:
         run: |
           set -euo pipefail
           vapor_root="$HOME/Vapor"
-
-
-
-
           echo "VAPOR_ROOT=$vapor_root" >> "$GITHUB_ENV"
           echo "VAPOR_CI_ROOT=$vapor_root" >> "$GITHUB_ENV"
           echo "vapor_root=$vapor_root" >> "$GITHUB_OUTPUT"
@@ -248,7 +244,7 @@ jobs:
             name="$1" remote="$2" revision="$3" destination="$sources/$1"
             if [[ ! -d "$destination/.git" ]]; then
               "$VAPOR_RELEASE_CLI" provider git run -- clone --no-tags --no-checkout --single-branch --branch main "$remote" "$destination"
-  
+            fi
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" fetch --no-tags --depth=1 origin "$revision"
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" checkout --detach "$revision"
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" reset --hard "$revision"
@@ -278,7 +274,7 @@ jobs:
           if ! command -v xvfb-run >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y xvfb
-
+          fi
 
       - name: Build and stage release targets through Vapor
         if: ${{ inputs.validation != 'workspace-check' }}
@@ -378,7 +374,7 @@ jobs:
             $env:PATH = Join-Path $env:SystemRoot 'System32'
             $process = Start-Process -FilePath $setup -ArgumentList '--help' -Wait -PassThru -NoNewWindow -WorkingDirectory $smoke
           }
-nally {
+          finally {
             $env:PATH = $oldPath
           }
           if ($process.ExitCode -ne 0) {
