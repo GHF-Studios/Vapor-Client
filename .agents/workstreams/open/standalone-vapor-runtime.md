@@ -1,5 +1,37 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+### Local candidate and Path Reform continuation — 2026-12-12
+
+- The local build/deploy/publish stages remain distinct: build and package a
+  paired unsigned candidate locally; optionally deploy it into the selected
+  local Vapor root for hands-on testing; submit the same source/build candidate
+  for protected signing, Linux and Windows native gates, and explicit release
+  publication. Signing is the expected hosted transformation; local deploy is
+  not publication.
+- A read-only audit confirmed `targets/path-reform` is a 29 GiB debug-only
+  Cargo target, not a compatible replacement for Vapor's per-workspace target
+  layout. Current workspace locks, cleanup, and snapshot ownership depend on
+  those isolated target roots. A shared target override would be a separate
+  path architecture change, not a candidate-only workaround.
+- For this candidate, use Vapor's existing canonical per-workspace targets
+  under `/mnt/storage_alpha/Vapor/targets` and create the paired release
+  profile there once. Preserve the existing bootstrap target without copying
+  or deleting it. If the build stops, keep partial canonical outputs for an
+  incremental retry.
+- Source trees remain under `/home/leslieghf/Vapor/sources`; the selected root's
+  `sources/` is empty. Source migration and moving the Superworkspace config
+  remain part of the major Path Reform and must be reconciled before claiming
+  the full root migration complete.
+- Current download page still lists `0.5.0-pre-alpha-0.1.7`; next candidate is
+  `.1.8`. Candidate source commits are local ahead of remote and the parent
+  repo has two pending edits (submodule pointer and plan); no paired candidate,
+  draft, workflow run, or public release exists yet.
+- Next: commit the reviewed local plan/pointer state, align source identity with
+  the selected root without losing any checkout, then run one candidate through
+  the normal Vapor target paths. Review and push the exact candidate-related
+  commits through the authenticated GitHub browser flow, then verify both
+  native gates before publication.
+
 ### Local candidate end-to-end checkpoint — 2026-12-12
 
 - Tasks 1–3 are implemented on Client `dev` through `cad647d`; the candidate

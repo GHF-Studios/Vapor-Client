@@ -38,14 +38,14 @@
 - Create: `release/test_create_vapor_candidate_manifest.py`
 
 **Interfaces:**
-- Script inputs: `--source-root`, `--linux-archive`, `--windows-archive`, `--version`, `--output`.
+- Script inputs: `--source-root`, `--linux-archive`, `--windows-archive`, `--toolchain-manifest`, `--version`, `--output`.
 - Output: canonical JSON with schema, candidate id, version, Client repository/commit, recursive submodule path+gitlink commit list, target triples, pinned Vapor toolchain identity, and each fixed archive's name/size/SHA-256.
 - Reject dirty tracked/untracked source, uninitialized or mismatched submodules, missing files, symlinks, and malformed version/hash metadata.
 
-- [ ] Add failing tests for valid manifest/archive digest, dirty worktree, uninitialized submodule, and missing archive.
-- [ ] Run the focused Python unittest and confirm the new cases fail before implementation.
-- [ ] Implement manifest generation using Git subprocesses and `hashlib`; never include absolute machine paths.
-- [ ] Run the focused unittest and confirm all cases pass.
+- [x] Add failing tests for valid manifest/archive digest, dirty worktree, uninitialized submodule, and missing archive.
+- [x] Run the focused Python unittest and confirm the new cases fail before implementation.
+- [x] Implement manifest generation using Git subprocesses and `hashlib`; never include absolute machine paths.
+- [x] Run the focused unittest and confirm all cases pass.
 
 ### Task 2: Vapor CLI local candidate operation
 
@@ -63,10 +63,10 @@
 - With `--submit`, require valid `gh` auth, create an exact-tag draft release targeting the candidate source commit, upload only the manifest and two archives, then dispatch `vapor-stable-release.yml` on `main` with the exact candidate tag and explicit publish request.
 - If authentication/submission fails, retain the local candidate and provide a resumable submission command.
 
-- [ ] Add parser/command tests for default local-only behavior and explicit submit behavior.
-- [ ] Implement orchestration by reusing existing build, stage, package, and GitHub CLI facilities; do not duplicate Cargo build rules.
-- [ ] Run focused CLI tests and `cargo fmt --check` for the CLI workspace.
-- [ ] Run a local no-build candidate preflight against existing outputs if available; do not trigger a clean rebuild for testing.
+- [x] Add parser/command tests for default local-only behavior and explicit submit behavior.
+- [x] Implement orchestration by reusing existing build, stage, package, and GitHub CLI facilities; do not duplicate Cargo build rules.
+- [x] Run focused CLI tests and `cargo fmt --check` for the CLI workspace (focused warm-artifact harnesses passed; full Cargo integration build remains unverified).
+- [x] Check existing output location for no-build preflight; no standalone stage existed, and live source was correctly rejected as dirty before building.
 
 ### Task 3: Hosted candidate verification and release gates
 
@@ -79,14 +79,15 @@
 - Add a `candidate_tag` workflow input. `publish` requires a draft release matching that tag and the exact fixed asset set.
 - Candidate download job reads the draft through the authenticated GitHub API, verifies draft/repository/tag identity, JSON schema, source commit reachability, recursive gitlink provenance, target/toolchain identity, archive size bounds, and SHA-256 values.
 - Reuse the existing trusted signing, native Linux/Windows lifecycle, publisher, and post-publication smoke jobs, switching their candidate source to verified assets. Hosted source build/package jobs are skipped for candidate publication.
+- Consolidate workflow artifact handoffs: remove duplicate stage/package archives from the candidate path, use clear stable artifact names, and upload each candidate payload only once. The signed pair may be one shared artifact consumed by both native lifecycle gates and publication.
 - Require publication dispatch from `main`; remove the implicit main-push publish path so local candidate submission is the only stable-release route.
 - Keep release signing and VPS SSH credentials only in the existing protected jobs.
 
-- [ ] Add failing verifier tests for wrong tag, non-draft release metadata, unexpected assets, source mismatch, gitlink mismatch, and hash mismatch.
-- [ ] Run verifier tests before implementation and confirm expected failures.
-- [ ] Implement fixed-name/size verification; extract only after verification, and use only scripts checked out from trusted `main`.
-- [ ] Adapt workflow dependencies/conditions so candidate publication bypasses hosted compilation but still requires both native lifecycle gates.
-- [ ] Run YAML/schema/static workflow checks and Python verifier tests.
+- [x] Add failing verifier tests for wrong tag, non-draft release metadata, unexpected assets, source mismatch, gitlink mismatch, and hash mismatch.
+- [x] Run verifier tests before implementation and confirm expected failures.
+- [x] Implement fixed-name/size verification; extract only after verification, and use only scripts checked out from trusted `main`.
+- [x] Adapt workflow dependencies/conditions so candidate publication bypasses hosted compilation but still requires both native lifecycle gates.
+- [x] Run YAML/schema/static workflow checks and Python verifier tests.
 
 ### Task 4: End-to-end local handoff and release checkpoint
 
@@ -96,7 +97,7 @@
 - Modify: `docs/superpowers/specs/2026-12-12-local-vapor-candidate-design.md`
 
 - [ ] Verify package validation still requires `vapor-steam-provider` in both archives; inspect actual candidate contents.
-- [ ] Run local candidate build/package once using the existing incremental target and preserve that target.
+- [ ] Run the paired candidate once through Vapor's canonical per-workspace target paths under the explicitly selected root. Do not copy, redirect, or delete the existing `targets/path-reform` bootstrap target; it is debug-only and not compatible with the current per-workspace target/lock/snapshot contract. Preserve all outputs if compilation fails so a retry is incremental rather than clean.
 - [ ] Verify candidate hashes and confirm anonymous draft-asset access is denied before dispatch.
 - [ ] Submit the candidate, dispatch the trusted workflow, and record its run URL and gate results.
 - [ ] If both native gates and protected publisher succeed, record deployed version and URLs; otherwise retain the draft and report the exact failing gate for another iteration.

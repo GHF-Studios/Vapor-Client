@@ -107,3 +107,16 @@ authenticated asset retrieval, workflow dispatch, native Linux and Windows
 lifecycle gates, signing, and protected publication remain unverified. The
 GitHub browser is authenticated; the saved GitHub CLI token is invalid. No
 release or deployment was changed.
+
+## Path Reform ruling — 2026-12-12
+
+Do not add a candidate-only target-directory override or merge independent
+workspaces into one Cargo output namespace. The existing
+`targets/path-reform` cache contains only debug-profile outputs and is not the
+canonical per-workspace location; Vapor's build locks, cleanup, and snapshot
+ownership rely on that per-workspace isolation. The candidate will use the
+normal per-workspace target paths under the selected root, creating each
+release-profile cache there once. Keep the existing bootstrap target intact;
+do not copy it, clear it, or repeat a clean candidate build. A failed candidate
+must leave its partially completed canonical targets available for an
+incremental retry.
