@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build and package the paired Linux and Windows Vapor release locally, then hand the exact unsigned candidate to GitHub Actions for trusted verification, signing, native lifecycle gates, and explicit publication.
+**Goal:** Keep local build, local test deployment, package assembly, hosted validation/signing, public publication, and Platform Server deployment as separate, resumable Vapor operations.
 
-**Architecture:** Add one Vapor CLI candidate operation that reuses `root build --release`, standalone staging, and the existing archive packager. A fixed manifest binds the clean Client commit, recursive submodule gitlinks, target/toolchain identity, and archive hashes. An optional authenticated submission creates a private draft release and dispatches the existing protected workflow from `main`; hosted jobs consume only those fixed archives and trusted scripts from `main`.
+**Architecture:** Use the shared Vapor pipeline for local or hosted build/package work. A candidate is an immutable local package plus manifest; local checks run where the host supports them. Submission stages the exact candidate for hosted validation, signing, and native gates, returning a resumable signed candidate. An optional prepublication install consumes that signed bundle through the Setup lifecycle at an explicit local test root. A separate explicit publish operation promotes those exact bytes. Platform Server deployment stays an independent named-target lifecycle.
 
 **Tech Stack:** Rust Vapor CLI/provider, Python manifest verifier, Bash packaging utilities, GitHub CLI/API, GitHub Actions YAML.
 
@@ -14,6 +14,10 @@
 
 - `vapor root build --release` already works locally; do not remove its existing functionality or weaken actual signing/Steam/Workshop publication guards.
 - The candidate is unsigned and cannot itself publish or replace the stable release.
+- Local checks do not publish or alter Platform Server. Optional prepublication install consumes the signed candidate through Setup and uses an explicit test root; it does not replace the active stable install implicitly.
+- Candidate submission requests hosted validation/signing only; it must not dispatch the workflow's public-publish operation.
+- Publication consumes the exact signed candidate that passed both native gates and never rebuilds it.
+- Platform Server deployment is a separate operation with its own package, target, approval, and health check.
 - Build both `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-gnullvm` from the exact clean, committed source revision.
 - GitHub Actions runs from protected `main`; candidate source identity is validated separately.
 - Hosted validation must use trusted scripts from `main` and must never execute candidate-supplied scripts.
@@ -57,18 +61,20 @@
 - Modify: `Vapor-CLI/crates/vapor_cli/docs/commands.md`
 
 **Interfaces:**
-- Add `vapor root candidate [--submit]` with an optional stable version override only if the existing version policy cannot resolve the current version unambiguously.
+- Add `vapor root candidate [--version VERSION]` as the local build/package operation; keep explicit submit/resume separate.
 - Build both declared runtime targets through the existing Vapor workspace operation, stage both targets, package `vapor-linux.tar.gz` and `vapor-windows.tar.gz`, and write `candidate.json` beside them under the selected Vapor root's output area.
-- Without `--submit`, finish locally and print candidate directory, commit, version, and hashes.
-- With `--submit`, require valid `gh` auth, create an exact-tag draft release targeting the candidate source commit, upload only the manifest and two archives, then dispatch `vapor-stable-release.yml` on `main` with the exact candidate tag and explicit publish request.
+- After hosted signing, expose the signed candidate bundle for optional local Setup install using `vapor-installer app install --root TEST_ROOT --bundle BUNDLE`; verify the signature, hashes, and explicit root before install. It must not reuse `root deploy`, which deploys the selected source workspace application.
+- Candidate creation finishes locally and prints candidate directory, commit, version, and hashes; it never submits implicitly.
+- Explicit submit/resume requires valid GitHub auth, creates an exact-tag draft release targeting the candidate source commit, uploads only the manifest and two archives, then dispatches hosted validation/signing only. It must not trigger public publication.
 - If authentication/submission fails, retain the local candidate and provide a resumable submission command.
 
 - [x] Add parser/command tests for default local-only behavior and explicit submit behavior.
 - [x] Implement orchestration by reusing existing build, stage, package, and GitHub CLI facilities; do not duplicate Cargo build rules.
 - [x] Run focused CLI tests and `cargo fmt --check` for the CLI workspace (focused warm-artifact harnesses passed; full Cargo integration build remains unverified).
 - [x] Check existing output location for no-build preflight; no standalone stage existed, and live source was correctly rejected as dirty before building.
+- [ ] Verify the signed-candidate installer accepts the exact validation bundle and explicit test root, and refuses an altered bundle or missing root. Keep this optional local check separate from publishing.
 
-### Task 3: Hosted candidate verification and release gates
+### Task 3: Hosted candidate verification and signing
 
 **Files:**
 - Modify: `.github/workflows/vapor-stable-release.yml`
@@ -76,20 +82,20 @@
 - Create: `release/test_verify_vapor_candidate.py`
 
 **Interfaces:**
-- Add a `candidate_tag` workflow input. `publish` requires a draft release matching that tag and the exact fixed asset set.
+- Add a `validate-candidate` operation requiring a draft release matching the candidate tag and exact fixed asset set; it verifies provenance, signs the verified candidate, and runs both native gates. It returns one artifact named `vapor-validated-candidate-<candidate-id>` containing the signed manifest and both platform bundles, with 30-day retention. It does not publish.
 - Candidate download job reads the draft through the authenticated GitHub API, verifies draft/repository/tag identity, JSON schema, source commit reachability, recursive gitlink provenance, target/toolchain identity, archive size bounds, and SHA-256 values.
-- Reuse the existing trusted signing, native Linux/Windows lifecycle, publisher, and post-publication smoke jobs, switching their candidate source to verified assets. Hosted source build/package jobs are skipped for candidate publication.
+- Reuse existing trusted signing and native Linux/Windows lifecycle jobs, switching their candidate source to the exact verified assets. Hosted source build/package jobs are skipped for local candidates.
 - Consolidate workflow artifact handoffs: remove duplicate stage/package archives from the candidate path, use clear stable artifact names, and upload each candidate payload only once. The signed pair may be one shared artifact consumed by both native lifecycle gates and publication.
-- Require publication dispatch from `main`; remove the implicit main-push publish path so local candidate submission is the only stable-release route.
+- Add a separate `publish-candidate` operation from `main` that consumes a completed validation run's exact signed artifact by run ID; verify run conclusion, candidate ID, manifest, signatures, and digests before using the protected publisher. Remove the implicit main-push publish path. Candidate submission and validation never publish. If the artifact expired, require validation again without rebuilding.
 - Keep release signing and VPS SSH credentials only in the existing protected jobs.
 
 - [x] Add failing verifier tests for wrong tag, non-draft release metadata, unexpected assets, source mismatch, gitlink mismatch, and hash mismatch.
 - [x] Run verifier tests before implementation and confirm expected failures.
 - [x] Implement fixed-name/size verification; extract only after verification, and use only scripts checked out from trusted `main`.
-- [x] Adapt workflow dependencies/conditions so candidate publication bypasses hosted compilation but still requires both native lifecycle gates.
+- [ ] Split current combined candidate verification/signing/native-gates/publication into `validate-candidate` and `publish-candidate`; emit one readable bounded-retention signed artifact, and require publish to consume only the successful validation run's exact signed artifact.
 - [x] Run YAML/schema/static workflow checks and Python verifier tests.
 
-### Task 4: End-to-end local handoff and release checkpoint
+### Task 4: End-to-end local test and hosted handoff
 
 **Files:**
 - Modify: `release/test_package_vapor_steam_provider_required.py` only if provider coverage is incomplete
@@ -99,6 +105,7 @@
 - [ ] Verify package validation still requires `vapor-steam-provider` in both archives; inspect actual candidate contents.
 - [ ] Run the paired candidate once through Vapor's canonical per-workspace target paths under the explicitly selected root. Do not copy, redirect, or delete the existing `targets/path-reform` bootstrap target; it is debug-only and not compatible with the current per-workspace target/lock/snapshot contract. Preserve all outputs if compilation fails so a retry is incremental rather than clean.
 - [ ] Verify candidate hashes and confirm anonymous draft-asset access is denied before dispatch.
-- [ ] Submit the candidate, dispatch the trusted workflow, and record its run URL and gate results.
-- [ ] If both native gates and protected publisher succeed, record deployed version and URLs; otherwise retain the draft and report the exact failing gate for another iteration.
+- [ ] Submit the candidate, dispatch the trusted validation workflow, and record its run URL and gate results; confirm no public release changes.
+- [ ] If validation/signing/native gates succeed, issue the separate publish operation for the exact run artifact and record the published version and URLs; otherwise retain the candidate for a resumable retry.
+- [ ] Keep any Platform Server local smoke/deployment in its own plan and run; do not make it a side effect of Client publication.
 - [ ] Update the foreground workstream with changed paths, tests, candidate identity, and the smallest next action.

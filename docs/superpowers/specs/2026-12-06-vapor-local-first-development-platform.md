@@ -79,6 +79,63 @@ must never wake or dispatch work to a developer's local machine.
 | Destination-specific validation, signing, upload, and promotion | Explicit Vapor publication operation plus destination provider |
 | Local machine identity and accepted provenance | Vapor registration/trust mechanism; separate from runner-listener lifecycle |
 
+## Proposed build, package, publish, and deploy lifecycle
+
+These are separate operations and produce separate state transitions:
+
+1. **Build** compiles the selected source revision for one or more targets on
+   the machine running Vapor. It may use native or cross-compilation. The build
+   result is a local output, not a release or a trust claim.
+2. **Package** assembles immutable, target-specific distribution bundles from
+   identified build outputs and records their source, submodule, toolchain, and
+   digest provenance. Packaging does not imply signing or publication.
+3. **Local test** runs the selected build/package checks that are possible on
+   the current host. It does not sign, upload, publish, or alter a remote
+   environment. A cross-OS package can be assembled locally, but it cannot be
+   treated as natively tested on this host.
+4. **Hosted validation/signing** is a separately requested hosted operation.
+   It verifies the exact submitted package and provenance, applies only the
+   protected release signature/metadata, then runs the required native Linux
+   and Windows lifecycle gates against those exact signed bytes. It returns
+   one bounded-retention, clearly named signed candidate bundle. It never
+   rebuilds the product or dispatches work to a developer machine.
+5. **Local signed-candidate install** may optionally install a host-compatible
+   signed candidate into an explicit local test root after hosted validation.
+   This exercises the real signed setup package without making it public; it is
+   distinct from `root deploy`, which deploys a workspace application.
+6. **Publish** is a separate, explicit promotion of the exact signed candidate
+   that passed the required gates to a named destination. A successful build,
+   local deploy, hosted check, or signature alone cannot publish it. The
+   publish request identifies the successful validation run and re-verifies
+   its exact candidate before promotion. Distribution destination is explicit:
+   Vapor's download/update service and Steam depots are distinct providers and
+   are not automatically mirrored to each other.
+7. **Platform Server deploy** is a different product operation: build and
+   package the server, perform local smoke checks, then deploy that exact server
+   package to a named environment through the server's protected deployment
+   path. Client release publication must not deploy the server, and server
+   deployment must not publish a client release.
+
+The local Vapor root owns build outputs, candidates, packages, and temporary
+packaging state. These paths must follow the selected-root/path-reform contract;
+a candidate-only target override or a second cache namespace is not allowed.
+GitHub Actions is an adapter for hosted validation, signing, native gates, and
+publication. Its YAML must call the shared Vapor pipeline and carry credentials
+only for the remote operation it performs.
+
+For Vapor Client, `candidate submit` should mean “stage this immutable local
+candidate for hosted validation” only. It must not also mean “publish.” The
+user-facing flow should expose hosted validation/signing and publication as
+distinct transitions, even if a future explicit “validate and publish” shortcut
+composes them while preserving a visible approval boundary. Platform Server
+deployment remains a separate explicit operation and approval.
+
+Current-state note: the existing local candidate `--submit` path dispatches the
+workflow's `publish` operation, which combines candidate verification,
+protected signing, native Linux/Windows lifecycle gates, and publication. That
+is a known interface mismatch with this lifecycle design and must be split
+before using it as the routine local-to-hosted path.
+
 The registered Superworkspace is the scope for cross-repository Vapor context.
 Vapor must not enroll arbitrary `.git` directories by recursively scanning the
 machine. A task may relate branches across explicitly registered repositories;

@@ -6,23 +6,47 @@ Keep expensive compilation and package assembly on the developer's persistent
 Vapor machine so Cargo's incremental target remains useful. Use GitHub Actions
 only for hosted checks and credentials that must not live on that machine.
 
-## Agreed boundaries
+## Proposed lifecycle boundaries
 
-- Vapor locally builds and packages the selected exact source revision for the
-  declared Linux and Windows targets.
-- The local candidate is unsigned and cannot publish or replace the stable
-  release.
-- Vapor uploads it as assets on a temporary GitHub draft release, then starts
-  the hosted verification workflow. Draft assets are staging data, not a public
-  release.
-- Actions downloads that exact candidate, verifies its source/submodule
-  provenance and hashes, runs native Linux and Windows setup/lifecycle gates,
-  and only then signs and publishes through the existing protected release
-  environment and VPS publisher.
+- Vapor builds and packages the selected exact source revision for the declared
+  Linux and Windows targets locally. Build outputs, package bundles, and local
+  test deployments are distinct objects and commands.
+- The local candidate is unsigned and cannot publish or replace a release.
+- Local checks run against the local build/package where compatible; they do
+  not need the public service. This does not replace the signed native Linux
+  and Windows lifecycle gates.
+- Vapor uploads it as assets on a temporary GitHub draft release. Draft assets
+  are staging data, not a public release. Submission requests hosted validation
+  only; it does not dispatch publication.
+- The hosted validation operation downloads and verifies that exact candidate,
+  validates source/submodule provenance and hashes, applies protected signing,
+  then runs native Linux and Windows setup/lifecycle gates against the exact
+  signed bytes. It returns one clearly named, bounded-retention workflow
+  artifact containing the signed manifest and both platform bundles, without
+  publishing them.
+- After hosted validation, the signed candidate may optionally be installed
+  locally through the standalone Setup lifecycle into an explicit local test
+  root. It must not replace the active stable installation implicitly; this
+  lets the owner inspect the exact signed release before publication.
+- A separate explicit publish operation promotes that exact validated
+  candidate by validation run ID through the existing protected release
+  environment and VPS publisher. It rechecks the run, candidate identity,
+  manifest, signatures, and hashes; it must not rebuild or re-sign different
+  bytes. Publish must happen before the validation artifact expires, or the
+  same candidate must be revalidated without rebuilding.
+- The destination is part of the publish request. Vapor's standalone download
+  and update service and Steam depots have different publication providers and
+  policies; publishing to one does not publish to the other.
+- Platform Server build/package/local smoke/deployment is a separate product
+  lifecycle. A server deployment targets a named server environment through its
+  own protected deployment path; it is not part of Client publication.
 - Actions never dispatches work back to the developer machine. A candidate may
   be built locally while offline; upload and hosted verification happen later.
-- Candidate staging has bounded retention and cleanup. Stable publication
-  remains an explicit, separate transition.
+- Candidate staging has bounded retention and cleanup. Hosted validation and
+  signing are separate from stable publication; publication remains explicit.
+- Hosted validation emits one artifact with an understandable name and a
+  bounded retention period; do not scatter target bundles across opaque
+  per-job artifacts.
 - The local candidate operation requires a clean, committed source revision
   reachable by the hosted workflow; it records Client HEAD and all recursive
   submodule gitlinks before building.
@@ -63,6 +87,10 @@ workflow contract, and archive hashes are checked before extraction or signing.
 - A missing, altered, stale, or mismatched candidate fails hosted verification
   before signing.
 - Native Linux or Windows lifecycle failure prevents publication.
+- Hosted validation/signing can succeed while publication remains pending; the
+  signed candidate must remain identifiable and resumable without rebuilding.
+- Client publication failure must not trigger or partially perform a Platform
+  Server deployment, and vice versa.
 - Re-running candidate upload/dispatch is idempotent by candidate identity.
 - Draft cleanup must not delete stable releases or unrelated drafts.
 
@@ -73,6 +101,7 @@ workflow contract, and archive hashes are checked before extraction or signing.
 - No change to stable signing keys, protected environment, VPS publisher, or
   the requirement to pass both native lifecycle gates.
 - No automatic stable publication merely because local build succeeds.
+- No combined Client-release-and-Platform-Server-deployment transaction.
 
 ## Handoff access
 
@@ -120,3 +149,30 @@ release-profile cache there once. Keep the existing bootstrap target intact;
 do not copy it, clear it, or repeat a clean candidate build. A failed candidate
 must leave its partially completed canonical targets available for an
 incremental retry.
+
+## Lifecycle boundary ruling — 2026-12-12
+
+The product lifecycle is `build → package → local checks → submit → hosted
+validate/sign/native gates → optional local install of the signed candidate →
+explicit publish`. Build may target Linux, Windows, or both from either
+supported host when the managed cross toolchain supports it. A cross-OS package
+is not locally runnable. Optional signed-candidate installation is a local
+test action that cannot change public downloads or the Platform Server.
+
+The Platform Server lifecycle is separate: `build → package → local smoke →
+explicit deployment request → protected deployment/health check`. It consumes
+an exact server package and its own configuration/migration contract. Client
+release publication and server deployment do not share a transaction or
+implicitly trigger one another.
+
+Current implementation does not match this fully: `vapor root candidate
+--submit` uploads a draft and dispatches the workflow's `publish` mode, which
+verifies, signs, runs both native lifecycle gates, and publishes in one hosted
+run. The CLI's existing `root deploy` means deploying the local Vapor
+application into its local app/service lifecycle; it is not Platform Server
+deployment and should not be used as a synonym for package or publication.
+Split the hosted handoff into resumable `validate/sign` and explicit `publish`
+operations before making it the normal local release flow. Any prepublication
+local install must consume the exact signed candidate bundle through the Setup
+lifecycle and use an explicit test root; the existing `root deploy` workspace
+command is not this operation.

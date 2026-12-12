@@ -1,5 +1,33 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+### Build/publish/deploy design — 2026-12-12
+
+- Proposed lifecycle: **build → package → optional local deploy/test → submit
+  for hosted validation/signing/native Linux+Windows gates → explicit
+  publish**. These transitions remain distinct and resumable; submission is
+  not publication.
+- Local deploy/test is only for a host-compatible build and changes a local
+  test installation. It has no public release or Platform Server effects.
+- Platform Server has its own lifecycle: build/package/local smoke, then an
+  explicit deployment request to a named server environment and its protected
+  health-check path. It is not coupled to Client publication.
+- Client publication names its destination. Vapor downloads/updates and Steam
+  depot publication are separate providers; neither implies the other.
+- The live candidate CLI currently violates the intended seam: `--submit`
+  dispatches `publish`, combining verify/sign/native gates/publication. The
+  updated lifecycle design and implementation plan now call for separate
+  hosted validation and explicit promotion of the exact signed candidate.
+- Path Reform remains a prerequisite for any local activation: build, candidate,
+  package, and temp outputs must stay under the selected Vapor root. Do not
+  redirect or delete the existing `targets/path-reform` cache.
+- Fixed the shared application discovery precedence so explicit `VAPOR_ROOT`
+  or a root marker from the running executable wins over a stale legacy
+  `VAPOR_HOME`. The regression cases passed (6/6), and the incrementally built
+  CLI resolved the `.1.7` app under `/mnt/storage_alpha/Vapor` both with and
+  without the explicit root environment variable.
+- Current turn is design/reconciliation only; no bootstrap, local activation,
+  Client publication, or Platform Server deployment has been run.
+
 ### Local candidate and Path Reform continuation — 2026-12-12
 
 - The local build/deploy/publish stages remain distinct: build and package a
