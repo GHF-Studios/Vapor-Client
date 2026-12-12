@@ -58,21 +58,21 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     steps:
-      - name: Show persistent cache volume
+      - name: Select Vapor root and show disk space
         id: paths
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${XDG_DATA_HOME:-}" == /* ]]; then
-            user_data_root="$XDG_DATA_HOME/vapor"
+          vapor_root="$HOME/Vapor"
+
           else
-            user_data_root="$HOME/.local/share/vapor"
-          fi
-          echo "VAPOR_CI_USER_DATA_ROOT=$user_data_root" >> "$GITHUB_ENV"
-          echo "VAPOR_USER_DATA_ROOT=$user_data_root" >> "$GITHUB_ENV"
-          echo "user_data_root=$user_data_root" >> "$GITHUB_OUTPUT"
-          install -d "$user_data_root"
-          df -h "$HOME" "$user_data_root"
+
+
+          echo "VAPOR_ROOT=$vapor_root" >> "$GITHUB_ENV"
+          echo "VAPOR_CI_ROOT=$vapor_root" >> "$GITHUB_ENV"
+          echo "vapor_root=$vapor_root" >> "$GITHUB_OUTPUT"
+          install -d "$vapor_root"
+          df -h "$HOME" "$vapor_root"
           printf 'Vapor User Data: %s\n' "$user_data_root"
 
       - name: Resolve Linux-runner target selection
@@ -248,7 +248,7 @@ jobs:
             name="$1" remote="$2" revision="$3" destination="$sources/$1"
             if [[ ! -d "$destination/.git" ]]; then
               "$VAPOR_RELEASE_CLI" provider git run -- clone --no-tags --no-checkout --single-branch --branch main "$remote" "$destination"
-            fi
+  
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" fetch --no-tags --depth=1 origin "$revision"
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" checkout --detach "$revision"
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" reset --hard "$revision"
@@ -278,7 +278,7 @@ jobs:
           if ! command -v xvfb-run >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y xvfb
-          fi
+
 
       - name: Build and stage release targets through Vapor
         if: ${{ inputs.validation != 'workspace-check' }}
@@ -291,10 +291,10 @@ jobs:
           read -r -a target_args <<< '${{ steps.target.outputs.args }}'
           xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
           xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root stage-standalone "${target_args[@]}"
-          stage="$VAPOR_CI_USER_DATA_ROOT/output/standalone/release"
+          stage="$VAPOR_CI_ROOT/output/standalone/release"
           test -d "$stage"
           echo "VAPOR_STAGED_ROOT=$stage" >> "$GITHUB_ENV"
-          du -sh "$VAPOR_CI_USER_DATA_ROOT" "$stage"
+          du -sh "$VAPOR_CI_ROOT" "$stage"
 
       - name: Upload staged output for inspection
         if: ${{ inputs.validation != 'workspace-check' }}
@@ -378,7 +378,7 @@ jobs:
             $env:PATH = Join-Path $env:SystemRoot 'System32'
             $process = Start-Process -FilePath $setup -ArgumentList '--help' -Wait -PassThru -NoNewWindow -WorkingDirectory $smoke
           }
-          finally {
+nally {
             $env:PATH = $oldPath
           }
           if ($process.ExitCode -ne 0) {
