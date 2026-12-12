@@ -1004,7 +1004,7 @@ jobs:
               status="$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' -X DELETE "${headers[@]}" "$api/releases/$release_id")"
               [[ "$status" == '204' ]] || { echo "Could not delete temporary bootstrap release $tag (HTTP $status)." >&2; exit 1; }
             fi
-            status="$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' -X DELETE "${headers[@]}" "$api/git/refs/tags/$tag")"
+            ref_json="$RUNNER_TEMP/temporary-role-bootstrap-ref-$tag.json"; status="$(curl -sS --retry 3 --retry-all-errors -o "$ref_json" -w '%{http_code}' "${headers[@]}" "$api/git/ref/tags/$tag")"; if [[ "$status" == '200' ]]; then status="$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' -X DELETE "${headers[@]}" "$api/git/refs/tags/$tag")"; if [[ "$status" == '422' ]]; then status="$(curl -sS --retry 3 --retry-all-errors -o "$ref_json" -w '%{http_code}' "${headers[@]}" "$api/git/ref/tags/$tag")"; [[ "$status" == '404' ]] || status=422; fi; elif [[ "$status" == '404' ]]; then echo "Temporary bootstrap tag $tag is already absent."; else echo "Could not inspect temporary bootstrap tag $tag (HTTP $status)." >&2; exit 1; fi
             [[ "$status" == '204' || "$status" == '404' ]] || { echo "Could not delete temporary bootstrap tag $tag (HTTP $status)." >&2; exit 1; }
           done
           echo 'Temporary role bootstrap releases and tags retired after stable publication.'
