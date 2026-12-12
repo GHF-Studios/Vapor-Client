@@ -176,3 +176,25 @@ operations before making it the normal local release flow. Any prepublication
 local install must consume the exact signed candidate bundle through the Setup
 lifecycle and use an explicit test root; the existing `root deploy` workspace
 command is not this operation.
+
+## Local paired candidate result — 2026-12-12
+
+The paired local candidate now builds and packages for both declared targets.
+The initial Windows failure was an import-library spelling mismatch: Vapor
+requested `Kernel32`, while the managed LLVM-MinGW archive is named
+`libkernel32.a`. Changing the link name to lowercase fixed the Windows
+cross-link. The fix is committed in the nested Vapor repository and referenced
+by the Client source commit.
+
+Candidate `0.5.0-pre-alpha-0.1.8` was created locally with candidate ID
+`2bd5f820b92a47795380ee4f3da7bf50e0905c065633264a6d4c4fff4b6dcdbc` and
+both fixed-name archives. Their SHA-256 digests are recorded in the
+implementation plan and generated `candidate.json`. The Linux archive was
+extracted to an isolated smoke directory on the selected HDD; the Linux CLI
+successfully starts and displays help. Windows release executables were
+verified as x64 PE files, but no Windows host runtime was available.
+
+This verifies local build/package, not setup lifecycle or release. The local
+candidate remains unsigned; hosted validation/signing/native install gates,
+the submit/publish workflow split, public publication, and Platform Server
+deployment remain open. No active installation or public state was changed.

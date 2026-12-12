@@ -3345,3 +3345,27 @@ Core-owned portable restore follow-up on 2026-12-06:
   ownership in this restricted test environment, and one rollback fixture omits
   two helper functions. They do not touch the release-pair code and remain a
   separate baseline/test-fixture follow-up.
+
+### Local paired release candidate — 2026-12-12
+
+- Resolved the Windows cross-link failure by changing Vapor's explicit
+  `Kernel32` library name to lowercase `kernel32`; LLVM-MinGW provides
+  `libkernel32.a`, and Linux linkers are case-sensitive.
+- Completed Vapor release builds for both `x86_64-unknown-linux-gnu` and
+  `x86_64-pc-windows-gnullvm`. Created local unsigned candidate
+  `0.5.0-pre-alpha-0.1.8`, ID
+  `2bd5f820b92a47795380ee4f3da7bf50e0905c065633264a6d4c4fff4b6dcdbc`.
+- Both archives passed integrity checks and contain `vapor-steam-provider`.
+  Linux CLI startup/help passed from an isolated HDD extraction; Windows CLI,
+  Installer, and service are x64 PE files. Fifty focused release Python tests
+  and Rust formatting check passed.
+- Commits: Client `0b9d507`; nested Vapor `c1fa30b`. Both trees are clean and
+  ahead of their upstream `dev` branches (11 and 3 commits respectively); no
+  push was performed. Candidate output and smoke extraction remain on
+  `/mnt/storage_alpha`; no existing target was cleaned and the active install
+  was not changed.
+- Still open: split hosted candidate validation/signing from explicit publish;
+  confirm draft privacy and authenticated retrieval; run native Linux and
+  Windows install/repair gates on the exact signed candidate; perform a local
+  test-root install; separately build/smoke/deploy Platform Server. The current
+  workflow mismatch means this local unsigned candidate was not submitted.

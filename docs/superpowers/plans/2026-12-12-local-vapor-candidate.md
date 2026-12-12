@@ -102,10 +102,39 @@
 - Modify: `.agents/workstreams/open/standalone-vapor-runtime.md`
 - Modify: `docs/superpowers/specs/2026-12-12-local-vapor-candidate-design.md`
 
-- [ ] Verify package validation still requires `vapor-steam-provider` in both archives; inspect actual candidate contents.
-- [ ] Run the paired candidate once through Vapor's canonical per-workspace target paths under the explicitly selected root. Do not copy, redirect, or delete the existing `targets/path-reform` bootstrap target; it is debug-only and not compatible with the current per-workspace target/lock/snapshot contract. Preserve all outputs if compilation fails so a retry is incremental rather than clean.
-- [ ] Verify candidate hashes and confirm anonymous draft-asset access is denied before dispatch.
+- [x] Verify package validation still requires `vapor-steam-provider` in both archives; inspect actual candidate contents.
+- [x] Run the paired candidate once through Vapor's canonical per-workspace target paths under the explicitly selected root. Do not copy, redirect, or delete the existing `targets/path-reform` bootstrap target; it is debug-only and not compatible with the current per-workspace target/lock/snapshot contract. Preserve all outputs if compilation fails so a retry is incremental rather than clean.
+- [x] Verify local candidate archive hashes. Anonymous draft-asset access remains untested because no draft was uploaded.
 - [ ] Submit the candidate, dispatch the trusted validation workflow, and record its run URL and gate results; confirm no public release changes.
 - [ ] If validation/signing/native gates succeed, issue the separate publish operation for the exact run artifact and record the published version and URLs; otherwise retain the candidate for a resumable retry.
 - [ ] Keep any Platform Server local smoke/deployment in its own plan and run; do not make it a side effect of Client publication.
 - [ ] Update the foreground workstream with changed paths, tests, candidate identity, and the smallest next action.
+
+### Local paired candidate — 2026-12-12
+
+- Committed the Linux-hosted Windows linker fix: request `kernel32` lowercase
+  so LLVM-MinGW resolves its lowercase `libkernel32.a` on case-sensitive
+  hosts. The old `Kernel32` spelling was the specific cross-link failure.
+- Vapor release builds completed for Linux and Windows; the local-only
+  `0.5.0-pre-alpha-0.1.8` paired candidate was created. Candidate ID:
+  `2bd5f820b92a47795380ee4f3da7bf50e0905c065633264a6d4c4fff4b6dcdbc`.
+- Archives on the selected HDD:
+  `vapor-linux.tar.gz` SHA-256
+  `ffffbba099f9a041f7c5481615bb1af16692e545671be1ae20a6d19af943abbd`;
+  `vapor-windows.tar.gz` SHA-256
+  `49f8b1a3a4faf418dd250b6573c484502ca5d9ba4efd6b09c16309ede7ca6c06`.
+  Both archive integrity checks pass and both packages include their
+  `vapor-steam-provider` executable. The extracted Linux CLI starts and prints
+  help; the Windows CLI, Installer, and service are verified as x64 PE files.
+- Focused Python release tests pass (50); the modified Rust file passes
+  `rustfmt --check`. The source and recursive submodules are clean. The root
+  repo is 11 commits ahead of `origin/dev`, and the nested Vapor repo is 3
+  commits ahead; neither was pushed.
+- No candidate draft, hosted validation/signing, public publication, active
+  local install, or Platform Server deployment was performed. The Linux smoke
+  extraction is isolated below the candidate directory on `/mnt/storage_alpha`.
+- Next: resolve the design/implementation mismatch where `candidate --submit`
+  still dispatches the combined workflow `publish` mode; split hosted
+  validate/sign/native gates from explicit publish before submission. Then
+  validate and install the exact signed candidate into a disposable local test
+  root. Keep Platform Server build/deploy as its own lifecycle.
