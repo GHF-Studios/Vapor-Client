@@ -25,8 +25,14 @@
   `VAPOR_HOME`. The regression cases passed (6/6), and the incrementally built
   CLI resolved the `.1.7` app under `/mnt/storage_alpha/Vapor` both with and
   without the explicit root environment variable.
-- Current turn is design/reconciliation only; no bootstrap, local activation,
-  Client publication, or Platform Server deployment has been run.
+- The first paired-candidate attempts now reach the selected `.1.7` app and
+  source context, but stop before Cargo starts with `Vapor User Data has no
+  managed Cargo executable`. The standalone Installer independently reports
+  Rust 1.97 and both targets ready under the same root. No release target was
+  created; diagnose this provider/CLI readiness mismatch before another build.
+- No bootstrap or local app activation was run; candidate preflight stopped
+  before compilation. No Client publication or Platform Server deployment was
+  run.
 
 ### Local candidate and Path Reform continuation — 2026-12-12
 
