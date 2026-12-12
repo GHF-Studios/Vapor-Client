@@ -86,3 +86,24 @@ privacy; if that check fails, use the authenticated Vapor artifact endpoint
 instead. The workflow must run from `main`, while candidate source identity is
 validated separately against the accepted source commit and recursive
 submodule gitlinks.
+
+## End-to-end evidence — 2026-12-12
+
+The full candidate CLI compiled successfully in the existing
+`/mnt/storage_alpha/Vapor/targets/path-reform` target, and its candidate help
+command runs. The full release Python suite passes 66 tests, including separate
+Linux and Windows regressions requiring `vapor-steam-provider` in packaging.
+
+Paired candidate execution is blocked before compilation: the ordinary build
+provider overrides `CARGO_TARGET_DIR` with a separate hashed target directory
+for each workspace. With selected root `/mnt/storage_alpha/Vapor`, these resolve
+below `targets/linux/<64-hex-project-id>`, not the authorized existing
+`targets/path-reform`. No paired build was launched and no existing target was
+deleted. Build and standalone staging need one coherent existing-target
+selection before the end-to-end run can proceed under the storage constraint.
+
+No actual candidate manifest or archives exist from this attempt. Draft privacy,
+authenticated asset retrieval, workflow dispatch, native Linux and Windows
+lifecycle gates, signing, and protected publication remain unverified. The
+GitHub browser is authenticated; the saved GitHub CLI token is invalid. No
+release or deployment was changed.

@@ -1,5 +1,50 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+### Local candidate end-to-end checkpoint — 2026-12-12
+
+- Tasks 1–3 are implemented on Client `dev` through `cad647d`; the candidate
+  CLI is at `d78bd4436e893b8e2cef04501e597bfd03badce9`. Task 4 is **blocked
+  before paired compilation**, not an end-to-end release success.
+- Provider package validation already has separate Linux and Windows missing-
+  provider regressions; both pass unchanged. The full release Python suite
+  passes 66/66. Actual candidate archive contents cannot yet be inspected because
+  no paired candidate was generated.
+- Built the complete updated CLI once, incrementally and offline/locked, using
+  only `/mnt/storage_alpha/Vapor/targets/path-reform`. The build passed in
+  1m03s and produced `debug/vapor`; `root candidate --help` confirms the new
+  command is integrated. Existing warnings remain. No clean, target deletion,
+  or second Cargo target was used; existing outputs are preserved.
+- Storage blocker: `root candidate` delegates to `root build`, whose provider
+  unconditionally overrides inherited `CARGO_TARGET_DIR` with
+  `<selected-root>/targets/linux/<64-hex-project-id>`. For the selected root
+  `/mnt/storage_alpha/Vapor`, CLI resolves to
+  `targets/linux/b1cab842520c8ccf708123990f5adce15464e7dbe9360fc2dce95aaac91531b8`
+  and Core to
+  `targets/linux/fe96664249db5832db6aa9cb994e7019c29bb489d3ab28a2cef37179defcdff5`.
+  These absent per-project trees differ from the existing `targets/path-reform`.
+  The resolver requires 64 hexadecimal characters, so `path-reform` cannot
+  already be the project identity. Paired execution was stopped before it could
+  create these additional trees.
+- Exact code contract: CLI `command/root_commands.rs` calls the ordinary build;
+  provider `workspace_build.rs::cargo_target_directory` calls Core
+  `cargo.rs::workspace_cargo_target_dir`, then `run_step` sets the resulting
+  `CARGO_TARGET_DIR`. Standalone staging consumes the provider's corresponding
+  release outputs, so an override must remain coherent through staging.
+- GitHub browser authentication is available; saved `gh` authentication is
+  invalid. Live protected `main` was observed at `a585059` (PR #53), newer than
+  the local remote-tracking ref. No branch integration, push, draft creation,
+  asset upload, privacy probe, dispatch, signing, or publication was performed
+  during this checkpoint. There is no candidate identity or run URL yet.
+- Changed paths in this checkpoint: this workstream and the local-candidate
+  design spec. Package provider tests required no change. Pending parent-owned
+  CLI gitlink and plan progress edits remain intact.
+- Smallest next action: add and verify a deliberate existing-target selection
+  shared by build and staging, preserving `targets/path-reform`; then commit and
+  push coherent candidate source, integrate only candidate-related changes onto
+  protected `main`, and run the paired candidate once. Authentication, private
+  draft access, both native lifecycle gates, and protected publication remain
+  unverified. Stable release state was not changed.
+
 ### Explicit movable root — 2026-12-11
 
 - Foreground owner request supersedes the older default-home design in
