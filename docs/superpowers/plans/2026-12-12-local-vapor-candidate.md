@@ -92,8 +92,19 @@
 - [x] Add failing verifier tests for wrong tag, non-draft release metadata, unexpected assets, source mismatch, gitlink mismatch, and hash mismatch.
 - [x] Run verifier tests before implementation and confirm expected failures.
 - [x] Implement fixed-name/size verification; extract only after verification, and use only scripts checked out from trusted `main`.
-- [ ] Split current combined candidate verification/signing/native-gates/publication into `validate-candidate` and `publish-candidate`; emit one readable bounded-retention signed artifact, and require publish to consume only the successful validation run's exact signed artifact.
+- [x] Split current combined candidate verification/signing/native-gates/publication into `validate-candidate` and `publish-candidate`; emit one readable bounded-retention signed artifact, and require publish to consume only the successful validation run's exact signed artifact. Publish checks the prior run's identity and requires candidate verification, signing, and both native lifecycle jobs to each appear exactly once with success.
 - [x] Run YAML/schema/static workflow checks and Python verifier tests.
+
+**Local implementation status — 2026-12-12:** The CLI now submits only
+`validate-candidate` and exposes a separate `publish-candidate --tag ...
+--validation-run-id ...` command. The release workflow retains one
+30-day `vapor-validated-candidate-<candidate-id>` artifact; the separate
+publish operation downloads and verifies that exact artifact and does not
+rebuild or sign. Prior-run verification rejects missing, skipped, duplicate,
+or unsuccessful candidate-verification, signing, Linux lifecycle, and Windows
+lifecycle jobs. Local release tests pass (74), focused CLI tests pass (17),
+and Rust formatting passes. Hosted workflow execution and actual publication
+have not yet been run.
 
 ### Task 4: End-to-end local test and hosted handoff
 

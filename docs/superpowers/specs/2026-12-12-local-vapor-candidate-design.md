@@ -177,6 +177,30 @@ local install must consume the exact signed candidate bundle through the Setup
 lifecycle and use an explicit test root; the existing `root deploy` workspace
 command is not this operation.
 
+## Hosted validation/publication split — 2026-12-12
+
+The CLI now dispatches `validate-candidate` when a local candidate is
+submitted. That operation verifies the candidate draft, signs its fixed
+Linux/Windows bundles, and runs both native install lifecycle gates, but never
+publishes. It uploads one 30-day artifact named
+`vapor-validated-candidate-<candidate-id>` and includes the original candidate
+manifest so publication can bind the signed bundles to the exact local bytes.
+
+Publication is a separate `publish-candidate` dispatch from `main`, given the
+exact candidate tag and validation run ID. It fetches that run's metadata,
+requires the expected workflow-dispatch event on `main`, requires candidate
+verification, signing, and both native lifecycle jobs to each appear exactly
+once and conclude successfully, then retrieves the uniquely named artifact
+from that run. Trusted code verifies its exact file layout, candidate identity,
+signatures, and archive hashes before the existing protected VPS publisher
+receives the bundles. It does not rebuild or resign them. The 30-day artifact
+retention bounds the resume window; if it expires, the same local candidate
+must be revalidated.
+
+Local verification on 2026-12-12: 74 release Python tests and 17 focused CLI
+candidate tests pass; the modified Rust sources pass the pinned toolchain's
+format check. The hosted workflow and a real publish have not yet been run.
+
 ## Local paired candidate result — 2026-12-12
 
 The paired local candidate now builds and packages for both declared targets.

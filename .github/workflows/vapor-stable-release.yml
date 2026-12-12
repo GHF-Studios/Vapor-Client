@@ -4,15 +4,20 @@ on:
   workflow_dispatch:
     inputs:
       validation:
-        description: Validate a candidate, publish from main, or run the quicker workspace checks
+        description: Build a hosted candidate, validate a local candidate, publish validated bytes, or run workspace checks
         type: choice
         options:
           - candidate
-          - publish
+          - validate-candidate
+          - publish-candidate
           - workspace-check
         default: candidate
       candidate_tag:
-        description: Exact private draft candidate tag (required for publication)
+        description: Exact local candidate draft tag for validation or publication
+        type: string
+        required: false
+      validation_run_id:
+        description: Successful validation workflow run whose signed artifact is published
         type: string
         required: false
 
@@ -29,6 +34,7 @@ jobs:
     runs-on: ubuntu-22.04
     outputs:
       validation: ${{ steps.request.outputs.validation }}
+      validation_run_id: ${{ steps.request.outputs.validation_run_id }}
     steps:
       - name: Validate explicit release operation
         id: request
@@ -37,34 +43,44 @@ jobs:
           REF: ${{ github.ref }}
           VALIDATION: ${{ inputs.validation }}
           CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+          VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
         run: |
           set -euo pipefail
           if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' ]]; then
             echo 'Stable release workflows can only run from main or dev.' >&2
             exit 1
           fi
-          if [[ "$VALIDATION" == 'publish' && "$REF" != 'refs/heads/main' ]]; then
-            echo 'Stable publication can only be dispatched from main.' >&2
+          if [[ "$VALIDATION" =~ ^(validate-candidate|publish-candidate)$ && "$REF" != 'refs/heads/main' ]]; then
+            echo 'Candidate signing, validation, and publication can only be dispatched from main.' >&2
             exit 1
           fi
-          if [[ "$VALIDATION" == 'publish' && ! "$CANDIDATE_TAG" =~ ^vapor-candidate-[0-9a-f]{64}$ ]]; then
-            echo 'Publication requires an exact local draft candidate tag.' >&2
+          if [[ "$VALIDATION" =~ ^(validate-candidate|publish-candidate)$ && ! "$CANDIDATE_TAG" =~ ^vapor-candidate-[0-9a-f]{64}$ ]]; then
+            echo 'Candidate validation and publication require an exact local draft candidate tag.' >&2
             exit 1
           fi
-          if [[ "$VALIDATION" != 'publish' && -n "$CANDIDATE_TAG" ]]; then
-            echo 'candidate_tag is only supported with the explicit publish operation.' >&2
+          if [[ "$VALIDATION" == 'publish-candidate' && ! "$VALIDATION_RUN_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo 'Publication requires the successful validation run ID.' >&2
+            exit 1
+          fi
+          if [[ "$VALIDATION" != 'publish-candidate' && -n "$VALIDATION_RUN_ID" ]]; then
+            echo 'validation_run_id is only supported with publish-candidate.' >&2
+            exit 1
+          fi
+          if [[ ! "$VALIDATION" =~ ^(validate-candidate|publish-candidate)$ && -n "$CANDIDATE_TAG" ]]; then
+            echo 'candidate_tag is only supported with candidate validation or publication.' >&2
             exit 1
           fi
           case "$VALIDATION" in
-            candidate|publish|workspace-check) ;;
+            candidate|validate-candidate|publish-candidate|workspace-check) ;;
             *) echo "Unsupported release workflow operation: $VALIDATION" >&2; exit 1 ;;
           esac
           echo "validation=$VALIDATION" >> "$GITHUB_OUTPUT"
+          echo "validation_run_id=$VALIDATION_RUN_ID" >> "$GITHUB_OUTPUT"
           echo "Validated stable workflow operation '$VALIDATION' on $REF."
 
   verify-candidate:
     name: Verify the exact local draft candidate
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' }}
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'validate-candidate' }}
     needs: validate-request
     runs-on: ubuntu-22.04
     permissions:
@@ -139,7 +155,7 @@ jobs:
 
   build-stage:
     name: Build and stage standalone Vapor
-    if: ${{ needs.validate-request.outputs.validation != 'publish' }}
+    if: ${{ needs.validate-request.outputs.validation != 'validate-candidate' && needs.validate-request.outputs.validation != 'publish-candidate' }}
     needs: validate-request
     runs-on: windows-2022
     outputs:
@@ -668,7 +684,7 @@ jobs:
 
   linux-native-build:
     name: Native Linux Vapor build and stage
-    if: ${{ needs.validate-request.outputs.validation != 'publish' }}
+    if: ${{ needs.validate-request.outputs.validation != 'validate-candidate' && needs.validate-request.outputs.validation != 'publish-candidate' }}
     needs: validate-request
     uses: ./.github/workflows/vapor-local-build.yml
     with:
@@ -804,7 +820,7 @@ jobs:
 
   sign-candidate:
     name: Sign immutable candidate bundles for native install gates
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' }}
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'validate-candidate' }}
     needs: [validate-request, verify-candidate]
     runs-on: ubuntu-22.04
     environment: vapor-stable-release
@@ -869,21 +885,22 @@ jobs:
           mkdir -p "$output"
           bash "$prep" "$candidate/vapor-linux.tar.gz" "$VAPOR_RELEASE_VERSION" stable linux-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$output/linux" 'https://vapor.ghf-studios.site/docs/' 10.6p2 "$openssh/linux/openssh.tar.gz" "$openssh/linux/openssh-source.tar.gz" "$openssh/linux/openssh-notices.tar.gz"
           bash "$prep" "$candidate/vapor-windows.tar.gz" "$VAPOR_RELEASE_VERSION" stable windows-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$output/windows" 'https://vapor.ghf-studios.site/docs/' 10.4.0.0p1-Preview "$openssh/windows/openssh.tar.gz" "$openssh/windows/openssh-source.tar.gz" "$openssh/windows/openssh-notices.tar.gz"
+          cp "$candidate/candidate.json" "$output/candidate.json"
           rm -f "$key"
 
       - name: Upload immutable signed candidate bundles
         id: signed-upload
         uses: actions/upload-artifact@v7
         with:
-          name: vapor-signed-candidate-attempt-${{ github.run_attempt }}
+          name: vapor-validated-candidate-${{ needs.verify-candidate.outputs.candidate_id }}
           path: ${{ runner.temp }}/vapor-signed-candidate/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
           compression-level: 0
 
   linux-candidate-lifecycle:
     name: Native Linux signed-candidate install lifecycle
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' }}
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'validate-candidate' }}
     needs: [validate-request, sign-candidate, verify-candidate]
     runs-on: ubuntu-22.04
     steps:
@@ -919,7 +936,7 @@ jobs:
 
   windows-candidate-lifecycle:
     name: Native Windows signed-candidate install lifecycle
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' }}
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'validate-candidate' }}
     needs: [validate-request, sign-candidate, verify-candidate]
     runs-on: windows-2022
     steps:
@@ -956,8 +973,8 @@ jobs:
 
   windows-setup-smoke:
     name: Post-publication detached Windows setup install smoke
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' && needs.publish.result == 'success' }}
-    needs: [validate-request, publish, verify-candidate]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish-candidate' && needs.publish.result == 'success' }}
+    needs: [validate-request, publish]
     runs-on: windows-2022
     steps:
       - name: Check out trusted helpers from the dispatched main revision
@@ -975,7 +992,7 @@ jobs:
       - name: "Post-publication smoke: install from the signed setup executable only"
         shell: pwsh
         env:
-          VAPOR_RELEASE_VERSION: ${{ needs.verify-candidate.outputs.version }}
+          VAPOR_RELEASE_VERSION: ${{ needs.publish.outputs.version }}
         run: |
           $bootstrap = Join-Path $env:RUNNER_TEMP 'vapor-detached-setup'
           $setup = Join-Path $bootstrap 'vapor-setup.exe'
@@ -985,19 +1002,66 @@ jobs:
           python $verifier --version $env:VAPOR_RELEASE_VERSION --output $setup --smoke-root $smoke
 
   publish:
-    name: Publish standalone Vapor after signed native lifecycle gates
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' && needs.sign-candidate.result == 'success' && needs.linux-candidate-lifecycle.result == 'success' && needs.windows-candidate-lifecycle.result == 'success' }}
-    needs: [validate-request, verify-candidate, sign-candidate, linux-candidate-lifecycle, windows-candidate-lifecycle]
+    name: Publish a previously validated signed Vapor candidate
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish-candidate' }}
+    needs: [validate-request]
     runs-on: ubuntu-22.04
     environment: vapor-stable-release
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.verified.outputs.version }}
     steps:
-      - name: Download the exact candidate already installed by both native gates
+      - name: Check out trusted verification code from main
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+
+      - name: Select Python for prior-run verification
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Verify the prior workflow run and locate its exact candidate artifact
+        id: validation-run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
+          CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+        run: |
+          set -euo pipefail
+          python trusted/release/verify_vapor_validation_run.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --run-id "$VALIDATION_RUN_ID" \
+            --candidate-tag "$CANDIDATE_TAG" \
+            --workflow-path '.github/workflows/vapor-stable-release.yml' \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Download the retained artifact from that exact validation run
         uses: actions/download-artifact@v8
         with:
-          artifact-ids: ${{ needs.sign-candidate.outputs.artifact_id }}
+          name: ${{ steps.validation-run.outputs.artifact_name }}
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/vapor-signed-candidate
 
-      - name: Publish the signed bundles verified by both native gates
+      - name: Verify candidate provenance, both signatures, and archive hashes
+        id: verified
+        shell: bash
+        env:
+          CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+        run: |
+          set -euo pipefail
+          python trusted/release/verify_vapor_publish_candidate.py \
+            --directory "$RUNNER_TEMP/vapor-signed-candidate" \
+            --candidate-tag "$CANDIDATE_TAG" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Publish the exact signed bundles validated by both native gates
         shell: bash
         env:
           VAPOR_RELEASE_SSH_HOST: ${{ vars.VAPOR_RELEASE_SSH_HOST }}
@@ -1026,7 +1090,7 @@ jobs:
 
   retire-temporary-role-bootstrap:
     name: Retire the temporary role bootstrap after stable publication
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' && needs.publish.result == 'success' }}
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish-candidate' && needs.publish.result == 'success' }}
     needs: [validate-request, publish, windows-setup-smoke]
     runs-on: ubuntu-22.04
     permissions:

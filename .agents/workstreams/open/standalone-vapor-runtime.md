@@ -3369,3 +3369,23 @@ Core-owned portable restore follow-up on 2026-12-06:
   Windows install/repair gates on the exact signed candidate; perform a local
   test-root install; separately build/smoke/deploy Platform Server. The current
   workflow mismatch means this local unsigned candidate was not submitted.
+
+### Local candidate validation/publication split — 2026-12-12
+
+- On branch `codex/split-candidate-validation-publish`, local candidate
+  submission now dispatches validation/signing/native gates only. A separate
+  Vapor CLI `publish-candidate` command dispatches publication for an exact
+  candidate tag and validation run ID.
+- The workflow retains one candidate-bound signed artifact for 30 days.
+  Publication checks that the referenced run came from the expected workflow
+  on `main`, and requires candidate verification, signing, native Linux, and
+  native Windows lifecycle jobs to each be present exactly once and succeed.
+  It then verifies the artifact's candidate manifest, both signatures, and
+  archive hashes before invoking the existing publisher; it does not rebuild
+  or resign.
+- Checks: release Python suite 74/74; focused CLI candidate tests 17/17;
+  pinned Rust formatting and `git diff --check` pass. No hosted Actions run,
+  stable publication, or Platform Server deployment has been triggered.
+- Next: review the complete local diff and workflow graph, then commit/push the
+  isolated change for a hosted `validate-candidate` run. Public publication
+  remains a separate explicit action after both native lifecycle gates pass.
