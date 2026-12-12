@@ -65,7 +65,7 @@ jobs:
           set -euo pipefail
           vapor_root="$HOME/Vapor"
 
-          else
+
 
 
           echo "VAPOR_ROOT=$vapor_root" >> "$GITHUB_ENV"
@@ -73,7 +73,7 @@ jobs:
           echo "vapor_root=$vapor_root" >> "$GITHUB_OUTPUT"
           install -d "$vapor_root"
           df -h "$HOME" "$vapor_root"
-          printf 'Vapor User Data: %s\n' "$user_data_root"
+          printf 'Vapor root: %s\n' "$vapor_root"
 
       - name: Resolve Linux-runner target selection
         id: target
@@ -301,7 +301,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: vapor-stage-${{ inputs.target_os }}-${{ inputs.source_revision || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ steps.paths.outputs.user_data_root }}/output/standalone/release/
+          path: ${{ steps.paths.outputs.vapor_root }}/output/standalone/release/
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
