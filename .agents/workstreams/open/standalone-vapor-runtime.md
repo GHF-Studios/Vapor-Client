@@ -3389,3 +3389,32 @@ Core-owned portable restore follow-up on 2026-12-06:
 - Next: review the complete local diff and workflow graph, then commit/push the
   isolated change for a hosted `validate-candidate` run. Public publication
   remains a separate explicit action after both native lifecycle gates pass.
+
+### Shared native standalone packaging — 2026-12-13
+
+- Added `vapor root package-standalone` backed by `vapor_core`. It packages
+  either the Linux or Windows stage from either host, validates all required
+  runtime files (including `vapor-steam-provider`), product identity, and Vapor
+  home marker, rejects symlinks/special files and output overwrite, and emits
+  deterministic archive bytes with size and SHA-256 provenance.
+- Local candidate creation and the hosted package workflow now invoke this
+  same Vapor task. Linux ABI verification remains an explicit workflow gate;
+  Windows install verification and both native lifecycle gates remain distinct.
+- The old Bash archive assembler and its Python provider-presence test are
+  removed; provider rejection and archive contracts are covered by `vapor_core`
+  tests. Candidate manifest generation/submission still has a Python helper,
+  so full local candidate portability is not yet complete on Windows.
+- Focused Core tests pass (8/8); CLI parser and candidate-preflight tests pass
+  (1 each); the release workflow regression test passes (1), and the candidate
+  publication suite passes (11). The built debug CLI successfully packaged
+  temporary Linux and Windows stages; both archives contained the Steam
+  provider. Formatting and `git diff --check` pass. An Actions YAML parser is
+  unavailable on this machine, so the workflow received a focused wiring test
+  and manual review instead.
+- Independent review found and prompted fixes for Windows path separators,
+  artifact-download executable mode, and two mismatches with the actual app
+  and home manifests. The corresponding local tests and CLI smoke now pass.
+- All builds/tests reused `/mnt/storage_alpha/Vapor/targets/path-reform`; no
+  additional build profile or target tree was created. No prior candidate
+  output was removed. No hosted run,
+  commit, push, publication, or deployment has occurred in this checkpoint.

@@ -153,6 +153,10 @@ flowchart LR
   state under the selected root. Cross-compilation is permitted when the
   declared managed toolchain supports it; a cross-OS package is not represented
   as natively executed on that host.
+- Standalone archive assembly is a shared Vapor task, used by both local
+  candidate creation and hosted release packaging. Native installation and
+  ABI verification remain platform-specific gates; archive assembly does not
+  imply that either platform has been executed or validated on the host.
 - Local checks and dry runs must work without GitHub or Vapor servers when
   required source and tools are present.
 - Hosted validation may use protected credentials and native Linux/Windows
