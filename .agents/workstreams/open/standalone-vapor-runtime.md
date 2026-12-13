@@ -4019,6 +4019,30 @@ Core-owned portable restore follow-up on 2026-12-06:
   This was a GUI crate test build, not a full Vapor Client binary build or local
   deployment.
 
+### GUI package and local deployment actions — 2026-12-14
+
+- The IDE Run menu now offers `Package configured targets` and `Deploy built
+  Vapor locally` when the selected root contains `Vapor-Standalone.toml`. These
+  dispatch the shared `PackageApplication` and `DeployApplication` actions;
+  they do not add a GUI-specific packaging or deployment implementation. Both
+  controls wait for active operations and require saved editor contents.
+- When package targets are omitted, the shared application service now uses
+  the target matrix declared by `Workspace.vapor.toml`; an explicit target
+  list still takes precedence. The shared Client Service now permits an empty
+  target list through its request boundary, so this default actually runs;
+  explicit malformed target triples remain rejected. GUI delivery commands
+  also refuse to start while another workspace operation is pending.
+- Verification: all Vapor workspace tests pass, all 121 IDE UI tests pass,
+  and all 15 launcher UI tests pass. A pre-existing discovery fixture failed
+  under Vapor because managed test temp directories live below the marked root;
+  its helper now selects a sibling directory in that case, and the full Vapor
+  workspace suite passes. Service tests cover both the omitted-target default
+  and rejection of malformed explicit targets. Formatting and `git diff
+  --check` pass. Final local Client deployment completed through the
+  source-built authority; installed `vapor-gui`, `vapor-ide`, and
+  `vapor-client-service` were refreshed, and the GUI binaries contain the new
+  action labels. No hosted CI or publication was started.
+
 ### Root release-profile promotion — 2026-12-13
 
 - `root deploy` now accepts `--release` and passes the profile selection through

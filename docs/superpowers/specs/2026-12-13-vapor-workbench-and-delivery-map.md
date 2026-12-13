@@ -407,6 +407,27 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
   This advances GUI/CLI interoperability for workspace tasks; broader release
   task inputs and paired native release gates remain open.
 
+- The IDE Run menu now also exposes `Package configured targets` and `Deploy
+  built Vapor locally` when the open root is the Vapor standalone source. Both
+  call the existing shared workspace actions and are disabled while edits are
+  unsaved or another operation is active. An unspecified package target list
+  now resolves from `Workspace.vapor.toml`; explicit target lists continue to
+  override that default.
+- The Client Service accepts the empty package-target request as the
+  workspace-default sentinel, while continuing to validate explicit target
+  triples. GUI delivery controls also refuse to run while another workspace
+  operation is pending.
+- Verification: all Vapor workspace tests passed after making the discovery
+  test fixture place temporary executables outside the selected marked root;
+  all 121 `vapor_ide_ui` tests and all 15 launcher UI tests passed. The first
+  broad run exposed this fixture-only failure because Vapor correctly sets
+  managed task temp paths below its root. Formatting and diff checks passed.
+  The service regression tests cover omitted and malformed explicit package
+  targets. Final `vapor client deploy local` completed through its source-built
+  authority; installed `vapor-gui`, `vapor-ide`, and `vapor-client-service`
+  were refreshed, and the GUI binaries contain the new delivery actions. No
+  publication or hosted CI run was started.
+
 ### Local build versus publication boundary — 2026-12-13
 
 Vapor's optimized `release` profile is now allowed for local build/run work.
