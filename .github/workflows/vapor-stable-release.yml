@@ -499,7 +499,10 @@ jobs:
           runner_git="$(cygpath -u "$runner_git_windows")"
           test -x "$runner_git"
           "$runner_git" --version
-          export VAPOR_GIT="$runner_git_windows"
+          # Vapor's published Git provider resolves system Git from PATH. The
+          # runner exposes Git to where.exe, but that directory is not always
+          # present in the Git Bash PATH inherited by Vapor.
+          export PATH="$(dirname "$runner_git"):$PATH"
           # Pin the release-preparation API to the Platform revision currently
           # deployed on main. Updating this pin is an explicit release-pipeline
           # change; never resolve a mutable branch during a release build.

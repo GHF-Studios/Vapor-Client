@@ -160,7 +160,8 @@ class WorkflowBoundaryTests(unittest.TestCase):
         self.assertIn('where.exe git.exe', workflow)
         self.assertIn('|| true)', workflow)
         self.assertNotIn('runner_git="$(command -v git)"', workflow)
-        self.assertIn('export VAPOR_GIT="$runner_git_windows"', workflow)
+        self.assertIn('export PATH="$(dirname "$runner_git"):$PATH"', workflow)
+        self.assertNotIn('export VAPOR_GIT=', workflow)
 
     def test_validation_never_publishes_and_publish_consumes_validation_run(self):
         root = Path(__file__).resolve().parents[1]
