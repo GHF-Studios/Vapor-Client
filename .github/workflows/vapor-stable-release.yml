@@ -780,6 +780,15 @@ jobs:
           )
           echo 'Standalone Linux vapor-setup started from a sidecar-free directory with only OS tool paths.'
 
+      - name: Verify the Linux release ABI baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          client="$RUNNER_TEMP/vapor-package-context/repo"
+          linux_stage="$RUNNER_TEMP/vapor-linux-stage"
+          python "$client/release/verify-linux-glibc-baseline.py" \
+            "$linux_stage" "$client/release/target-policy.toml"
+
       - name: Package and verify both platforms
         id: package
         shell: bash
@@ -794,18 +803,32 @@ jobs:
           linux_stage="$RUNNER_TEMP/vapor-linux-stage"
           platform="$context/platform"
           openssh="$RUNNER_TEMP/vapor-managed-openssh"
+          # Vapor owns archive assembly; ABI checks, signing, native verification,
+          # and publication stay explicit separate release boundaries.
           mkdir -p "$openssh/linux" "$openssh/windows"
           sudo apt-get update
           sudo apt-get install --yes build-essential libssl-dev
           python "$client/release/package-managed-openssh.py" --platform linux-x86_64 --output-dir "$openssh/linux"
           python "$client/release/package-managed-openssh.py" --platform windows-x86_64 --output-dir "$openssh/windows"
-          find "$linux_stage/bin/x86_64-unknown-linux-gnu" -type f -exec chmod a+x {} +
-          chmod a+x "$linux_stage/bin/vapor-launch.sh"
           version="$(bash "$client/release/pre-alpha-version.sh" "$WINDOWS_BOOTSTRAP_VERSION" "$LINUX_BOOTSTRAP_VERSION")"
           linux_archive="$RUNNER_TEMP/vapor-linux.tar.gz"
           windows_archive="$RUNNER_TEMP/vapor-windows.tar.gz"
-          bash "$client/release/package-vapor-standalone-archive.sh" "$linux_stage" linux-x86_64 "$version" "$linux_archive"
-          bash "$client/release/package-vapor-standalone-archive.sh" "$windows_stage" windows-x86_64 "$version" "$windows_archive"
+          linux_vapor="$linux_stage/bin/x86_64-unknown-linux-gnu/vapor"
+          # Actions artifacts do not guarantee Unix executable mode survives download.
+          chmod a+x "$linux_vapor"
+          test -x "$linux_vapor"
+          "$linux_vapor" root package-standalone \
+            --source-root "$client" \
+            --stage-root "$linux_stage" \
+            --platform linux-x86_64 \
+            --version "$version" \
+            --output "$linux_archive"
+          "$linux_vapor" root package-standalone \
+            --source-root "$client" \
+            --stage-root "$windows_stage" \
+            --platform windows-x86_64 \
+            --version "$version" \
+            --output "$windows_archive"
           candidate="$RUNNER_TEMP/vapor-release-candidate"
           mkdir -p "$candidate"
           cp "$linux_archive" "$candidate/vapor-linux.tar.gz"
