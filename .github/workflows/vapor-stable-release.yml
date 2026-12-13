@@ -349,8 +349,8 @@ jobs:
         run: |
           set -euo pipefail
           vapor_root_shell="$(cygpath -u "$VAPOR_ROOT")"
-          role_installer="$vapor_root_shell/bin/x86_64-pc-windows-gnullvm/vapor-installer.exe"
-          release_cli="$vapor_root_shell/bin/x86_64-pc-windows-gnullvm/vapor.exe"
+          role_installer="$(cygpath -u "$VAPOR_HOME")/bin/x86_64-pc-windows-gnullvm/vapor-installer.exe"
+          release_cli="$(cygpath -u "$VAPOR_HOME")/bin/x86_64-pc-windows-gnullvm/vapor.exe"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           test -x "$role_installer"
           toolchain_status_exit=0
