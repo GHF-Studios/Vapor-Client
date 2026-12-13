@@ -591,7 +591,7 @@ jobs:
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           # Keep the exact staged source active for this build without changing
           # the saved Superworkspace selection.
-          VAPOR_DISTRIBUTION_JOB=steam-release-v1 VAPOR_WORKSPACE="$client_windows" \
+          VAPOR_WORKSPACE="$client_windows" \
             "$VAPOR_RELEASE_CLI" script run release-build-windows \
             | tee "$runner_temp/vapor-stage.log"
           python - "$runner_temp/vapor-stage.log" "$GITHUB_ENV" <<'PY'

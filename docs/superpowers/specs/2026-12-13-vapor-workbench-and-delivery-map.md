@@ -367,6 +367,16 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
   local build/stage usability, package semantics, and the full Linux/Windows
   release gates remain incomplete and unverified.
 
+### Local build versus publication boundary — 2026-12-13
+
+Vapor's optimized `release` profile is now allowed for local build/run work.
+This only creates or locally promotes artifacts. SteamPipe and Workshop uploads
+remain guarded by the designated hosted Steam publishing job and its scoped
+credentials. The build-only Actions workflows no longer set the Steam-publication
+marker. Focused Core, Client provider, and SDK Core test suites passed against
+the existing HDD target (336 / 85 / 10 tests respectively); no new target,
+publication, deployment, or remote Actions run was created.
+
 ## Migration order
 
 1. Keep this target map as the architecture reference; resolve any owner

@@ -279,8 +279,6 @@ jobs:
       - name: Build and stage release targets through Vapor
         if: ${{ inputs.validation != 'workspace-check' }}
         shell: bash
-        env:
-          VAPOR_DISTRIBUTION_JOB: steam-release-v1
         run: |
           set -euo pipefail
           cd "$VAPOR_CI_CLIENT_SOURCE"

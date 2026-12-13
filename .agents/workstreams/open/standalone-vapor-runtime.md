@@ -3945,3 +3945,23 @@ Core-owned portable restore follow-up on 2026-12-06:
   new remote Actions run was dispatched. Windows runtime behavior remains
   unverified; the next paired candidate run is still needed to exercise the
   complete native Linux/Windows lifecycle.
+
+### Local release builds separated from Steam publication — 2026-12-13
+
+- Removed the hosted-job restriction from optimized application builds and
+  `release` workspace runs. Local release compilation and local promotion are
+  workbench operations; they do not grant publication authority.
+- Kept the CI marker check on SteamPipe and Workshop uploads, and renamed the
+  guard to `require_steam_publication_job` so its narrow scope is explicit.
+  Build-only workflows no longer set the Steam publication marker.
+- Updated CLI and Vapor distribution docs to distinguish artifact creation from
+  Steam publication.
+- Verification: the existing HDD target ran the provider/core/SDK-core suites
+  successfully (336 core, 85 provider, 10 SDK-core tests; doctests passed).
+  `git diff --check` passed for Client and both submodules. Existing dead-code
+  and unused-variable warnings remain. No new target/profile, publication,
+  deployment, or remote Actions run was created.
+- Filesystem clarification: `/mnt/storage_alpha` is host-writable (`rw`); the
+  sandbox's unprivileged mount view reported it read-only. Elevated host access
+  successfully wrote and removed a temporary probe. Continue using the existing
+  root and Cargo target; no data was moved.
