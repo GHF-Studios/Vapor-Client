@@ -84,7 +84,7 @@ jobs:
     needs: validate-request
     runs-on: ubuntu-22.04
     permissions:
-      contents: read
+      contents: write
     outputs:
       version: ${{ steps.verified.outputs.version }}
       candidate_id: ${{ steps.verified.outputs.candidate_id }}
