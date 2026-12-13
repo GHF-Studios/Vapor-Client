@@ -397,6 +397,16 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
   app/depot and standalone archive packaging, portable task inputs, and the full
   Linux/Windows release gates remain incomplete and unverified.
 
+- GUI project selection now uses the existing shared `WorkspaceProjectSelection`
+  service contract. The IDE Run menu supports all projects, installable
+  projects, or one exact named Cargo workspace; an empty name is rejected
+  before dispatch. Focused mapping coverage and all 120 `vapor_ide_ui` tests
+  passed. The local Client deployment completed, and the installed
+  `vapor-gui` binary contains the new project-selection labels. `Vapor-GUI`
+  commit `b090169` and Client pointer commit `eaa80b0` are pushed to `dev`.
+  This advances GUI/CLI interoperability for workspace tasks; broader release
+  task inputs and paired native release gates remain open.
+
 ### Local build versus publication boundary — 2026-12-13
 
 Vapor's optimized `release` profile is now allowed for local build/run work.
