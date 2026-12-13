@@ -2,18 +2,41 @@
 
 ## Current status — 2026-12-13
 
+- The latest integrated reform commit is Client `7f04f587` on `dev`, with clean
+  `Vapor` (`173964f`), `Vapor-CLI` (`7ab8f6f`), and `Vapor-Installer`
+  (`6970953`) submodule revisions. All four working trees are clean and track
+  their respective `origin/dev` branches.
+- A local `vapor client deploy local` completed from this checkout. It built
+  the twelve distribution binaries through the existing per-workspace Cargo
+  `debug` targets below `/mnt/storage_alpha/Vapor`, then promoted them into the
+  selected app instance. The HDD remains the only target location; the existing
+  `targets/path-reform` cache was neither moved nor removed. Disk space after
+  deployment: 867 GiB free.
+- Installed CLI smoke: `vapor --help` launches the deployed command, and
+  `vapor source status` resolves the active checkout to
+  `/mnt/storage_alpha/Vapor/sources/Vapor-Client`, reports seven Cargo
+  workspaces and 17 saved sources. It also reports source identity
+  `ghf-studios/loo-cast`; that semantic identity remains unexplained and must
+  be verified before changing source metadata.
+- GitHub Actions run #111 succeeded at commit `be10b798`, which predates the
+  integrated reform commit `7f04f587`. It built/staged and packaged the paired
+  Linux/Windows outputs and passed the Linux sidecar-free setup smoke. Its
+  Windows standalone `--help` smoke ran in the Windows build job; the separate
+  Windows native smoke, signing, signed install-lifecycle, and publication jobs
+  were skipped because this was the build-only `candidate` operation. This run
+  therefore does not validate `7f04f587` or prove the complete signed native
+  release gate. No new Actions run or public publication followed `7f04f587`.
+- Structural lessons from the former Linux setup are recorded in the workbench
+  map and the owner clarification below. The old directory structure is not a
+  compatibility target; no legacy tree was restored or copied during this
+  checkpoint.
 - The selected root is `/mnt/storage_alpha/Vapor`. The old Linux XDG Vapor data
   tree and the duplicate `/home/leslieghf/Vapor/sources` checkout were removed
   after their structural lessons and source contents were accounted for. The
   canonical Client sources and existing Cargo target live under the selected
   root. Do not treat earlier timeline entries saying the copies remained as
   current state.
-- The active Client working tree contains overlapping, uncommitted reform
-  changes; `Vapor`, `Vapor-CLI`, and `Vapor-Installer` have dirty submodule
-  checkouts. `Vapor` and `Vapor-CLI` are detached at their `origin/dev` commits.
-  Do not publish this working tree as a release until those changes are
-  reconciled into a reviewable source state.
-- The first Vapor-task vertical slice now moves the workspace-check and
+- The first Vapor-task vertical slice moves the workspace-check and
   Linux/Windows/both build-stage command sequences into versioned `.vapor`
   scripts. Both Linux and native Windows release jobs invoke the matching task;
   SDK paths resolve relative to the selected source context. A Windows-only
@@ -23,10 +46,9 @@
   and a Windows GNU/LLVM target check pass using existing selected-root
   targets. The existing debug target is now 31 GiB; no target root or Cargo
   profile was added.
-- No release build, Actions run, publication, or deployment followed those
-  focused checks. GUI use of the shared task engine, the full task contract,
-  package semantics, complete paired release gates, and Windows runtime
-  installation/recovery remain unverified.
+- GUI use of the shared task engine, the full task contract, package semantics,
+  complete paired signed release gates, Windows runtime installation/recovery,
+  and a clean-install restore remain unverified.
 - The detailed entries below are dated investigation history. Where an older
   snapshot conflicts with this block, this current status and the workbench map
   are authoritative.
