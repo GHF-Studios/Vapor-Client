@@ -3977,3 +3977,29 @@ Core-owned portable restore follow-up on 2026-12-06:
   against the existing HDD debug target. Formatting and `git diff --check` pass.
   This was a GUI crate test build, not a full Vapor Client binary build or local
   deployment.
+
+### Root release-profile promotion — 2026-12-13
+
+- `root deploy` now accepts `--release` and passes the profile selection through
+  the shared client action and deployment service. Older serialized actions
+  default to debug.
+- The first release promotion exposed a second layout mismatch: Vapor root
+  builds stage host artifacts under `output/<profile>/<project>/<target>/<cargo-profile>`,
+  while promotion preferred Cargo's implicit host path. Promotion now prefers
+  the explicit managed-target artifact and falls back to the implicit host path
+  only when that is the only artifact present.
+- Verification: the one existing Linux release profile was rebuilt
+  incrementally, then `root deploy --release --host-only --skip-docs`
+  successfully promoted 13 runtime artifacts. The deployed service and IDE
+  host hashes match their staged release outputs; direct installed `vapor
+  --help` works. The focused artifact-layout regression passes; previous full
+  CLI, application, domain, and service tests passed before the provider
+  fallback was added. Formatting and `git diff --check` pass. Existing target
+  roots were reused; an accidental default `Vapor/target` created by a test
+  command without the managed target environment was removed immediately.
+- Current path-reform finding: the staged output layout repeats profile names
+  (`dev/debug`, `release/release`). Inventory found the producer and consumers
+  in the managed workspace staging and promotion code; simplify this layout as
+  part of the shared root contract rather than adding more one-off path logic.
+- No Windows build, remote Actions run, publication, or server deployment was
+  performed. The selected HDD has approximately 862 GiB available.
