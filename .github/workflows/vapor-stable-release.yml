@@ -542,8 +542,8 @@ jobs:
           # executable above is the host-installed runner Git, not a Vapor
           # payload. Newer system-Git-only releases discover compatible Git
           # directly from PATH.
-          sources="$HOME/Vapor/sources"
-          test -d "$sources"
+          sources="$(cygpath -u "$VAPOR_HOME")/sources"
+          if [[ ! -d "$sources" ]]; then echo "Vapor Superworkspace source directory is missing: $sources" >&2; exit 1; fi
           clone_pinned_source() {
             local name="$1" remote="$2" revision="$3"
             local stage="$sources/.${name}.release-bootstrap.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
@@ -574,7 +574,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sources="$HOME/Vapor/sources"
+          sources="$(cygpath -u "$VAPOR_HOME")/sources"
           for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint; do
             workspace="$sources/Vapor-Client/$name"
             test -f "$workspace/Cargo.toml"
@@ -588,7 +588,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          client="$HOME/Vapor/sources/Vapor-Client"
+          client="$(cygpath -u "$VAPOR_HOME")/sources/Vapor-Client"
           cd "$client"
           # Source cloning records the checkout in the Superworkspace, but it
           # does not make it Vapor's active source. Select this exact checkout
@@ -601,7 +601,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          client="$HOME/Vapor/sources/Vapor-Client"
+          client="$(cygpath -u "$VAPOR_HOME")/sources/Vapor-Client"
           cd "$client"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           "$VAPOR_RELEASE_CLI" root stage-standalone --target x86_64-pc-windows-gnullvm | tee "$runner_temp/vapor-stage.log"
@@ -633,7 +633,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          client="$HOME/Vapor/sources/Vapor-Client"
+          client="$(cygpath -u "$VAPOR_HOME")/sources/Vapor-Client"
           context="$(cygpath -u "$RUNNER_TEMP")/vapor-package-context"
           stage_root="$(cygpath -u "$VAPOR_STAGED_ROOT")"
           python "$client/release/verify-standalone-setup.py" \
@@ -642,7 +642,7 @@ jobs:
           cp -R "$stage_root/." "$context/staged-app/"
           cp "$client/Standalone-App.vapor.toml" "$context/repo/Standalone-App.vapor.toml"
           cp "$client/release/"* "$context/repo/release/"
-          cp "$HOME/Vapor/sources/Vapor-Platform-Server/deploy/scripts/prepare-vapor-release-bundle.sh" \
+          cp "$(cygpath -u "$VAPOR_HOME")/sources/Vapor-Platform-Server/deploy/scripts/prepare-vapor-release-bundle.sh" \
             "$context/platform/deploy/scripts/prepare-vapor-release-bundle.sh"
 
       - name: Launch standalone setup without a runtime sidecar
