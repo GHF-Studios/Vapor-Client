@@ -88,9 +88,10 @@ Rules:
 - `VaporRootLayout` is the sole code-level authority for these relative
   locations. Cargo target, Rust toolchain, application-release, state, and SSH
   access path construction delegate to it. There is no `VaporUserDataLayout`
-  alias or `VAPOR_USER_DATA_ROOT` fallback; APIs name the selected root
-  directly. Do not retain a parallel compatibility API during the pre-alpha
-  path reform.
+  alias, `VAPOR_USER_DATA_ROOT` fallback, or `VAPOR_HOME`-as-root fallback;
+  APIs name the selected root directly. Active releases resolve from
+  `VAPOR_ROOT`, the executable's marked root, or the registered root pointer.
+  Do not retain a parallel compatibility API during the pre-alpha path reform.
 - Local infrastructure credentials belong below `keys/` with restrictive
   permissions and stay out of repositories and portable setup exports.
   Platform SSH access state belongs below `platform/ssh-access/`.
@@ -316,11 +317,14 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
   --write` changed only the Superworkspace field to `.`. `source status` now
   reports the Client source open, all 7 Cargo workspaces, and 17 discovered
   saved sources; no checkout moved.
-- The 17 GiB managed Linux target tree currently has roots matching five of
-  the seven checked-in Cargo workspaces. `targets/path-reform` is separate and
-  has no current code reference. Preserve both until artifact usefulness and
-  the target-layout migration are resolved; this inventory does not imply a
-  cleanup or rebuild.
+- Cargo target audit (2026-12-13): managed code writes workspace targets under
+  `<root>/targets/<build-host>/<workspace-id>`; Cargo adds profile and explicit
+  target-triple directories beneath that. Five workspace target IDs currently
+  occupy about 33 GiB. The separate manually selected `targets/path-reform`
+  cache occupies about 34 GiB and is not selected by managed build code. Its
+  fingerprints contain many of the same crate names, but that does not prove
+  the compiled artifacts are interchangeable or reused. Neither tree was
+  moved or deleted; keep both until the target-tree ownership decision is made.
 - Core now exposes an explicit preview/apply source-home migration, and CLI
   exposes `source relocate-home PATH [--write]`. The operation copies to the
   selected root, verifies tree contents and relative Git metadata, then

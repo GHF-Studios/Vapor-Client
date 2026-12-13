@@ -2,16 +2,27 @@
 
 ## Current status — 2026-12-13
 
-- The selected-root path API now exposes the complete top-level layout through
-  `VaporRootLayout` and routes Cargo targets, pinned Cargo/Rustup discovery,
-  shared state, and Platform SSH paths through that authority. The old
-  `VaporUserDataLayout` remains a compatibility adapter only; this does not add
-  or use a nested `user-data/` directory. The dedicated layout test passed,
-  followed by all 33 product-layout, 336 Vapor Core, and 87 Client-provider
-  tests; formatting and diff checks passed using the existing
-  `/mnt/storage_alpha/Vapor/targets/path-reform` cache. The Client was locally
-  rebuilt and deployed to the active `0.5.0-pre-alpha-0.1.7` install. No new
-  Cargo target or profile remains in the source checkout.
+- Selected-root cleanup removed `VaporUserDataLayout`, its accessors and
+  facade exports, and the `VAPOR_USER_DATA_ROOT` fallback. Core, providers,
+  client process setup, source state, Cargo, toolchain, content, and uninstall
+  flows now pass the selected root directly; no nested `user-data/` root is
+  supported. Client/Core discovery also no longer treats `VAPOR_HOME` as a
+  selected-root fallback; explicit root, marked executable ancestry, and the
+  registered root pointer remain. Vapor `dev` commits `df6abf3`, `707f07a`,
+  `bad1b09`; Client `dev` commits `09c5eba`, `2b8ad98`, `82c3d43` pin and
+  document the cleanup. Linux Core (336) and product-layout (32) tests passed,
+  a Windows GNU/LLVM Core check passed, and scoped formatting/diff checks passed
+  using existing target state. The follow-up Linux Core (336) and provider (90)
+  suites pass after removing the `VAPOR_HOME` fallback. No local Client
+  build/deploy or release was performed in this cleanup slice.
+- Cargo target audit (2026-12-13): managed code writes workspace targets under
+  `<root>/targets/<build-host>/<workspace-id>`; Cargo adds profile and explicit
+  target-triple directories beneath that. Five workspace target IDs currently
+  occupy about 33 GiB. The separate manually selected `targets/path-reform`
+  cache occupies about 34 GiB and is not selected by managed build code. Its
+  fingerprints contain many of the same crate names, but that does not prove
+  the compiled artifacts are interchangeable or reused. Neither tree was
+  moved or deleted; keep both until the target-tree ownership decision is made.
 - The selected-root path increment is pushed to shared Vapor `dev` as
   `66cfc9e`; this Client update pins that commit and records the canonical path
   authority in the workbench map. Before this increment, Client `dev` was at
