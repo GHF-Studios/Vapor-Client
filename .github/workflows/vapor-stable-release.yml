@@ -726,7 +726,7 @@ jobs:
           name: vapor-stage-current-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/vapor-linux-stage
 
-      - name: Verify and combine native target stages
+      - name: Verify the independent native Linux and Windows stages
         shell: bash
         env:
           WINDOWS_VERSION: ${{ needs.build-stage.outputs.version }}
@@ -740,20 +740,24 @@ jobs:
           windows_target='x86_64-pc-windows-gnullvm'
           test -d "$windows_stage/bin/$windows_target"
           test -d "$linux_stage/bin/$linux_target"
+          test -f "$windows_stage/bin/vapor-launch.cmd"
+          test -f "$linux_stage/bin/vapor-launch.sh"
           if [[ -d "$windows_stage/bin/$linux_target" ]]; then
             echo 'Windows build unexpectedly contains a Linux target; refusing duplicate-target packaging.' >&2
             exit 1
           fi
-          cp -a "$linux_stage/bin/$linux_target" "$windows_stage/bin/"
-          test -d "$windows_stage/bin/$linux_target"
-          echo 'Combined same-run native Linux and Windows build outputs.'
+          if [[ -d "$linux_stage/bin/$windows_target" ]]; then
+            echo 'Linux build unexpectedly contains a Windows target; refusing duplicate-target packaging.' >&2
+            exit 1
+          fi
+          echo 'Both native target stages and their matching launchers are present.'
 
       - name: Launch standalone Linux setup without a runtime sidecar
         shell: bash
         run: |
           set -euo pipefail
-          stage="$RUNNER_TEMP/vapor-package-context/staged-app"
-          source="$stage/bin/x86_64-unknown-linux-gnu/vapor-setup"
+          linux_stage="$RUNNER_TEMP/vapor-linux-stage"
+          source="$linux_stage/bin/x86_64-unknown-linux-gnu/vapor-setup"
           test -f "$source" || { echo "Staged vapor-setup is missing: $source" >&2; exit 1; }
           smoke_directory="$RUNNER_TEMP/vapor-setup-no-sidecar"
           home="$RUNNER_TEMP/vapor-setup-smoke-home"
@@ -786,7 +790,8 @@ jobs:
           set -euo pipefail
           context="$RUNNER_TEMP/vapor-package-context"
           client="$context/repo"
-          stage="$context/staged-app"
+          windows_stage="$context/staged-app"
+          linux_stage="$RUNNER_TEMP/vapor-linux-stage"
           platform="$context/platform"
           openssh="$RUNNER_TEMP/vapor-managed-openssh"
           mkdir -p "$openssh/linux" "$openssh/windows"
@@ -794,13 +799,13 @@ jobs:
           sudo apt-get install --yes build-essential libssl-dev
           python "$client/release/package-managed-openssh.py" --platform linux-x86_64 --output-dir "$openssh/linux"
           python "$client/release/package-managed-openssh.py" --platform windows-x86_64 --output-dir "$openssh/windows"
-          find "$stage/bin/x86_64-unknown-linux-gnu" -type f -exec chmod a+x {} +
-          chmod a+x "$stage/bin/vapor-launch.sh"
+          find "$linux_stage/bin/x86_64-unknown-linux-gnu" -type f -exec chmod a+x {} +
+          chmod a+x "$linux_stage/bin/vapor-launch.sh"
           version="$(bash "$client/release/pre-alpha-version.sh" "$WINDOWS_BOOTSTRAP_VERSION" "$LINUX_BOOTSTRAP_VERSION")"
           linux_archive="$RUNNER_TEMP/vapor-linux.tar.gz"
           windows_archive="$RUNNER_TEMP/vapor-windows.tar.gz"
-          bash "$client/release/package-vapor-standalone-archive.sh" "$stage" linux-x86_64 "$version" "$linux_archive"
-          bash "$client/release/package-vapor-standalone-archive.sh" "$stage" windows-x86_64 "$version" "$windows_archive"
+          bash "$client/release/package-vapor-standalone-archive.sh" "$linux_stage" linux-x86_64 "$version" "$linux_archive"
+          bash "$client/release/package-vapor-standalone-archive.sh" "$windows_stage" windows-x86_64 "$version" "$windows_archive"
           candidate="$RUNNER_TEMP/vapor-release-candidate"
           mkdir -p "$candidate"
           cp "$linux_archive" "$candidate/vapor-linux.tar.gz"
