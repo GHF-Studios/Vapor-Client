@@ -110,6 +110,13 @@ Rules:
   root; profiles are not separate Vapor root names. Target cleanup is an
   explicit Vapor operation. Avoid ad-hoc target overrides that create duplicate
   copies of the same workspace build state.
+- Managed staged Cargo artifacts use exactly one profile component:
+  `output/<debug|release>/<project>/<runtime-target>/`. The Vapor development
+  build action maps to Cargo's `debug` profile; do not append Cargo's profile
+  directory again. Cargo's reusable build state stays under `targets/`; output
+  is a regenerable staging area. During a transition, promotion may read an
+  already-staged legacy output to avoid forcing an unnecessary rebuild, while
+  all new writes use the canonical path.
 - The current Linux and Windows layouts are evidence, not compatibility
   targets. Preserve their structural lessons (ownership boundaries, source and
   workspace relationships, expensive incremental state, and OS integration

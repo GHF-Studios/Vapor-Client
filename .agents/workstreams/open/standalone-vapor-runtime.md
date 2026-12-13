@@ -3983,11 +3983,11 @@ Core-owned portable restore follow-up on 2026-12-06:
 - `root deploy` now accepts `--release` and passes the profile selection through
   the shared client action and deployment service. Older serialized actions
   default to debug.
-- The first release promotion exposed a second layout mismatch: Vapor root
-  builds stage host artifacts under `output/<profile>/<project>/<target>/<cargo-profile>`,
-  while promotion preferred Cargo's implicit host path. Promotion now prefers
-  the explicit managed-target artifact and falls back to the implicit host path
-  only when that is the only artifact present.
+- The first release promotion exposed a layout mismatch between managed
+  explicit-target staging and promotion's old implicit-host lookup. Promotion
+  was corrected to prefer managed target artifacts, then read the old implicit
+  host path only when needed. The later output-path cleanup below consolidates
+  new staged outputs and retains only a read fallback for old staged files.
 - Verification: the one existing Linux release profile was rebuilt
   incrementally, then `root deploy --release --host-only --skip-docs`
   successfully promoted 13 runtime artifacts. The deployed service and IDE
@@ -3997,9 +3997,20 @@ Core-owned portable restore follow-up on 2026-12-06:
   fallback was added. Formatting and `git diff --check` pass. Existing target
   roots were reused; an accidental default `Vapor/target` created by a test
   command without the managed target environment was removed immediately.
-- Current path-reform finding: the staged output layout repeats profile names
-  (`dev/debug`, `release/release`). Inventory found the producer and consumers
-  in the managed workspace staging and promotion code; simplify this layout as
-  part of the shared root contract rather than adding more one-off path logic.
+- Current path-reform finding: the staged output layout repeated profile names
+  (`dev/debug`, `release/release`). The producer and consumers are now unified
+  on `output/<debug|release>/<project>/<runtime-target>`. The development
+  action maps `dev` to Cargo's `debug` profile, so staging no longer repeats
+  that component. Cargo target trees remain in `targets/`.
+- Promotion can still read old explicit-target staged artifacts, and the
+  cleanup UI recognizes both the new `output/debug` and old `output/dev` tree.
+  New writes use only the canonical path. Content packaging and root release
+  promotion now share the same path helper.
+- Verification: all 87 `vapor_client_provider` tests pass; formatting and diff
+  checks pass. The source-built debug CLI/service reused the existing HDD
+  target. Root runtime release build completed and local deploy promoted 13
+  artifacts. Installed service and IDE-host SHA-256 values match the canonical
+  staged outputs, and installed `vapor --help` starts. The old Windows staged
+  output remains readable until it is next rebuilt into the canonical layout.
 - No Windows build, remote Actions run, publication, or server deployment was
   performed. The selected HDD has approximately 862 GiB available.
