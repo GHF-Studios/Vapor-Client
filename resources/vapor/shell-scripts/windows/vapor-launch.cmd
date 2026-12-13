@@ -1,4 +1,5 @@
 @echo off
+REM Vapor managed launcher
 setlocal EnableExtensions
 chcp 65001 >nul
 

@@ -1,19 +1,25 @@
 name: Vapor stable release
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       validation:
-        description: Validate a candidate, publish from main, or run the quicker workspace checks
+        description: Build a hosted candidate, validate a local candidate, publish validated bytes, or run workspace checks
         type: choice
         options:
           - candidate
-          - publish
+          - validate-candidate
+          - publish-candidate
           - workspace-check
         default: candidate
+      candidate_tag:
+        description: Exact local candidate draft tag for validation or publication
+        type: string
+        required: false
+      validation_run_id:
+        description: Successful validation workflow run whose signed artifact is published
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -28,96 +34,140 @@ jobs:
     runs-on: ubuntu-22.04
     outputs:
       validation: ${{ steps.request.outputs.validation }}
+      validation_run_id: ${{ steps.request.outputs.validation_run_id }}
     steps:
-      - name: Resolve automatic or manually selected release operation
+      - name: Validate explicit release operation
         id: request
         shell: bash
         env:
           REF: ${{ github.ref }}
-          VALIDATION: ${{ github.event_name == 'push' && 'publish' || inputs.validation }}
+          VALIDATION: ${{ inputs.validation }}
+          CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+          VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
         run: |
           set -euo pipefail
           if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' ]]; then
             echo 'Stable release workflows can only run from main or dev.' >&2
             exit 1
           fi
-          if [[ "$VALIDATION" == 'publish' && "$REF" != 'refs/heads/main' ]]; then
-            echo 'Stable publication can only be dispatched from main.' >&2
+          if [[ "$VALIDATION" =~ ^(validate-candidate|publish-candidate)$ && "$REF" != 'refs/heads/main' ]]; then
+            echo 'Candidate signing, validation, and publication can only be dispatched from main.' >&2
+            exit 1
+          fi
+          if [[ "$VALIDATION" =~ ^(validate-candidate|publish-candidate)$ && ! "$CANDIDATE_TAG" =~ ^vapor-candidate-[0-9a-f]{64}$ ]]; then
+            echo 'Candidate validation and publication require an exact local draft candidate tag.' >&2
+            exit 1
+          fi
+          if [[ "$VALIDATION" == 'publish-candidate' && ! "$VALIDATION_RUN_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo 'Publication requires the successful validation run ID.' >&2
+            exit 1
+          fi
+          if [[ "$VALIDATION" != 'publish-candidate' && -n "$VALIDATION_RUN_ID" ]]; then
+            echo 'validation_run_id is only supported with publish-candidate.' >&2
+            exit 1
+          fi
+          if [[ ! "$VALIDATION" =~ ^(validate-candidate|publish-candidate)$ && -n "$CANDIDATE_TAG" ]]; then
+            echo 'candidate_tag is only supported with candidate validation or publication.' >&2
             exit 1
           fi
           case "$VALIDATION" in
-            candidate|publish|workspace-check) ;;
+            candidate|validate-candidate|publish-candidate|workspace-check) ;;
             *) echo "Unsupported release workflow operation: $VALIDATION" >&2; exit 1 ;;
           esac
           echo "validation=$VALIDATION" >> "$GITHUB_OUTPUT"
+          echo "validation_run_id=$VALIDATION_RUN_ID" >> "$GITHUB_OUTPUT"
           echo "Validated stable workflow operation '$VALIDATION' on $REF."
+
+  verify-candidate:
+    name: Verify the exact local draft candidate
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'validate-candidate' }}
+    needs: validate-request
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.verified.outputs.version }}
+      candidate_id: ${{ steps.verified.outputs.candidate_id }}
+      artifact_id: ${{ steps.candidate-upload.outputs.artifact-id }}
+    steps:
+      - name: Check out trusted workflow code from the dispatched main revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select Python for candidate verification
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Download fixed draft assets and verify identity, bounds, and digests
+        id: download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+        run: |
+          set -euo pipefail
+          python trusted/release/verify-vapor-candidate.py download \
+            --directory "$RUNNER_TEMP/vapor-candidate-bundle" \
+            --release-metadata "$RUNNER_TEMP/vapor-candidate-release.json" \
+            --candidate-tag "$CANDIDATE_TAG" \
+            --repository "$GITHUB_REPOSITORY" \
+            --source-root "$GITHUB_WORKSPACE/trusted" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Check out candidate source only as provenance data
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.download.outputs.source_commit }}
+          path: candidate-source
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Verify committed recursive gitlinks and pinned toolchain
+        id: verified
+        shell: bash
+        env:
+          CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+        run: |
+          set -euo pipefail
+          python trusted/release/verify-vapor-candidate.py verify \
+            --directory "$RUNNER_TEMP/vapor-candidate-bundle" \
+            --release-metadata "$RUNNER_TEMP/vapor-candidate-release.json" \
+            --candidate-tag "$CANDIDATE_TAG" \
+            --repository "$GITHUB_REPOSITORY" \
+            --source-root "$GITHUB_WORKSPACE/candidate-source" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Upload the verified unsigned pair once
+        id: candidate-upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: vapor-candidate-bundle-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vapor-candidate-bundle/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
 
   build-stage:
     name: Build and stage standalone Vapor
+    if: ${{ needs.validate-request.outputs.validation != 'validate-candidate' && needs.validate-request.outputs.validation != 'publish-candidate' }}
     needs: validate-request
     runs-on: windows-2022
     outputs:
       version: ${{ steps.bootstrap.outputs.version }}
     steps:
-      - name: Check out the exact Client revision for bootstrap
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          submodules: false
-
-      - name: Initialize only the bootstrap source dependencies
-        shell: bash
-        env:
-          VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          runner_temp="$RUNNER_TEMP"
-          if command -v cygpath >/dev/null 2>&1; then runner_temp="$(cygpath -u "$runner_temp")"; fi
-          helper="$runner_temp/vapor-bootstrap-git-credential"
-          cat > "$helper" <<'HELPER'
-          #!/bin/sh
-          protocol= host= path=
-          while IFS= read -r line; do
-            case "$line" in
-              protocol=*) protocol=$(printf '%s' "$line" | cut -d= -f2-) ;;
-              host=*) host=$(printf '%s' "$line" | cut -d= -f2-) ;;
-              path=*) path=$(printf '%s' "$line" | cut -d= -f2-) ;;
-            esac
-          done
-          case "$protocol:$host:$path" in
-            https:github.com:GHF-Studios/*) printf 'username=x-access-token\npassword=%s\n' "$VAPOR_SOURCE_READ_TOKEN" ;;
-          esac
-          HELPER
-          chmod 700 "$helper"
-          export GIT_TERMINAL_PROMPT=0
-          export GIT_CONFIG_COUNT=2
-          export GIT_CONFIG_KEY_0=credential.https://github.com.useHttpPath
-          export GIT_CONFIG_VALUE_0=true
-          export GIT_CONFIG_KEY_1=credential.helper
-          export GIT_CONFIG_VALUE_1="!$helper"
-          git submodule update --init Vapor Vapor-CLI Vapor-Installer
-
-      - name: Install bootstrap Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.97.0
-
-      - name: Build Vapor's bootstrap entrypoints from source
-        id: bootstrap
-        shell: bash
-        env:
-          VAPOR_BOOTSTRAP_BASE_VERSION: 0.5.0-pre-alpha-0.1.6
-          VAPOR_BOOTSTRAP_RUST_TOOLCHAIN: 1.97.0
-        run: bash release/bootstrap-vapor-ci.sh "$GITHUB_WORKSPACE"
-
-      - name: Select Python for release verification tools
+      - name: Select Python for signed bootstrap verification
         uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
-      - name: Verify the signed Vapor bootstrap (legacy, disabled)
-        if: false
-        id: legacy-bootstrap
+      - name: Verify and install the signed Vapor bootstrap
+        id: bootstrap
         shell: bash
         run: |
           set -euo pipefail
@@ -129,8 +179,6 @@ jobs:
           import re
           import subprocess
           import tarfile
-          import time
-          import urllib.error
           import urllib.request
 
           origin = "https://vapor.ghf-studios.site"
@@ -138,21 +186,13 @@ jobs:
           target = "x86_64-pc-windows-gnullvm"
           key_id = "vapor-release-2026-11-24"
           raw_key = bytes.fromhex("1e3ab22c2cf6cb7c67cf92ca5a9e242e8fc697c15ed04589da4cbd7ed1842a43")
-          api = f"{origin}/api/updates/v1/vapor/releases/0.5.0-pre-alpha-0.1.3/{platform}/manifest.json"
-          def read_release_url(url, limit):
-              for attempt in range(5):
-                  try:
-                      with urllib.request.urlopen(url, timeout=30) as response:
-                          return response.read(limit + 1)
-                  except urllib.error.HTTPError as error:
-                      if error.code not in {404, 429, 500, 502, 503, 504} or attempt == 4:
-                          raise
-                      time.sleep(2 ** attempt)
-              raise SystemExit("release metadata remained unavailable")
-          manifest_bytes = read_release_url(api, 64 * 1024)
-          if len(manifest_bytes) > 64 * 1024:
-              raise SystemExit("release manifest is too large")
-          signature_hex = read_release_url(api + ".sig", 256).decode("ascii").strip()
+          api = f"{origin}/api/updates/v1/vapor/stable/{platform}/latest.json"
+          with urllib.request.urlopen(api, timeout=30) as response:
+              manifest_bytes = response.read(64 * 1024 + 1)
+              if len(manifest_bytes) > 64 * 1024:
+                  raise SystemExit("release manifest is too large")
+          with urllib.request.urlopen(api + ".sig", timeout=30) as response:
+              signature_hex = response.read(256).decode("ascii").strip()
           if not re.fullmatch(r"[0-9a-f]{128}", signature_hex):
               raise SystemExit("release signature is malformed")
           manifest = json.loads(manifest_bytes)
@@ -200,12 +240,11 @@ jobs:
           if len(archive_bytes) != archive_size or hashlib.sha256(archive_bytes).hexdigest() != archive_digest:
               raise SystemExit("Vapor archive does not match its authenticated size and digest")
           archive_path = temp / "vapor-bootstrap.tar.gz"
-          archive_path.write_bytes(archive_bytes); bundle_root = temp / "vapor-bootstrap-bundle"; bundle_root.mkdir(exist_ok=True); (bundle_root / "manifest.json").write_bytes(manifest_bytes); (bundle_root / "manifest.json.sig").write_bytes(bytes.fromhex(signature_hex)); (bundle_root / "vapor.tar.gz").write_bytes(archive_bytes)
+          archive_path.write_bytes(archive_bytes)
           bootstrap_root = temp / "vapor-bootstrap"
           bootstrap_bin = bootstrap_root / "bin" / target
           bootstrap_bin.mkdir(parents=True)
           expected_setup_member = f"bin/{target}/vapor-setup.exe"
-          expected_installer_member = f"bin/{target}/vapor-installer.exe"
           expected_runtime_member = f"bin/{target}/libunwind.dll"
           extracted = set()
           with tarfile.open(archive_path, "r:gz") as package:
@@ -214,7 +253,7 @@ jobs:
                   if member_path.is_absolute() or ".." in member_path.parts:
                       continue
                   member_name = member_path.as_posix()
-                  if member_name not in {expected_setup_member, expected_installer_member, expected_runtime_member}:
+                  if member_name not in {expected_setup_member, expected_runtime_member}:
                       continue
                   if member_name in extracted:
                       raise SystemExit(f"bootstrap archive contains a duplicate required file: {member_name}")
@@ -236,34 +275,44 @@ jobs:
                   if member_name == expected_setup_member and (size != setup_size or digest.hexdigest() != setup_digest):
                       raise SystemExit("vapor-setup does not match its authenticated size and digest")
                   extracted.add(member_name)
-          if extracted != {expected_setup_member, expected_installer_member, expected_runtime_member}:
-              raise SystemExit("signed Windows archive is missing setup, installer, or libunwind.dll")
-          installer_path = bootstrap_bin / "vapor-installer.exe"
-          installer_shell_path = subprocess.check_output(["cygpath", "-u", str(installer_path)], text=True).strip()
+          if extracted != {expected_setup_member, expected_runtime_member}:
+              raise SystemExit("signed Windows archive is missing vapor-setup.exe or libunwind.dll")
+          setup_path = bootstrap_bin / "vapor-setup.exe"
+          setup_shell_path = subprocess.check_output(["cygpath", "-u", str(setup_path)], text=True).strip()
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write(f"VAPOR_BOOTSTRAP_INSTALLER={installer_shell_path}\n")
+              env.write(f"VAPOR_BOOTSTRAP_SETUP={setup_shell_path}\n")
               env.write(f"VAPOR_BOOTSTRAP_VERSION={version}\n")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"version={version}\n")
           PY
 
-      - name: Install the signed Vapor App Instance from its verified bundle (legacy, disabled)
-        if: false
+      - name: Install the signed Vapor App Instance
         shell: bash
         run: |
           set -euo pipefail
           vapor_root_shell="$(cygpath -u "$RUNNER_TEMP")/vapor-root"
           vapor_root_windows="$(cygpath -w "$vapor_root_shell")"
           mkdir -p "$vapor_root_shell"
-          install_output="$("$VAPOR_BOOTSTRAP_INSTALLER" app install --root "$vapor_root_windows" --bundle "$(cygpath -w "$RUNNER_TEMP/vapor-bootstrap-bundle")" 2>&1)" || {
+          if install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --root "$vapor_root_windows" --channel stable 2>&1)"; then
+            echo 'Installed the signed bootstrap into the explicitly selected runner-local Vapor root.'
+            echo "VAPOR_ROOT=$vapor_root_windows" >> "$GITHUB_ENV"
+            export VAPOR_ROOT="$vapor_root_windows"
+          elif grep -Eiq "(unexpected|unknown) (argument|option).*--root|unrecognized option.*--root" <<<"$install_output"; then
+            echo 'The currently published bootstrap predates explicit-root installation; using its legacy install path for this bootstrap-only step.'
+            install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --channel stable 2>&1)" || {
+              printf '%s\n' "$install_output" >&2
+              exit 1
+            }
+          else
             printf '%s\n' "$install_output" >&2
             exit 1
-          }
+          fi
           printf '%s\n' "$install_output"
           vapor_root_windows="$(VAPOR_INSTALL_OUTPUT="$install_output" python - "$VAPOR_BOOTSTRAP_VERSION" <<'PY'
-          import os
           import re
           import sys
+          import os
+
           version = re.escape(sys.argv[1])
           text = os.environ["VAPOR_INSTALL_OUTPUT"]
           match = re.search(
@@ -272,7 +321,7 @@ jobs:
               re.MULTILINE,
           )
           if match is None:
-              raise SystemExit("installer did not report the expected verified stable App Instance")
+              raise SystemExit("setup did not report the expected verified stable App Instance")
           print(match.group(1))
           PY
           )"
@@ -299,10 +348,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd "$(cygpath -u "$GITHUB_WORKSPACE")/Vapor"
-          vapor_root_shell="$(cygpath -u "$VAPOR_HOME")"
-          role_installer="$(cygpath -u "$VAPOR_RELEASE_INSTALLER")"
-          release_cli="$(cygpath -u "$VAPOR_RELEASE_CLI")"
+          vapor_root_shell="$(cygpath -u "$VAPOR_ROOT")"
+          role_installer="$(cygpath -u "$VAPOR_HOME")/bin/x86_64-pc-windows-gnullvm/vapor-installer.exe"
+          release_cli="$(cygpath -u "$VAPOR_HOME")/bin/x86_64-pc-windows-gnullvm/vapor.exe"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           test -x "$role_installer"
           toolchain_status_exit=0
@@ -429,6 +477,7 @@ jobs:
           else
             "$role_installer" toolchain install
           fi
+          "$role_installer" superworkspace create --app-root "$VAPOR_HOME"
           "$release_cli" --help >/dev/null
 
       - name: Resolve and clone exact source revisions through Vapor
@@ -438,14 +487,22 @@ jobs:
           VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cd "$(cygpath -u "$GITHUB_WORKSPACE")/Vapor"
           # The published bootstrap predates the system-Git-only provider
           # contract and accepts an explicit executable path. Point it at the
           # runner's system Git for this source-acquisition step only; this
           # does not install or package Git.
-          runner_git="$(command -v git)"
-          test -n "$runner_git"
-          export VAPOR_GIT="$(cygpath -w "$runner_git")"
+          runner_git_windows="$(where.exe git.exe 2>/dev/null | tr -d '\r' | sed -n '1p' || true)"
+          if [[ -z "$runner_git_windows" ]]; then
+            echo 'System Git is required, but the Windows runner did not expose git.exe on PATH.' >&2
+            exit 1
+          fi
+          runner_git="$(cygpath -u "$runner_git_windows")"
+          test -x "$runner_git"
+          "$runner_git" --version
+          # Vapor's published Git provider resolves system Git from PATH. The
+          # runner exposes Git to where.exe, but that directory is not always
+          # present in the Git Bash PATH inherited by Vapor.
+          export PATH="$(dirname "$runner_git"):$PATH"
           # Pin the release-preparation API to the Platform revision currently
           # deployed on main. Updating this pin is an explicit release-pipeline
           # change; never resolve a mutable branch during a release build.
@@ -485,8 +542,8 @@ jobs:
           # executable above is the host-installed runner Git, not a Vapor
           # payload. Newer system-Git-only releases discover compatible Git
           # directly from PATH.
-          sources="$HOME/Vapor/sources"
-          mkdir -p "$sources"
+          sources="$(cygpath -u "$VAPOR_ROOT")/sources"
+          if [[ ! -d "$sources" ]]; then echo "Vapor Superworkspace source directory is missing: $sources" >&2; exit 1; fi
           clone_pinned_source() {
             local name="$1" remote="$2" revision="$3"
             local stage="$sources/.${name}.release-bootstrap.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
@@ -517,63 +574,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd "$(cygpath -u "$GITHUB_WORKSPACE")/Vapor"
-          sources="$HOME/Vapor/sources"
-          for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint; do
-            workspace="$sources/Vapor-Client/$name"
-            test -f "$workspace/Cargo.toml"
-            workspace_windows="$(cygpath -w "$workspace")"
-            echo "Vapor-managed locked check: $name"
-            "$VAPOR_RELEASE_CLI" sdk --workspace "$workspace_windows" check
-          done
-
-      - name: Build with Vapor
-        if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          client="$HOME/Vapor/sources/Vapor-Client"
+          client="$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Client"
           cd "$client"
-          # Source cloning records the checkout in the Superworkspace, but it
-          # does not make it Vapor's active source. Select this exact checkout
-          # for the one-shot managed build without changing saved user state.
           client_windows="$(cygpath -w "$client")"
-          VAPOR_DISTRIBUTION_JOB=steam-release-v1 VAPOR_WORKSPACE="$client_windows" "$VAPOR_RELEASE_CLI" root build --release --target x86_64-pc-windows-gnullvm
-      - name: Diagnose Windows ring C header resolution
-        if: ${{ always() && needs.validate-request.outputs.validation != 'workspace-check' }}
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $cargoSource = Join-Path $env:RUNNER_TEMP 'vapor-root\tools\cargo\home\registry\src'
-          $ring = Get-ChildItem -LiteralPath $cargoSource -Directory -ErrorAction SilentlyContinue |
-            ForEach-Object { Join-Path $_.FullName 'ring-0.17.14' } |
-            Where-Object { Test-Path -LiteralPath $_ -PathType Container } |
-            Select-Object -First 1
-          if (-not $ring) { Write-Host "ring crate source not found under $cargoSource"; exit 0 }
-          $header = Join-Path $ring 'include\ring-core\mem.h'
-          Write-Host "ring header exists: $(Test-Path -LiteralPath $header)"
-          $clang = Join-Path $env:RUNNER_TEMP 'vapor-root\tools\llvm-mingw\bin\x86_64-w64-mingw32-clang.exe'
-          if (-not (Test-Path -LiteralPath $clang -PathType Leaf)) { Write-Host "managed clang not found: $clang"; exit 0 }
-          $probe = Join-Path $env:RUNNER_TEMP 'vapor-ring-header-probe.c'
-          [System.IO.File]::WriteAllText($probe, '#include <ring-core/mem.h>' + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
-          $prefix = [string][char]92 + [string][char]92 + '?' + [string][char]92
-          $includePaths = @((Join-Path $ring 'include'), ($prefix + (Join-Path $ring 'include')))
-          foreach ($includePath in $includePaths) {
-            Write-Host "clang include probe: $includePath"
-            & $clang '--target=x86_64-pc-windows-gnu' '-fsyntax-only' '-x' 'c' '-I' $includePath $probe 2>&1
-            Write-Host "clang exit code: $LASTEXITCODE"
-          }
+          VAPOR_WORKSPACE="$client_windows" \
+            "$VAPOR_RELEASE_CLI" script run release-workspace-check
 
-      - name: Stage standalone with Vapor
+      - name: Build and stage through the versioned Vapor task
         if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
         shell: bash
         run: |
           set -euo pipefail
-          client="$HOME/Vapor/sources/Vapor-Client"
+          client="$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Client"
           cd "$client"
+          client_windows="$(cygpath -w "$client")"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
-          "$VAPOR_RELEASE_CLI" root stage-standalone --target x86_64-pc-windows-gnullvm | tee "$runner_temp/vapor-stage.log"
+          # Keep the exact staged source active for this build without changing
+          # the saved Superworkspace selection.
+          VAPOR_WORKSPACE="$client_windows" \
+            "$VAPOR_RELEASE_CLI" script run release-build-windows \
+            | tee "$runner_temp/vapor-stage.log"
           python - "$runner_temp/vapor-stage.log" "$GITHUB_ENV" <<'PY'
           import re
           import sys
@@ -602,7 +622,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          client="$HOME/Vapor/sources/Vapor-Client"
+          client="$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Client"
           context="$(cygpath -u "$RUNNER_TEMP")/vapor-package-context"
           stage_root="$(cygpath -u "$VAPOR_STAGED_ROOT")"
           python "$client/release/verify-standalone-setup.py" \
@@ -611,7 +631,7 @@ jobs:
           cp -R "$stage_root/." "$context/staged-app/"
           cp "$client/Standalone-App.vapor.toml" "$context/repo/Standalone-App.vapor.toml"
           cp "$client/release/"* "$context/repo/release/"
-          cp "$HOME/Vapor/sources/Vapor-Platform-Server/deploy/scripts/prepare-vapor-release-bundle.sh" \
+          cp "$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Platform-Server/deploy/scripts/prepare-vapor-release-bundle.sh" \
             "$context/platform/deploy/scripts/prepare-vapor-release-bundle.sh"
 
       - name: Launch standalone setup without a runtime sidecar
@@ -662,16 +682,17 @@ jobs:
 
   linux-native-build:
     name: Native Linux Vapor build and stage
+    if: ${{ needs.validate-request.outputs.validation != 'validate-candidate' && needs.validate-request.outputs.validation != 'publish-candidate' }}
     needs: validate-request
     uses: ./.github/workflows/vapor-local-build.yml
     with:
-      target_os: current
+      target_os: linux
       validation: ${{ needs.validate-request.outputs.validation == 'workspace-check' && 'workspace-check' || 'candidate' }}
       source_revision: ${{ github.sha }}
 
   package-candidate:
     name: Package and validate standalone Vapor
-    if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
+    if: ${{ needs.validate-request.outputs.validation == 'candidate' }}
     needs: [validate-request, build-stage, linux-native-build]
     runs-on: ubuntu-22.04
     outputs:
@@ -691,10 +712,10 @@ jobs:
       - name: Download the same-run native Linux stage
         uses: actions/download-artifact@v8
         with:
-          name: vapor-stage-current-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: vapor-stage-linux-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/vapor-linux-stage
 
-      - name: Verify and combine native target stages
+      - name: Verify the independent native Linux and Windows stages
         shell: bash
         env:
           WINDOWS_VERSION: ${{ needs.build-stage.outputs.version }}
@@ -708,23 +729,24 @@ jobs:
           windows_target='x86_64-pc-windows-gnullvm'
           test -d "$windows_stage/bin/$windows_target"
           test -d "$linux_stage/bin/$linux_target"
+          test -f "$windows_stage/bin/vapor-launch.cmd"
+          test -f "$linux_stage/bin/vapor-launch.sh"
           if [[ -d "$windows_stage/bin/$linux_target" ]]; then
             echo 'Windows build unexpectedly contains a Linux target; refusing duplicate-target packaging.' >&2
             exit 1
           fi
-          cp -a "$linux_stage/bin/$linux_target" "$windows_stage/bin/"
-          test -f "$linux_stage/bin/vapor-launch.sh" || { echo "Native Linux stage is missing vapor-launch.sh" >&2; exit 1; }
-          cp -a "$linux_stage/bin/vapor-launch.sh" "$windows_stage/bin/" && chmod a+x "$windows_stage/bin/vapor-launch.sh"
-          test -x "$windows_stage/bin/vapor-launch.sh" || { echo "Combined stage is missing executable vapor-launch.sh" >&2; exit 1; }
-          test -d "$windows_stage/bin/$linux_target"
-          echo 'Combined same-run native Linux and Windows build outputs.'
+          if [[ -d "$linux_stage/bin/$windows_target" ]]; then
+            echo 'Linux build unexpectedly contains a Windows target; refusing duplicate-target packaging.' >&2
+            exit 1
+          fi
+          echo 'Both native target stages and their matching launchers are present.'
 
       - name: Launch standalone Linux setup without a runtime sidecar
         shell: bash
         run: |
           set -euo pipefail
-          stage="$RUNNER_TEMP/vapor-package-context/staged-app"
-          source="$stage/bin/x86_64-unknown-linux-gnu/vapor-setup"
+          linux_stage="$RUNNER_TEMP/vapor-linux-stage"
+          source="$linux_stage/bin/x86_64-unknown-linux-gnu/vapor-setup"
           test -f "$source" || { echo "Staged vapor-setup is missing: $source" >&2; exit 1; }
           smoke_directory="$RUNNER_TEMP/vapor-setup-no-sidecar"
           home="$RUNNER_TEMP/vapor-setup-smoke-home"
@@ -747,6 +769,15 @@ jobs:
           )
           echo 'Standalone Linux vapor-setup started from a sidecar-free directory with only OS tool paths.'
 
+      - name: Verify the Linux release ABI baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          client="$RUNNER_TEMP/vapor-package-context/repo"
+          linux_stage="$RUNNER_TEMP/vapor-linux-stage"
+          python "$client/release/verify-linux-glibc-baseline.py" \
+            "$linux_stage" "$client/release/target-policy.toml"
+
       - name: Package and verify both platforms
         id: package
         shell: bash
@@ -757,21 +788,36 @@ jobs:
           set -euo pipefail
           context="$RUNNER_TEMP/vapor-package-context"
           client="$context/repo"
-          stage="$context/staged-app"
+          windows_stage="$context/staged-app"
+          linux_stage="$RUNNER_TEMP/vapor-linux-stage"
           platform="$context/platform"
           openssh="$RUNNER_TEMP/vapor-managed-openssh"
+          # Vapor owns archive assembly; ABI checks, signing, native verification,
+          # and publication stay explicit separate release boundaries.
           mkdir -p "$openssh/linux" "$openssh/windows"
           sudo apt-get update
           sudo apt-get install --yes build-essential libssl-dev
           python "$client/release/package-managed-openssh.py" --platform linux-x86_64 --output-dir "$openssh/linux"
           python "$client/release/package-managed-openssh.py" --platform windows-x86_64 --output-dir "$openssh/windows"
-          find "$stage/bin/x86_64-unknown-linux-gnu" -type f -exec chmod a+x {} +
-          chmod a+x "$stage/bin/vapor-launch.sh"
           version="$(bash "$client/release/pre-alpha-version.sh" "$WINDOWS_BOOTSTRAP_VERSION" "$LINUX_BOOTSTRAP_VERSION")"
           linux_archive="$RUNNER_TEMP/vapor-linux.tar.gz"
           windows_archive="$RUNNER_TEMP/vapor-windows.tar.gz"
-          bash "$client/release/package-vapor-standalone-archive.sh" "$stage" linux-x86_64 "$version" "$linux_archive"
-          bash "$client/release/package-vapor-standalone-archive.sh" "$stage" windows-x86_64 "$version" "$windows_archive"
+          linux_vapor="$linux_stage/bin/x86_64-unknown-linux-gnu/vapor"
+          # Actions artifacts do not guarantee Unix executable mode survives download.
+          chmod a+x "$linux_vapor"
+          test -x "$linux_vapor"
+          "$linux_vapor" root package-standalone \
+            --source-root "$client" \
+            --stage-root "$linux_stage" \
+            --platform linux-x86_64 \
+            --version "$version" \
+            --output "$linux_archive"
+          "$linux_vapor" root package-standalone \
+            --source-root "$client" \
+            --stage-root "$windows_stage" \
+            --platform windows-x86_64 \
+            --version "$version" \
+            --output "$windows_archive"
           candidate="$RUNNER_TEMP/vapor-release-candidate"
           mkdir -p "$candidate"
           cp "$linux_archive" "$candidate/vapor-linux.tar.gz"
@@ -800,22 +846,53 @@ jobs:
 
   sign-candidate:
     name: Sign immutable candidate bundles for native install gates
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' }}
-    needs: [validate-request, package-candidate]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'validate-candidate' }}
+    needs: [validate-request, verify-candidate]
     runs-on: ubuntu-22.04
     environment: vapor-stable-release
+    outputs:
+      artifact_id: ${{ steps.signed-upload.outputs.artifact-id }}
     steps:
-      - name: Download this run's unsigned candidate inputs
+      - name: Check out trusted helpers from the dispatched main revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+
+      - name: Check out trusted signing code from Platform main
+        uses: actions/checkout@v6
+        with:
+          repository: GHF-Studios/Vapor-Platform-Server
+          ref: main
+          path: trusted-platform
+          persist-credentials: false
+
+      - name: Select Python for trusted release packaging
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Prepare managed OpenSSH assets with trusted packaging code
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes build-essential libssl-dev
+          python trusted/release/package-managed-openssh.py --platform linux-x86_64 --output-dir "$RUNNER_TEMP/vapor-managed-openssh/linux"
+          python trusted/release/package-managed-openssh.py --platform windows-x86_64 --output-dir "$RUNNER_TEMP/vapor-managed-openssh/windows"
+
+      - name: Download this run's verified unsigned candidate
         uses: actions/download-artifact@v8
         with:
-          name: vapor-standalone-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.verify-candidate.outputs.artifact_id }}
           path: ${{ runner.temp }}/vapor-release-candidate
 
       - name: Sign both immutable bundles without publisher credentials
         shell: bash
         env:
           VAPOR_RELEASE_SIGNING_KEY_B64: ${{ secrets.VAPOR_RELEASE_SIGNING_KEY_B64 }}
-          VAPOR_RELEASE_VERSION: ${{ needs.package-candidate.outputs.version }}
+          VAPOR_RELEASE_VERSION: ${{ needs.verify-candidate.outputs.version }}
         run: |
           set -euo pipefail
           test -n "$VAPOR_RELEASE_SIGNING_KEY_B64" || { echo 'Missing environment secret VAPOR_RELEASE_SIGNING_KEY_B64' >&2; exit 1; }
@@ -824,34 +901,42 @@ jobs:
           printf '%s' "$VAPOR_RELEASE_SIGNING_KEY_B64" | base64 --decode > "$key"
           chmod 600 "$key"
           candidate="$RUNNER_TEMP/vapor-release-candidate"
-          prep="$candidate/prepare-vapor-release-bundle.sh"
-          verifier="$candidate/verify_signed_candidate_setup_install.py"
+          prep="$GITHUB_WORKSPACE/trusted-platform/deploy/scripts/prepare-vapor-release-bundle.sh"
+          openssh="$RUNNER_TEMP/vapor-managed-openssh"
+          trap 'rm -f "$key"' EXIT
           test -f "$candidate/vapor-linux.tar.gz"
           test -f "$candidate/vapor-windows.tar.gz"
           test -f "$prep"
-          test -f "$verifier"
           output="$RUNNER_TEMP/vapor-signed-candidate"
           mkdir -p "$output"
-          cp "$verifier" "$output/verify_signed_candidate_setup_install.py"
-          bash "$prep" "$candidate/vapor-linux.tar.gz" "$VAPOR_RELEASE_VERSION" stable linux-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$output/linux" 'https://vapor.ghf-studios.site/docs/' '' '' '' '' 10.6p2 "$candidate/linux-openssh.tar.gz" "$candidate/linux-openssh-source.tar.gz" "$candidate/linux-openssh-notices.tar.gz"
-          bash "$prep" "$candidate/vapor-windows.tar.gz" "$VAPOR_RELEASE_VERSION" stable windows-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$output/windows" 'https://vapor.ghf-studios.site/docs/' '' '' '' '' 10.4.0.0p1-Preview "$candidate/windows-openssh.tar.gz" "$candidate/windows-openssh-source.tar.gz" "$candidate/windows-openssh-notices.tar.gz"
+          bash "$prep" "$candidate/vapor-linux.tar.gz" "$VAPOR_RELEASE_VERSION" stable linux-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$output/linux" 'https://vapor.ghf-studios.site/docs/' 10.6p2 "$openssh/linux/openssh.tar.gz" "$openssh/linux/openssh-source.tar.gz" "$openssh/linux/openssh-notices.tar.gz"
+          bash "$prep" "$candidate/vapor-windows.tar.gz" "$VAPOR_RELEASE_VERSION" stable windows-x86_64 0.5.0 vapor-release-2026-11-24 "$key" "$output/windows" 'https://vapor.ghf-studios.site/docs/' 10.4.0.0p1-Preview "$openssh/windows/openssh.tar.gz" "$openssh/windows/openssh-source.tar.gz" "$openssh/windows/openssh-notices.tar.gz"
+          cp "$candidate/candidate.json" "$output/candidate.json"
           rm -f "$key"
 
       - name: Upload immutable signed candidate bundles
+        id: signed-upload
         uses: actions/upload-artifact@v7
         with:
-          name: vapor-signed-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          name: vapor-validated-candidate-${{ needs.verify-candidate.outputs.candidate_id }}
           path: ${{ runner.temp }}/vapor-signed-candidate/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
           compression-level: 0
 
   linux-candidate-lifecycle:
     name: Native Linux signed-candidate install lifecycle
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' }}
-    needs: [validate-request, sign-candidate, package-candidate]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'validate-candidate' }}
+    needs: [validate-request, sign-candidate, verify-candidate]
     runs-on: ubuntu-22.04
     steps:
+      - name: Check out trusted helpers from the dispatched main revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+
       - name: Select Python for candidate verification
         uses: actions/setup-python@v7
         with:
@@ -860,16 +945,16 @@ jobs:
       - name: Download exact signed Linux candidate
         uses: actions/download-artifact@v8
         with:
-          name: vapor-signed-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.sign-candidate.outputs.artifact_id }}
           path: ${{ runner.temp }}/vapor-signed-candidate
 
       - name: Install, repeat, repair, and uninstall the signed candidate
         shell: bash
         env:
-          VAPOR_RELEASE_VERSION: ${{ needs.package-candidate.outputs.version }}
+          VAPOR_RELEASE_VERSION: ${{ needs.verify-candidate.outputs.version }}
         run: |
           set -euo pipefail
-          python "$RUNNER_TEMP/vapor-signed-candidate/verify_signed_candidate_setup_install.py" \
+          python trusted/release/verify_signed_candidate_setup_install.py \
             --version "$VAPOR_RELEASE_VERSION" \
             --platform linux-x86_64 \
             --bundle "$RUNNER_TEMP/vapor-signed-candidate/linux/releases/$VAPOR_RELEASE_VERSION/linux-x86_64" \
@@ -877,10 +962,17 @@ jobs:
 
   windows-candidate-lifecycle:
     name: Native Windows signed-candidate install lifecycle
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' }}
-    needs: [validate-request, sign-candidate, package-candidate]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'validate-candidate' }}
+    needs: [validate-request, sign-candidate, verify-candidate]
     runs-on: windows-2022
     steps:
+      - name: Check out trusted helpers from the dispatched main revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+
       - name: Select Python for candidate verification
         uses: actions/setup-python@v7
         with:
@@ -889,17 +981,17 @@ jobs:
       - name: Download exact signed Windows candidate
         uses: actions/download-artifact@v8
         with:
-          name: vapor-signed-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.sign-candidate.outputs.artifact_id }}
           path: ${{ runner.temp }}\vapor-signed-candidate
 
       - name: Install, repeat, repair, and uninstall the signed candidate
         shell: bash
         env:
-          VAPOR_RELEASE_VERSION: ${{ needs.package-candidate.outputs.version }}
+          VAPOR_RELEASE_VERSION: ${{ needs.verify-candidate.outputs.version }}
         run: |
           set -euo pipefail
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
-          python "$runner_temp/vapor-signed-candidate/verify_signed_candidate_setup_install.py" \
+          python trusted/release/verify_signed_candidate_setup_install.py \
             --version "$VAPOR_RELEASE_VERSION" \
             --platform windows-x86_64 \
             --bundle "$runner_temp/vapor-signed-candidate/windows/releases/$VAPOR_RELEASE_VERSION/windows-x86_64" \
@@ -907,47 +999,95 @@ jobs:
 
   windows-setup-smoke:
     name: Post-publication detached Windows setup install smoke
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' && needs.publish.result == 'success' }}
-    needs: [validate-request, publish, package-candidate]
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish-candidate' && needs.publish.result == 'success' }}
+    needs: [validate-request, publish]
     runs-on: windows-2022
     steps:
+      - name: Check out trusted helpers from the dispatched main revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+
       - name: Set up Python for signed bootstrap verification
         uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
-      - name: Download the verifier from this run's candidate
-        uses: actions/download-artifact@v8
-        with:
-          name: vapor-standalone-candidate-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}\vapor-release-candidate
-
       - name: "Post-publication smoke: install from the signed setup executable only"
         shell: pwsh
         env:
-          VAPOR_RELEASE_VERSION: ${{ needs.package-candidate.outputs.version }}
+          VAPOR_RELEASE_VERSION: ${{ needs.publish.outputs.version }}
         run: |
           $bootstrap = Join-Path $env:RUNNER_TEMP 'vapor-detached-setup'
           $setup = Join-Path $bootstrap 'vapor-setup.exe'
           $smoke = Join-Path $env:RUNNER_TEMP 'vapor-windows-setup-smoke'
           New-Item -ItemType Directory -Path $bootstrap | Out-Null
-          $verifier = Join-Path $env:RUNNER_TEMP 'vapor-release-candidate\verify_published_windows_setup_install.py'
+          $verifier = Join-Path $env:GITHUB_WORKSPACE 'trusted\release\verify_published_windows_setup_install.py'
           python $verifier --version $env:VAPOR_RELEASE_VERSION --output $setup --smoke-root $smoke
 
   publish:
-    name: Publish standalone Vapor after signed native lifecycle gates
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' && needs.sign-candidate.result == 'success' && needs.linux-candidate-lifecycle.result == 'success' && needs.windows-candidate-lifecycle.result == 'success' }}
-    needs: [validate-request, package-candidate, sign-candidate, linux-candidate-lifecycle, windows-candidate-lifecycle]
+    name: Publish a previously validated signed Vapor candidate
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish-candidate' }}
+    needs: [validate-request]
     runs-on: ubuntu-22.04
     environment: vapor-stable-release
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.verified.outputs.version }}
     steps:
-      - name: Download the exact candidate already installed by both native gates
+      - name: Check out trusted verification code from main
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+
+      - name: Select Python for prior-run verification
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Verify the prior workflow run and locate its exact candidate artifact
+        id: validation-run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
+          CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+        run: |
+          set -euo pipefail
+          python trusted/release/verify_vapor_validation_run.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --run-id "$VALIDATION_RUN_ID" \
+            --candidate-tag "$CANDIDATE_TAG" \
+            --workflow-path '.github/workflows/vapor-stable-release.yml' \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Download the retained artifact from that exact validation run
         uses: actions/download-artifact@v8
         with:
-          name: vapor-signed-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.validation-run.outputs.artifact_name }}
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/vapor-signed-candidate
 
-      - name: Publish the signed bundles verified by both native gates
+      - name: Verify candidate provenance, both signatures, and archive hashes
+        id: verified
+        shell: bash
+        env:
+          CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+        run: |
+          set -euo pipefail
+          python trusted/release/verify_vapor_publish_candidate.py \
+            --directory "$RUNNER_TEMP/vapor-signed-candidate" \
+            --candidate-tag "$CANDIDATE_TAG" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Publish the exact signed bundles validated by both native gates
         shell: bash
         env:
           VAPOR_RELEASE_SSH_HOST: ${{ vars.VAPOR_RELEASE_SSH_HOST }}
@@ -976,7 +1116,7 @@ jobs:
 
   retire-temporary-role-bootstrap:
     name: Retire the temporary role bootstrap after stable publication
-    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish' && needs.publish.result == 'success' }}
+    if: ${{ github.ref == 'refs/heads/main' && needs.validate-request.outputs.validation == 'publish-candidate' && needs.publish.result == 'success' }}
     needs: [validate-request, publish, windows-setup-smoke]
     runs-on: ubuntu-22.04
     permissions:
@@ -1004,7 +1144,7 @@ jobs:
               status="$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' -X DELETE "${headers[@]}" "$api/releases/$release_id")"
               [[ "$status" == '204' ]] || { echo "Could not delete temporary bootstrap release $tag (HTTP $status)." >&2; exit 1; }
             fi
-            ref_json="$RUNNER_TEMP/temporary-role-bootstrap-ref-$tag.json"; status="$(curl -sS --retry 3 --retry-all-errors -o "$ref_json" -w '%{http_code}' "${headers[@]}" "$api/git/ref/tags/$tag")"; if [[ "$status" == '200' ]]; then status="$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' -X DELETE "${headers[@]}" "$api/git/refs/tags/$tag")"; if [[ "$status" == '422' ]]; then status="$(curl -sS --retry 3 --retry-all-errors -o "$ref_json" -w '%{http_code}' "${headers[@]}" "$api/git/ref/tags/$tag")"; [[ "$status" == '404' ]] || status=422; fi; elif [[ "$status" == '404' ]]; then echo "Temporary bootstrap tag $tag is already absent."; else echo "Could not inspect temporary bootstrap tag $tag (HTTP $status)." >&2; exit 1; fi
+            status="$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' -X DELETE "${headers[@]}" "$api/git/refs/tags/$tag")"
             [[ "$status" == '204' || "$status" == '404' ]] || { echo "Could not delete temporary bootstrap tag $tag (HTTP $status)." >&2; exit 1; }
           done
           echo 'Temporary role bootstrap releases and tags retired after stable publication.'

@@ -1,5 +1,11 @@
 # Vapor Developer Setup Recovery Implementation Plan
 
+> **Historical plan; runner phase superseded 2026-12-06:** The optional local
+> Actions runner phase and related teardown work below describe an earlier
+> proposal. The listener and registration lifecycle are retired. Keep the
+> separate setup, repair, and recovery work; local builds start directly from
+> Vapor and GitHub Actions remains hosted-only.
+
 **Design:** `docs/superpowers/specs/2026-12-04-vapor-developer-setup-recovery-design.md`
 **Foreground owner:** existing `standalone-vapor-runtime` workstream.
 **Branch/state:** continue in the existing dirty checkout; preserve every
@@ -43,7 +49,7 @@ historical evidence, not current blockers or instructions.
   before touching source paths.
 - Vapor-managed Linux format and full Vapor workspace tests pass for Core;
   Vapor-CLI format and workspace tests pass (29 CLI tests). No clean build,
-  data movement/deletion, runner registration, publish, or deploy occurred.
+  data movement/deletion, publish, or deploy occurred.
 - Restore implementation now exists, but end-to-end restore remains
   unverified until the system-Git prerequisite and Developer tools reconcile
   successfully on a disposable target.
@@ -72,14 +78,11 @@ conflicts with verified current state.
   tests. GUI still establishes the user PATH/integration before invoking the
   shared Core Developer reconciler.
 - Vapor-managed `fmt` and `test` for Vapor-Installer passed after the change;
-  the setup and teardown ordering tests passed. Developer teardown now calls
-  the installed Vapor CLI to disable the local Actions runner before removing
-  Vapor-managed Rust/Cargo/toolchain paths. Git is host-owned and is never
-  removed. It preserves the runner registration and
-  payload for re-enable; if Actions state exists but the CLI is unavailable or
-  shutdown fails, tool removal stops instead of leaving a live runner behind.
-  No clean or release build ran. No runner was authorized/registered and
-  nothing was published/deployed.
+  the setup and teardown ordering tests passed. The teardown behavior described
+  in this historical checkpoint included a stop hook for the now-retired
+  self-hosted runner proposal; it is not a current setup or teardown
+  requirement. Git is host-owned and is never removed. No clean or release
+  build ran; nothing was published/deployed.
 - RustRover integration is now included in the Developer setup lifecycle:
   setup reconciles Superworkspace project files after the managed toolchain is
   ready, and cloning into a Developer Superworkspace refreshes the same files.
@@ -92,13 +95,12 @@ conflicts with verified current state.
   clones only missing roots through Vapor's system-Git provider at exact
   commits, initializes and
   verifies submodules, registers source state, then reconciles RustRover project
-  files. Existing checkout paths are preserved without reset. Credentials and
-  runner registration remain host-specific. Core and CLI test suites pass
+  files. Existing checkout paths are preserved without reset. Credentials
+  remain host-specific. Core and CLI test suites pass
   through Vapor. A successful end-to-end restore was not run on this
   installation; Windows-native restore remains unverified.
-- Read-only reviews confirmed that the local workflow is Linux-only (Bash,
-  Linux labels/paths); Windows runner payload/lifecycle code exists but lacks
-  native validation and a Windows dispatch adapter. The restore contract is
+- Read-only reviews confirmed that the then-current local workflow was Linux-only
+  (Bash, Linux labels/paths). The restore contract is
   implemented but lacks an end-to-end run. Git is a host prerequisite
   discovered by Vapor; no Git payload, builder, or MinGit inventory is part of
   the current setup. Tracy readiness was also incomplete at this historical
@@ -109,27 +111,26 @@ conflicts with verified current state.
   The hosted workflow's native smoke jobs currently check only sidecar-free
   `--help` startup, not full setup/runtime parity.
 
-**Next dependency order:** (1) resolve Tracy readiness through its existing
-Vapor-owned provider; (2) make recovery-profile limitations explicit and
-capture the actual Windows roots before changing defaults; (3) prove the Linux
-runner install/enable/disable/remove lifecycle; (4) implement a native Windows
-workflow adapter against that inventory; (5) execute native setup/runner gates
-on Linux and Windows; (6) only then prepare a paired-platform candidate. Keep
-existing incremental outputs. Windows inventory/native checks require the
-user's Windows instance; until then do not claim parity or change its defaults.
+**Next dependency order at this historical checkpoint:** (1) resolve Tracy
+readiness through its existing Vapor-owned provider; (2) make recovery-profile
+limitations explicit and capture the actual Windows roots before changing
+defaults; (3) execute native setup gates on Linux and Windows; (4) only then
+prepare a paired-platform candidate. Keep existing incremental outputs.
+Windows inventory/native checks require the user's Windows instance; until
+then do not claim parity or change its defaults.
 
 ## Explicit lifecycle acceptance — 2026-12-04
 
 One sub-goal is to consolidate the currently split install/repair/role-change/
 uninstall shenanigans into one coherent Vapor setup experience. The user should
-not have to understand which subtool owns a particular step. GUI, CLI, bootstrap
-installer, and runner controls must enter the same shared lifecycle services
+not have to understand which subtool owns a particular step. GUI, CLI, and
+bootstrap installer controls must enter the same shared lifecycle services
 and display the same canonical setup state. The visible flow must cover:
 
 1. Install Vapor as a Player.
 2. Repair the current role without losing authored source or unrelated data.
-3. Promote to or demote from Developer, reconciling dependent tools and the
-   optional local runner in dependency order.
+3. Promote to or demote from Developer, reconciling dependent tools in
+   dependency order.
 4. Uninstall Vapor while clearly distinguishing removal of the app, removal of
    managed tools/state, and the explicitly requested total user-data wipe.
 
@@ -166,9 +167,10 @@ and complete fresh-install parity remain open.
 - Keep existing caches and incremental outputs. No clean commands.
 - Do not move/delete user data during implementation. Path changes affect new
   resolution and discovery only until a separate reviewed migration exists.
-- Do not authorize/register a GitHub runner or publish/deploy merely to make a
-  local test pass. Candidate publication is allowed only after applicable
-  native platform gates and the one-clean-build budget are satisfied.
+- The self-hosted runner proposal is retired; do not reintroduce runner
+  registration or remote-to-local job dispatch. Candidate publication is
+  allowed only after applicable native platform gates and the
+  one-clean-build budget are satisfied.
 - Work is one integrated lifecycle with explicit component ownership; UI and
   CLI are entrypoints into shared Installer/Core services.
 
@@ -186,7 +188,7 @@ Unified setup/repair   Reproducible setup profile
         │                 │
         └────────┬────────┘
                  ▼
-Runner lifecycle integrated as optional Developer capability
+Local work starts directly from Vapor; hosted Actions never dispatch to a developer machine
                  │
                  ▼
 Native Linux + Windows acceptance and gated release candidate
@@ -201,7 +203,7 @@ Native Linux + Windows acceptance and gated release candidate
   workstream record. Keep the existing plan as a component plan; distinguish
   implemented source from unvalidated behavior.
 - [x] Read-only architecture reviews completed for path authority, setup and
-  recovery, repository inventory, runner lifecycle, and release validation.
+  recovery, repository inventory, and release validation.
 - [x] Confirmed the historical root mismatch and recorded the current policy:
   Linux sources remain in `~/Vapor/sources`, managed data remains in
   `~/.local/share/vapor`, and the distinct small `~/Vapor/user-data` tree is
@@ -247,7 +249,7 @@ Baseline captured 2026-12-04:
   this comparison. The default may currently resolve to `%LOCALAPPDATA%`, but
   implementation presence is not owner approval or native install proof.
 - [x] Update standalone launchers, generated toolchain environments, Installer,
-  Core, command wrappers, and runner/workflow paths to consume the same
+  Core, command wrappers, and workflow paths to consume the same
   resolver rather than embedding defaults.
 - [x] Add inexpensive resolver/unit coverage for Linux XDG defaults, Windows
   Local/Roaming paths, overrides, and path ownership boundaries.
@@ -292,12 +294,11 @@ callers without silently changing existing roots.
   and installed Studio/CLI repair through this operation. Preserve thin
   entrypoints and remove duplicated setup behavior only where the shared call
   replaces it.
-- [ ] Keep Player setup independent of Developer-only Git, compilers, Cargo
-  snapshots, and the Actions runner.
+- [ ] Keep Player setup independent of Developer-only Git, compilers, and Cargo
+  snapshots.
 - [x] Add non-destructive inventory and portable profile export for committed
   root/submodule pins, role/capability flags, provider versions, and non-secret
-  state. Reauthorization/runner registration is represented as host-specific
-  follow-up.
+  state. Credentials are represented as host-specific follow-up.
 - [x] Implement validated profile restore into missing source paths at exact
   commits through Vapor's system-Git provider. Preserve existing source trees and dirty
   files; restore Developer tools and RustRover through shared setup/repair.
@@ -330,7 +331,6 @@ Entry-point audit makes the intended boundary concrete:
 | Installed `vapor-installer` GUI | Player setup, broad repair, and role controls | Thin UI over the same Core setup/repair/role operations used by CLI |
 | Installed `vapor-installer` CLI | `install`, `dev-env install/uninstall`, role promotion/demotion, and toolchain setup | Make scope explicit and route through shared Core lifecycle; Player setup remains independent of Developer tools |
 | Vapor shell | Source/build workflows and setup inspect/export | Keep recovery export read-only and use shared provider readiness |
-| `vapor actions` CLI | Optional local runner authorization/install/enable/disable/remove | Show the optional capability in setup status/UI; runner registration is never required for Developer readiness |
 
 Read-only review found GUI and CLI role changes currently use different
 service layers. The GUI role readiness summary also omits Git and SteamCMD,
@@ -339,40 +339,22 @@ retains Developer tools, while `dev-env uninstall` removes them; preserve this
 distinction but label both operations so users can predict whether tools are
 kept. Do not combine standalone app acquisition with Developer tool setup.
 
-## Phase 3 — Integrate the optional local Actions runner
+## Retired Actions runner proposal — 2026-12-06
 
-- [x] Reconcile dirty runner implementation with the reviewed lifecycle; keep
-  official payload pins/checksums and guarded extraction/activation.
-- [x] Require Developer readiness before enable/register; make registration
-  and enable separate, observable states.
-- [ ] Integrate disable/remove with Developer repair/teardown so an enabled
-  runner cannot accept work with removed prerequisites. Preserve sources,
-  Cargo outputs, and other Developer tools when removing the bridge.
-- [x] Make local status and disable/removal succeed when the runner task/service
-  is absent, GitHub is unreachable, or authorization has expired; report remote
-  deregistration failures separately from local teardown.
-- [ ] Resolve checkout and artifact/output roots through the path resolver;
-  remove hard-coded `~/Vapor/user-data` assumptions. Support Linux and Windows
-  local dispatch. Preserve current/other/both target choice and fail closed
-  when the selected execution platform is unavailable.
-- [ ] Reconcile workflow/docs to ensure GitHub Actions only signals, schedules,
-  and reports; the build path stays inside Vapor and reuses an existing
-  Developer install without per-job bootstrap.
-- [ ] Do not register an actual machine until local lifecycle checks pass and
-  the owner explicitly requests/authorizes the per-host enrollment.
-
-**Exit:** optional runner can be independently installed, enabled, disabled,
-recovered, and removed on both OSes with Vapor-managed operations.
+The self-hosted listener, GitHub registration flow, `vapor actions` lifecycle,
+and remote-to-local dispatch were retired. They are not setup, repair, role
+transition, teardown, or validation requirements. Local work starts directly
+from Vapor; hosted Actions remain hosted-only.
 
 ## Phase 4 — Validation and candidate handoff
 
-- [x] Run incremental Vapor-managed path/provider/runner and setup-profile CLI
+- [x] Run incremental Vapor-managed path/provider and setup-profile CLI
   checks and tests; serialize builds to protect the shared target cache.
 - [ ] Keep the one-clean-build-per-OS/profile budget. Reuse existing Linux
   incremental state; a clean build requires a documented reason and remaining
   budget. Treat Windows separately and do not duplicate a clean profile run.
-- [ ] Run native Linux setup/repair/Developer/runner checks; run equivalent
-  native Windows checks on the user's Windows system or a native runner.
+- [ ] Run native Linux setup/repair/Developer checks; run equivalent native
+  Windows checks on the user's Windows system or a native hosted runner.
 - [ ] Validate both release payloads on their own OS before signing or
   publication. Cross-compilation is build evidence only.
 - [ ] Produce a candidate release only when native gates pass; otherwise hand
@@ -398,13 +380,12 @@ that meets parity gates without repeated clean CI builds.
   offline Cargo, after which check, tests, and an incremental development build
   passed. The CLI profile inspect/export parser tests passed.
 - No `clean` operation ran. No release was built or published. The installed
-  `.1.1` environment cannot exercise the new CLI path in a fresh installation;
-  native Windows tests and full repair/runner teardown remain outstanding.
-- Independent review found that Developer teardown does not yet disable an
-  enabled runner, Windows local-build dispatch is absent, Linux runner
-  autostart may depend on an interactive session, and Windows absolute-path
-  override validation differs between Rust and generated CMD scripts. Track
-  these explicitly before claiming lifecycle or cross-platform parity.
+  `.1.1` environment could not exercise the new CLI path in a fresh
+  installation; native Windows tests and full repair validation remained
+  outstanding.
+- Independent review identified Windows absolute-path override differences
+  between Rust and generated CMD scripts. These were tracked before claiming
+  lifecycle or cross-platform parity.
 - Disk has 50 GiB free after managed checks/tests; all prior targets, caches,
   output trees, user data, and authored changes remain in place.
 
@@ -414,18 +395,22 @@ that meets parity gates without repeated clean CI builds.
   applying their existing absolute-path guard. The complete Vapor workspace
   test pass is green, including the regression contract test; formatting is
   green. This proves script-source consistency on Linux, not native CMD
-  execution. The Linux runner still has approximately 49 GiB free; no cache or
+  execution. The Linux filesystem still has approximately 49 GiB free; no cache or
   target directory was deleted and no clean build was run.
 
 ## Parallel implementation boundaries
 
-The path resolver, recovery profile/inventory, and runner hardening are separate
+The path resolver and recovery profile/inventory are separate
 file claims within this one workstream. They must not edit each other's owned
 files. Only the integrator runs builds/tests, serially, through Vapor so the
 existing Cargo target cache is not contended. Subagent reviews are read-only;
 all changes remain in the existing dirty checkout and its existing submodules.
 
 ## Historical checkpoints — superseded by the current ownership update
+
+Runner, registration, service/task, and local-dispatch descriptions in these
+dated checkpoints record the retired proposal only. They are not current
+capabilities, implementation instructions, or outstanding requirements.
 
 ## Latest recovery checkpoint — 2026-12-04
 
@@ -472,14 +457,8 @@ all changes remain in the existing dirty checkout and its existing submodules.
   old machine state and are not accepted as current evidence. The Windows
   resolver remains provisional until a live, secret-free Windows setup export
   and storage inventory are reviewed.
-- The local Actions runner lifecycle is installed in source, but the workflow
-  currently routes local builds only to Linux labels and Linux shell steps.
-  Windows runner registration alone therefore does not make the workflow
-  usable on Windows. The workflow needs host-OS-aware dispatch while preserving
-  its independent `current` / `other` / `both` build-target selector.
 - Current remaining blockers: licensed/distributable Git payloads for both
   host OSes; complete Tracy acquisition; native Windows setup/runtime proof;
-  Windows local-runner workflow support; runner teardown integration; and
   both-platform acceptance before any release publication.
 
 ## Shared setup lifecycle checkpoint — 2026-12-04, latest
@@ -499,13 +478,9 @@ all changes remain in the existing dirty checkout and its existing submodules.
   Vapor workspace tests passed after the change. Installer workspace tests
   passed, including the shared repair-path code. Formatting passed through
   Vapor. Builds used existing incremental targets; no clean build was run.
-- A read-only audit confirms current Actions local-build workflow remains
-  Linux-only despite the runner payload supporting both Linux and Windows.
-  Supporting Windows requires a host-OS selector plus Windows-native source
-  acquisition and task orchestration; changing `runs-on` alone is not enough.
-  The current workflow hard-codes Bash, XDG paths, Linux executable names,
-  and Linux-relative target choices. No runner registration or release was
-  performed.
+- At this historical checkpoint the Actions workflow was hosted on Linux and
+  hard-coded Bash, XDG paths, and Linux executable names. This is not a request
+  to add local dispatch; local work starts directly from Vapor.
 - Windows inventory command compatibility: the source-tree
   `vapor setup inspect/export` addition is not in the currently committed or
   proven installed release. Do not instruct the owner to run it from their
@@ -516,10 +491,9 @@ all changes remain in the existing dirty checkout and its existing submodules.
 - Remaining dependency order: (1) resolve signed/licensed Git provisioning
   for Linux and Windows and finish Tracy acquisition; (2) make Developer
   environment inventory and role repair converge across Installer, GUI, and
-  CLI; (3) add cross-host-aware local runner orchestration and lifecycle
-  teardown without splitting the task graph; (4) collect a live Windows setup
-  inventory and validate native Windows; (5) require matching Linux/Windows
-  gates before any publication. Preserve the current Linux roots and caches.
+  CLI; (3) collect a live Windows setup inventory and validate native Windows;
+  (4) require matching Linux/Windows gates before any publication. Preserve the
+  current Linux roots and caches.
 
 ## Installer role-transition checkpoint — 2026-12-04
 
@@ -547,13 +521,13 @@ all changes remain in the existing dirty checkout and its existing submodules.
   until the complete Developer set is ready. Therefore the source test/build
   path is presently blocked under the no-raw-Cargo rule. Do not claim tests for
   the latest setup-profile linker inventory edits; they remain unverified.
-- Dependency order remains: (1) establish a Vapor-owned Git payload with
-  acceptable attribution/redistribution and platform activation, plus make
-  Tracy acquisition reachable; (2) restore the supported managed test/build
-  entrypoint without cleaning its target cache; (3) implement and test the
-  idempotent role lifecycle; (4) connect optional runner disable/teardown;
-  (5) obtain native Windows checks; (6) gate any candidate on Linux and Windows
-  parity. No clean build, data move/removal, release, or publication occurred.
+- Dependency order at this historical checkpoint: (1) establish a Vapor-owned
+  Git payload with acceptable attribution/redistribution and platform
+  activation, plus make Tracy acquisition reachable; (2) restore the supported
+  managed test/build entrypoint without cleaning its target cache; (3)
+  implement and test the idempotent role lifecycle; (4) obtain native Windows
+  checks; (5) gate any candidate on Linux and Windows parity. No clean build,
+  data move/removal, release, or publication occurred.
 - The installed stable `.1.1` shell cannot read the current `developer` role
   value because that shell predates the role schema. The source-built shell
   recognizes the role but refuses the Developer command graph while Git/Tracy
@@ -564,11 +538,11 @@ all changes remain in the existing dirty checkout and its existing submodules.
 - No Windows-native action was run; no raw Git/Cargo operation was used to
   fetch source or build/test. No clean build, data move/removal, release, or
   publish occurred. The existing 47 GiB Cargo build cache remains untouched.
-- Remaining dependency order: finish/choose a distributable managed Git
-  realization for both OSes; complete Git and Tracy readiness so the Vapor
-  command graph can run; fix `dev-env install` to persist the Developer role
-  and make teardown demote it consistently; integrate runner stop before
-  Developer teardown/full erase; then validate natively on Linux and Windows.
+- Remaining dependency order at this historical checkpoint: finish/choose a
+  distributable managed Git realization for both OSes; complete Git and Tracy
+  readiness so the Vapor command graph can run; fix `dev-env install` to persist
+  the Developer role and make teardown demote it consistently; then validate
+  natively on Linux and Windows.
 
 ## Continuity checkpoint — 2026-12-04, latest
 
@@ -585,12 +559,11 @@ all changes remain in the existing dirty checkout and its existing submodules.
 - Fixed a hosted-workflow startup defect: its disk report targeted
   `$HOME/Vapor` before that path existed. It now reports `$HOME` and the
   already-created Vapor data root.
-- Workflow review also found unresolved blockers: local-build clones into a
-  separate `.github-actions` checkout, so reuse of the normal checkout's Cargo
-  fingerprints is unproven; private recursive submodules may not be readable
-  with the repo-scoped `GITHUB_TOKEN`; and local dispatch still supports Linux
-  only. Do not dispatch a long build until source-path/cache reuse and token
-  access are settled.
+- Workflow review also found unresolved blockers at that time: the hosted
+  build cloned into a separate `.github-actions` checkout, so reuse of the
+  normal checkout's Cargo fingerprints was unproven; private recursive
+  submodules might not be readable with the repo-scoped `GITHUB_TOKEN`. These
+  were historical workflow findings, not local-dispatch requirements.
 - Setup-profile design now reflects only current Player/Developer roles and
   explicitly says the export is an observed local inventory, not import or
   restore. Profile schema 3 calls the active release root `app_instance_root`
@@ -599,13 +572,7 @@ all changes remain in the existing dirty checkout and its existing submodules.
 - Vapor-managed `fmt` and `test --project vapor-cli` passed; the focused CLI
   suite reports 28 passed. One expected red run before implementation failed
   to compile because the ambiguity helper did not yet exist. No clean, release,
-  runner registration, cache deletion, source movement, publication, or deploy
-  occurred.
-- The source-built debug CLI works under the managed toolchain, but the
-  installed stable `.1.1` CLI predates `vapor actions`. Read-only status through
-  the source-built shell reports `NotInstalled` and `not authorized`. The
-  Vapor Actions Bridge Device Flow is now pending owner confirmation; no
-  runner payload download or registration has occurred yet.
+  cache deletion, source movement, publication, or deploy occurred.
 
 ## Continuity checkpoint — 2026-12-04, Installer/RustRover lifecycle
 
@@ -614,20 +581,10 @@ all changes remain in the existing dirty checkout and its existing submodules.
   toolchain is ready; source clones refresh those settings; `ide repair` and
   its compatibility alias share Core's reconciler. `docs/rustrover-setup.md`
   documents the one-time global configuration and managed toolchain paths.
-- Ordinary Installer uninstall now checks for `integrations/github-actions/runner.json`
-  and stops a registered local Actions runner through the installed Vapor CLI
-  before Core removes the runtime. Runner stop failure cancels uninstall; an
-  authorization-only or runner-payload-only directory does not trigger a stop.
-  The uninstall preserves runner registration/payload and all other User Data.
 - Vapor-managed `fmt`, `test --project vapor-installer` (18 Installer, 7 UI),
   and incremental `build --project vapor-installer` passed. The new ordering
   and stop-failure tests were observed failing before the implementation and
   passing afterward. No clean build ran and no user data was changed.
 - Remaining main gates: portable setup restore rather than export-only
-  inventory; live Windows setup inventory and runner/task parity; cross-host
-  workflow implementation; and full Windows+Linux release validation. No
-  runner was registered, no release was published, and nothing was deployed.
-- The Core inventory now queries Windows Task Scheduler read-only for the
-  `Vapor Actions Runner` task, distinguishing present, absent, and query
-  unavailable. Vapor-managed Linux Core tests and build pass. This is source
-  coverage only; native Windows Task Scheduler behavior remains unverified.
+  inventory; live Windows setup inventory; and full Windows+Linux release
+  validation. No release was published, and nothing was deployed.

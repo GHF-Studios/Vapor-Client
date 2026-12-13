@@ -3,13 +3,13 @@ fn setup_player(vapor_home: &Path) -> Result<(), String> {
     println!("Setup Player");
     println!();
     println!("Vapor home: {}", vapor_home.display());
-    let user_data = user_data_root()?;
+    let vapor_root = vapor_root()?;
     for relative in PLAYER_DIRS {
-        let path = user_data.join(relative);
-        fs::create_dir_all(&path).map_err(io("create Vapor User Data directory", &path))?;
+        let path = vapor_root.join(relative);
+        fs::create_dir_all(&path).map_err(io("create Vapor root directory", &path))?;
         println!("ensured {relative}");
     }
-    let installer_state = vapor_core::product_layout::state_root_for(&user_data)
+    let installer_state = vapor_core::product_layout::state_root_for(&vapor_root)
         .map_err(|error| error.to_string())?
         .join("installer");
     fs::create_dir_all(&installer_state)
@@ -55,13 +55,13 @@ fn teardown_player(vapor_home: &Path) -> Result<(), String> {
         remove_empty_dir(vapor_home, &path)?;
     }
     println!();
-    println!("Status: legacy app-root state removed; Vapor User Data retained");
+    println!("Status: legacy app-root state removed; Vapor root retained");
     Ok(())
 }
 
 fn teardown_development(vapor_home: &Path) -> Result<(), String> {
     require_vapor_home(vapor_home)?;
-    let tools_root = user_data_root()?;
+    let tools_root = vapor_root()?;
     fs::create_dir_all(&tools_root).map_err(io("create Vapor developer home", &tools_root))?;
     println!("Teardown Development");
     println!();
@@ -106,25 +106,25 @@ pub fn teardown_development_for(vapor_home: &Path) -> Result<(), String> {
 }
 
 fn directories_status() -> ComponentStatus {
-    let user_data = match user_data_root() {
+    let vapor_root = match vapor_root() {
         Ok(root) => root,
         Err(error) => return ComponentStatus { label: "Generated directories", ready: false, path: PathBuf::new(), missing: vec![error] },
     };
     let missing = PLAYER_DIRS
         .iter()
-        .filter(|relative| !user_data.join(relative).is_dir())
+        .filter(|relative| !vapor_root.join(relative).is_dir())
         .map(|relative| (*relative).to_owned())
         .collect::<Vec<_>>();
     ComponentStatus {
         label: "Generated directories",
         ready: missing.is_empty(),
-        path: user_data,
+        path: vapor_root,
         missing,
     }
 }
 
-fn rust_status(user_data_root: &Path) -> ComponentStatus {
-    let rustup = user_data_root.join("tools/rustup/bin").join(executable("rustup"));
+fn rust_status(vapor_root: &Path) -> ComponentStatus {
+    let rustup = vapor_root.join("tools/rustup/bin").join(executable("rustup"));
     let required = [
         "cargo",
         "rustc",
@@ -133,7 +133,7 @@ fn rust_status(user_data_root: &Path) -> ComponentStatus {
         "rustdoc",
         "rust-analyzer",
     ];
-    let (path, mut missing) = match expected_rust_bin(user_data_root) {
+    let (path, mut missing) = match expected_rust_bin(vapor_root) {
         Ok(bin) => {
             let missing = required
                 .iter()
@@ -142,7 +142,7 @@ fn rust_status(user_data_root: &Path) -> ComponentStatus {
                 .collect::<Vec<_>>();
             (bin, missing)
         }
-        Err(error) => (user_data_root.join("tools/rustup/home/toolchains"), vec![error]),
+        Err(error) => (vapor_root.join("tools/rustup/home/toolchains"), vec![error]),
     };
     if !is_executable(&rustup) {
         missing.push(format!("rustup at {}", rustup.display()));

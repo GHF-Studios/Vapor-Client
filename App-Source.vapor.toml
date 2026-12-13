@@ -9,6 +9,7 @@ repository = "https://github.com/GHF-Studios/Loo-Cast"
 [root.steam]
 app-id = 2122620
 development-branch = "vapor-dev"
+product = "packagepack"
 
 # Loo-Cast's Steam app owns these first-party product files. The products are
 # staged from the locally installed Vapor content tree into Steam depots; they

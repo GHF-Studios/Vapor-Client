@@ -21,8 +21,10 @@ layout. This makes setup reproducible and movable without silently depending on
 - Let an installed Vapor executable rediscover its selected root after a move.
 - Keep setup, repair, update, uninstall, CLI, GUI, and child processes on the
   same root contract.
-- Preserve existing data until an explicit migration/reinstall can be validated
-  against a chosen destination.
+- Treat the existing Linux and Windows layouts as evidence about ownership,
+  relationships, and failure modes, not as directory structures that must be
+  preserved. Capture those structural insights, then implement the canonical
+  layout directly; do not carry old paths forward just for compatibility.
 
 ## Non-goals and boundary
 
@@ -42,21 +44,37 @@ layout. This makes setup reproducible and movable without silently depending on
 
 ## Selected layout
 
-The chosen root contains the existing Vapor hierarchy, consolidated below one
-parent. Key paths include `apps/vapor/releases`, `bin`, `cache/build`,
-`config`, `content`, `data/state`, `logs`, `output`, `sources`, `targets`,
-`tmp`, and `tools`. Cargo and Rustup homes, downloaded archives, extraction
+The chosen root uses one canonical Vapor hierarchy. It is designed from the
+ownership boundaries and workflows required by Vapor, not produced by nesting
+the previous installation under another directory. Key paths include
+`apps/vapor/releases`, `bin`, `cache/build`,
+`config`, `content`, `data/state`, `keys`, `logs`, `output`, `platform`,
+`sources`, `targets`, `tmp`, and `tools`. Cargo and Rustup homes, downloaded archives, extraction
 staging, transaction files, and managed compiler/tool state remain under
 `tools`, `cache`, or `tmp` beneath the root; production code must not spill
 those into OS temp/cache/data directories. Test fixtures may use normal test
 temporary directories. These names are platform-neutral; only executable
 suffixes and host-native binaries differ.
 
+Private Vapor infrastructure keys live under `keys/` with restrictive file
+permissions, are never checked into source, and are excluded from portable
+setup exports. Platform SSH authorization keys have the separate owned path
+`platform/ssh-access/`. Neither location is an alternate root or OS-managed
+credential store.
+
 One narrow lifecycle exception is required for Windows full erase: the
 detached self-removal worker, its roots list, and its commit/cancel handshake
 are staged in the OS temporary directory. They must survive deletion of the
 selected root and are removed by the worker afterward. No managed payload,
 cache, or persistent Vapor state is stored there.
+
+Pre-alpha may use a clean install/reinstall into the explicitly selected root.
+No legacy data is migrated implicitly. A concrete existing artifact, such as
+the current Cargo target, may be reused when ownership is known and reuse
+avoids significant rebuild cost, but that is a tactical optimization rather
+than an architectural requirement. Capture the old layout's structural
+insights before retiring it; do not preserve old directory trees merely to
+avoid a clean setup.
 
 The root is selected explicitly by the installer and recorded by a small
 Vapor-owned root marker. Running binaries locate that marker by walking their
@@ -95,6 +113,12 @@ setting. Install/update/repair must refuse to initialize an unrelated folder
 without an explicit user choice. Migration between roots is a separate,
 reviewable copy/verify/activate operation; until then the old installation
 continues to work where its old root is configured.
+
+Canonical Superworkspace state is part of the selected root contract. Setup or
+repair must preview and explicitly repoint stale Superworkspace registration to
+the selected root; it must not move or remove registered source trees. Known and
+active external projects remain registered and user-owned. Ordinary service
+startup may report a stale registration but must not silently migrate it.
 
 ## Current storage/build constraint — 2026-12-11
 

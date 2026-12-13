@@ -1,0 +1,3 @@
+# Build and stage the Windows Vapor release target.
+root build --release --target x86_64-pc-windows-gnullvm
+root stage-standalone --target x86_64-pc-windows-gnullvm

@@ -1,17 +1,22 @@
 # Vapor Build Execution and Target Selection Plan
 
-## Goal
+> **Historical plan, superseded 2026-12-06:** The self-hosted GitHub Actions
+> runner, its lifecycle, and `local-build` dispatch mode are retired. GitHub
+> Actions remain hosted-only; developers start local work directly from Vapor.
+> The remaining platform-target and native-validation notes are historical
+> context, not a current authorization to recreate the listener.
 
-Keep one fixed Vapor-managed build task graph while making execution location
-and OS target independent, explicit choices. Allow Linux-to-Windows and
-Windows-to-Linux cross-builds. Require native Linux and Windows runtime
-acceptance before any release publication.
+## Retained platform goal
+
+Local builds are started directly from Vapor, while GitHub Actions runs only on
+GitHub-hosted runners. Linux-to-Windows and Windows-to-Linux cross-builds are
+useful build paths, but cross-compilation is not native runtime acceptance.
+Any release still needs Linux and Windows runtime acceptance before
+publication. The execution/target selectors proposed below were part of the
+retired local-runner design and are not current workflow requirements.
 
 ## Design contract
 
-- Execution selector: `github-hosted` by default, or explicit `local-build`.
-- Target selector: `current`, `other`, or `both`, relative to the selected
-  runner's OS; Linux and Windows only.
 - Stable release always builds both target payloads and runs both native
   runtime/install gates before signing or publication.
 - Native checks use a matching OS host, a full target-OS VM, or a native hosted
@@ -21,41 +26,30 @@ acceptance before any release publication.
   Cargo.
 - Local persistent Cargo outputs stay under canonical Vapor User Data.
 - Developer setup provisions the Vapor toolchain once. Direct local builds use
-  that same setup without GitHub Actions; a GitHub self-hosted runner is an
-  optional dispatch bridge managed by Vapor and must reuse the existing tools
-  and Cargo target data. Removing the bridge must not remove Developer tools,
-  sources, or Cargo output.
-- GitHub Actions provides dispatch and result signaling. Vapor owns source
-  checkout, dependency management, validation and builds. The runner is only a
-  small listener process that hands the requested task to the existing
-  Vapor-managed commands.
+  that same setup without GitHub Actions.
+- GitHub Actions remains hosted-only orchestration. It never dispatches work
+  to a developer machine; local work begins directly in Vapor.
 - No unique per-run tags, sccache, remote compiler caching, or changes to the
   shared signed Cargo snapshot design.
 
 ## Current checkout state
 
-This section records the pre-implementation baseline. The source checkpoint
-below supersedes only runner payload/lifecycle availability; registration and
-native-host validation remain outstanding.
+This section records the pre-implementation baseline for the retired design.
+It is historical context, not an implementation checklist.
 
 - Continue in the existing feature-branch checkout; do not make a duplicate
   tree.
 - Preserve unrelated `.idea/` content.
 - The local workflow/docs are existing untracked authored work and must be
   reconciled into the implementation.
-- No self-hosted GitHub Actions runner is registered. The local execution
-  option requires the Vapor-managed runner lifecycle to enable the bridge and
-  keep it online; it must not make developers separately install another
-  toolchain or manually clean up Cargo state.
-- A private GitHub App named `Vapor Actions Bridge` has been created and
-  installed only on `GHF-Studios/Vapor-Client`. It has Device Flow, no active
-  webhook, and only the mandatory Metadata read plus repository Administration
-  write. No App private key was generated or stored. User Device Flow
-  authorization and runner registration remain pending.
+
+The retired proposal included a self-hosted runner and a GitHub App for its
+registration lifecycle. Neither is part of the current Vapor workflow; no
+runner is to be registered or recreated.
 
 ## Tasks
 
-### 1. Persist the clarified architecture
+### 1. Persist the clarified architecture (historical)
 
 - [x] Update the foreground standalone-runtime workstream with the two-axis
   execution/target model and release gates.
@@ -64,6 +58,10 @@ native-host validation remain outstanding.
 - [x] Keep local Cargo target data in canonical Vapor User Data.
 
 ### 2. Unify execution selection without duplicating task semantics
+
+This entire execution-selection proposal is retired with the local runner.
+The completed checklist entries below record what was implemented at the time;
+they do not authorize a local Actions dispatch path.
 
 - [x] Make ordinary hosted execution the workflow default and local execution
   an explicit per-run override.
@@ -81,12 +79,9 @@ native-host validation remain outstanding.
 - [x] Route selected diagnostic build outputs to native GitHub-hosted Linux
   and/or Windows startup-smoke jobs independently of the compiler host. Each
   job downloads the exact artifact from this workflow run; it does not rebuild.
-- [ ] Generalize the local runner labels and target mapping to support a
-  Windows local build host as well as the current Linux local build host.
 - [ ] Route full release runtime checks to native Linux and Windows
-  environments independently of the compiler host. For local `both`, use
-  target-OS VMs or native hosted validation jobs; missing environments fail
-  the gate.
+  environments independently of the compiler host. Use target-OS VMs or native
+  hosted validation jobs; a missing environment fails the gate.
 - [ ] Run the full immutable-candidate setup/install/runtime validation on
   native Linux and Windows before signing/publishing.
 - [ ] Make signing/publication depend on both platform payloads and both native
@@ -96,70 +91,29 @@ native-host validation remain outstanding.
 
 ### 4. Validate and hand off
 
-- [x] Exercise the Linux-runner target mapping (`current`, `other`, `both`)
-  with a lightweight local shell check.
 - [ ] Parse/lint the GitHub workflow YAML and expressions; the available local
   environment has no actionlint, yq, or PyYAML, and this pass must avoid
   launching the slow full workflow for syntax-only assurance.
 - [ ] Inspect the final dependency graph and confirm cross-target compilation
   does not stand in for native runtime acceptance.
-- [ ] Add Vapor-managed enable/disable/removal for the optional GitHub Actions
-  dispatch bridge. Keep its credentials and runner files separate from the
-  persistent Developer toolchain, source checkouts, and Cargo target data.
-- [ ] Validate the application-owned GitHub Device Flow and repository runner
-  API client with the Vapor-managed test workflow. The installed Steam Vapor
-  binary currently rejects `role = "developer"` from User Data before Cargo
-  can start.
-- [x] Add application-owned Device Flow, rotating refresh-token storage, and
-  repository-scoped runner list/registration/removal-token API operations. The
-  refresh token is the only credential persisted; short-lived runner tokens
-  remain memory-only.
-- [x] Wire application-owned GitHub Device Flow authorization, runner status,
-  and local authorization removal into Vapor CLI and Studio. These frontends
-  use the shared application API and show the one-time authorization code.
-- [x] Add CLI install/enable/disable/remove operations after the managed
-  runner payload and local lifecycle exist; registration records pending
-  per-host state before configuration.
-- [x] Manage the official Linux and Windows runner payloads by pinned version
-  and upstream SHA-256, with guarded activation and removal.
-- [x] Provide Vapor-owned CLI lifecycle operations and Studio authorization/
-  status controls using per-user background service mechanisms.
-- [ ] Complete Studio runner lifecycle controls and validate Linux service and
-  Windows scheduled-task behavior on their native hosts.
-- [ ] Keep direct Vapor build/test commands independent of GitHub Actions;
-  local runner jobs must invoke those same commands and use the same persistent
-  Cargo target.
-- [ ] Make local-runner workflow jobs reuse the already-provisioned Developer
-  environment; skip per-job Vapor bootstrap and Developer toolchain setup.
-- [ ] Do not register a production runner, publish, or deploy until the
-  managed lifecycle and both-platform acceptance gates are implemented.
+- The prior implementation checklist for GitHub App authorization, runner
+  payloads, services/tasks, registration, and lifecycle is retired. No part of
+  that work is pending for Vapor.
 
-## 2026-12-04 implementation checkpoint
+## 2026-12-04 implementation checkpoint (historical)
 
-- The application service owns GitHub Device Flow, protected refresh-token
-  storage, and repository-scoped runner APIs. Dirty source now includes pinned
-  Linux/Windows runner payloads; CLI install/enable/disable/remove commands;
-  and Studio authorization/status controls. Registration first writes
-  recoverable pending state, local status reports service-manager failures,
-  and the pinned runner receives short-lived tokens via its input environment
-  rather than process arguments.
-- The new path and recovery-profile implementation is also present in dirty
-  source. None of these additions has been built or tested in this checkpoint.
-- The user’s existing runner is not registered, no Device Flow authorization
-  was performed, and neither payload has native runtime proof. Studio's full
-  lifecycle controls, native Linux and Windows service/task behavior, Windows
-  local-host dispatch, workflow syntax validation, workflow reuse of the
-  existing Developer environment, and release validation on both OSes remain
-  open. Do not publish until both native gates pass.
+At this checkpoint, the dirty source contained the proposed GitHub App
+authorization, repository runner APIs, runner payloads, and local lifecycle
+commands. That implementation was later retired; none of those capabilities or
+the related service/task checks is current or pending work. The path and
+recovery-profile implementation was also present but had not been built or
+tested at that checkpoint.
 
 ## Implementation note
 
-The existing stable workflow is Windows-hosted and already asks Vapor to build
-both targets; the local candidate workflow currently builds on Ubuntu (hosted
-or local) and can select either or both declared targets. Preserve those Vapor
-paths while separating target selection from execution routing. The selected
-diagnostic outputs are handed to matching native GitHub-hosted runners for
-sidecar-free `vapor-setup --help` startup checks. These prove that the selected
-compiled setup binary starts on its target OS; they do not prove installation
-or product runtime. Keep full release validation on native Linux and Windows
-before signing or publication.
+At the time this note was written, the stable workflow built both targets from
+Windows and packaged them on Linux; the diagnostic workflow also had dispatch
+and target-selection modes that are now retired. Its sidecar-free
+`vapor-setup --help` smoke checks proved startup only, not installation or
+product runtime. This historical note does not describe the current workflow;
+native Linux and Windows release validation remains the platform-parity goal.

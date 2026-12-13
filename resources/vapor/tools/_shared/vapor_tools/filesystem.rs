@@ -46,13 +46,13 @@ fn remove_empty_dir(root: &Path, path: &Path) -> Result<(), String> {
     }
 }
 
-fn user_data_root() -> Result<PathBuf, String> {
-    vapor_core::user_data_root()
-        .ok_or_else(|| "cannot locate Vapor User Data; set the platform home directory".to_owned())
+fn vapor_root() -> Result<PathBuf, String> {
+    vapor_core::vapor_root()
+        .ok_or_else(|| "cannot locate Vapor root; set the platform home directory".to_owned())
 }
 
 fn write_receipt(_app_root: &Path, name: &str, state: &str) -> Result<(), String> {
-    let root = user_data_root()?;
+    let root = vapor_root()?;
     let path = vapor_core::product_layout::state_root_for(&root)
         .map_err(|error| error.to_string())?
         .join("installer")

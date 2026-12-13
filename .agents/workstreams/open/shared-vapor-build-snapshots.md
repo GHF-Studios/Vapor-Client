@@ -1,5 +1,24 @@
 # Workstream — Shared Vapor Build Snapshots
 
+## Queue checkpoint — 2026-12-07
+
+- State: queued behind the foreground Vapor Git-workflow checkpoint, per the
+  user's selection. Keep the existing snapshot design, implementation, and
+  evidence intact; do not make snapshot changes until this Git checkpoint is
+  complete.
+- To remove the previous path-claim collision, snapshot edits are limited to
+  snapshot-owned files and operations: `Vapor/crates/vapor_core/src/build_snapshot.rs`,
+  `Vapor/crates/vapor_client_provider/src/snapshot_transport.rs`,
+  `Vapor/crates/vapor_client_provider/src/workspace_build.rs`,
+  `Vapor-CLI/crates/vapor_cli/src/command/snapshot_commands.rs`, snapshot-only
+  workflow/configuration paths, and the Platform Build Cache Server candidate
+  and publication paths below. The foreground Git checkpoint owns the CLI
+  model, branch command implementation, and shared command reference, so no
+  snapshot changes may touch those files until the checkpoint is released.
+- Resume action: complete and checkpoint the Vapor Git workflow slice, then
+  reactivate this workstream and plan the one-time Ubuntu 22.04 measurement
+  capture before wiring any production consumer.
+
 ## Windows Cargo path correction — 2026-12-01
 
 - The live Windows release runner failed in MSVC `link.exe` before packaging:
@@ -30,7 +49,16 @@
 - Compatibility contract: Vapor and toolchain lock digests, `build_recipe_sha256` over a canonical resolved recipe descriptor, build-host triple, target triple, and stable artifact-relevant environment must match. The signed `vapor_version` records which Vapor release produced the candidate; it is provenance, not a snapshot selector. Client API requests still require the currently supported Vapor release, and a candidate operation pins its producer release. There is one declared host OS/ABI baseline per target; different physical runners may share it when they satisfy that contract, while another host OS/ABI is a cold-build case. A signed source-manifest digest records immutable source/submodule provenance but does not select branches or reject a consumer's changed source; Cargo handles the required recompilation. Physical runner ID, username, home, checkout path, and CI job ID are not compatibility keys. The host's arbitrary installed Cargo, Git, or compiler is never silently selected when Vapor provides that tool.
 - Required evidence: compare a cold managed build with snapshot download/verification/restore and post-restore build across different compatible runner instances, homes/users, and checkout paths; test offline use after restore; demonstrate rejection for incompatible artifact-relevant inputs; record actual reuse and rebuild behavior. Inventory host-built build scripts and proc-macro outputs in cross-target `Cargo target/` contents and verify safe reuse/invalidation across distinct compatible builders. Extend to each supported OS baseline and representative CPUs before claiming cross-machine portability.
 - Scope boundary: Client Player release publication proceeds independently. Platform Server disaster recovery, repo branch-policy cleanup, and Loo-Cast content builds remain separate. Loo-Cast may consume the same signed snapshot service later only through an explicit owning workflow.
-- Paths: Vapor-managed snapshot restore/build flow in `../Vapor/**` and `../Vapor-CLI/**`; release/CI integration in `.github/workflows/**`; opaque snapshot API/service and configuration in `../Vapor-Platform-Server/Vapor-Build-Cache-Server/**`; candidate build orchestration and deployment ownership in `../Vapor-Platform-Server/**`; snapshot contract and portability evidence in `../Vapor-Platform-Server/docs/**`.
+- Paths: `../Vapor/crates/vapor_core/src/build_snapshot.rs`,
+  `../Vapor/crates/vapor_client_provider/src/snapshot_transport.rs`,
+  `../Vapor/crates/vapor_client_provider/src/workspace_build.rs`, and
+  `../Vapor-CLI/crates/vapor_cli/src/command/snapshot_commands.rs`; snapshot
+  release/CI integration in `.github/workflows/vapor-local-build.yml`; opaque
+  snapshot API/service and configuration in
+  `../Vapor-Platform-Server/Vapor-Build-Cache-Server/**`; candidate build
+  orchestration only in snapshot-specific Platform paths; and snapshot
+  contract/portability evidence in Platform docs. Expand these claims only at a
+  later checkpoint after reconciling with other active workstreams.
 
 ## Current evidence
 

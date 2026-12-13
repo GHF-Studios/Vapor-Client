@@ -1,6 +1,6 @@
 pub fn status_main() -> Result<(), String> {
     let vapor_home = resolve_vapor_home(arg_path("--vapor-home"))?;
-    let tools_root = user_data_root()?;
+    let tools_root = vapor_root()?;
     println!("Vapor App Tool Status");
     println!();
     println!("Vapor home");
@@ -75,11 +75,11 @@ pub fn status_main() -> Result<(), String> {
     Ok(())
 }
 
-fn print_developer_capability(label: &str, ready: bool, user_data_root: &Path) {
+fn print_developer_capability(label: &str, ready: bool, vapor_root: &Path) {
     let state = if ready { "ready" } else { "missing" };
     println!("{label}");
     println!("  {state}");
-    println!("  Vapor User Data: {}", user_data_root.display());
+    println!("  Vapor root: {}", vapor_root.display());
 }
 
 pub fn setup_player_main() -> Result<(), String> {
@@ -281,7 +281,7 @@ pub fn ide_run_main() -> Result<(), String> {
 
     let host_target = host_runtime_target().unwrap_or("x86_64-unknown-linux-gnu");
     let rust_host_target = host_rust_target().unwrap_or("x86_64-unknown-linux-gnu");
-    let tools_root = user_data_root()?;
+    let tools_root = vapor_root()?;
     let app_root = resolve_install_root()?;
     let app_bin_dir = app_root.join("bin").join(host_target);
     let vapor = app_bin_dir.join(executable("vapor"));
@@ -290,7 +290,6 @@ pub fn ide_run_main() -> Result<(), String> {
 
     set_env_var(VAPOR_INSTALL_ROOT_ENV, &app_root);
     set_env_var("VAPOR_ROOT", &tools_root);
-    set_env_var("VAPOR_USER_DATA_ROOT", &tools_root);
     set_env_var("RUSTUP_HOME", tools_root.join("tools/rustup/home"));
     set_env_var("CARGO_HOME", tools_root.join("tools/cargo/home"));
     prepend_path(&[
