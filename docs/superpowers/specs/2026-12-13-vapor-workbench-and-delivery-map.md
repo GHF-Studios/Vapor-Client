@@ -194,6 +194,34 @@ dispatch remain retired.
 
 ## Evidence from the current map
 
+### Historical baseline and latest update — 2026-12-13
+
+The run #109 packaging failure and `478741f` correction below are historical
+baseline evidence. Subsequent packaging work has now been merged to `dev`:
+
+- Vapor PR #16 merged as `d04938ad0681493b285673b1bb7b77960d6564ec`.
+- Vapor-CLI PR #4 merged as `1c596c16ca6138196eb11e3d190a1f937d2c4aee`.
+- Client PR #54 merged as `be10b798d482bf5c00a4851559c1bc55d59bc38d`.
+- The three PRs had no GitHub checks configured; focused local tests passed.
+- Client stable-release run [#110](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49058709133)
+  succeeded, but ran on the pre-merge Client commit `f2bade1`. It built and
+  staged a candidate, packaged it using the previous workflow implementation,
+  and passed Linux setup smoke. Signing, exact-candidate verification, both
+  signed native install gates, publication, and post-publication smoke were
+  skipped. Its Windows smoke was skipped because that job ran on Linux.
+- Thus #110 is neither validation of PR #54's Vapor-owned archive command nor
+  a complete paired release. The merged implementation still needs one
+  candidate run on `dev`; a real release additionally requires both native
+  signed-install gates and explicit publication from `main`.
+- Candidate run [#111](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49064939030)
+  is running from `dev` in default candidate mode against the merged archive
+  command; it does not publish.
+- The first root-relocation slice now stores Vapor-root-owned source registry
+  paths relative to the selected root, while keeping external project paths
+  absolute. All 15 focused source-state tests pass on the existing HDD target.
+  Legacy absolute registrations and the wider root-owned path inventory remain
+  follow-up work; this is not yet a full root migration.
+
 - Run #109 (Client, `3dc5532`) built and staged both native platforms. Linux
   sidecar-free smoke passed; the Windows build job's Windows smoke passed. A
   differently named Linux-workflow Windows smoke job was skipped because it

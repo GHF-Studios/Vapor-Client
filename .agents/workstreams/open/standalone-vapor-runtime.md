@@ -1,5 +1,35 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+### Root-relative source registry paths — 2026-12-13
+
+- Source registrations now serialize paths inside the selected Vapor root as
+  relative paths; external project paths remain absolute. Relative entries are
+  resolved against the selected root, so a copied and repointed root keeps its
+  registered Superworkspace and managed source roots.
+- Added a move regression covering the root, managed sources, and an external
+  project. All 15 `vapor_core::source::tests` pass with the existing
+  `/mnt/storage_alpha/Vapor/targets/path-reform` target; no new Cargo target or
+  profile was created.
+- The full workspace formatter check still reports pre-existing formatting
+  differences in other crates; `source.rs` itself passes the pinned rustfmt
+  check. No unrelated files were reformatted.
+- This handles newly saved source registrations only. Existing absolute
+  registrations need a deliberate migration path; source checkout relocation,
+  whole-root move/repoint, and the broader root-owned path audit remain open.
+
+### Standalone archive packaging integration — 2026-12-13
+
+- The packaging change is merged to `dev` across all three repositories:
+  - Vapor PR #16 → `dev`, merge commit `d04938ad0681493b285673b1bb7b77960d6564ec`.
+  - Vapor-CLI PR #4 → `dev`, merge commit `1c596c16ca6138196eb11e3d190a1f937d2c4aee`.
+  - Vapor-Client PR #54 → `dev`, squash commit `be10b798d482bf5c00a4851559c1bc55d59bc38d`.
+- The three PRs had no GitHub checks configured; local focused tests passed before merge. This is merged integration, not yet a hosted validation of the new archive command.
+- Client stable-release run [#110](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49058709133) succeeded in 39m50s on pre-merge Client commit `f2bade1`. It built/staged and packaged a candidate using the prior workflow; signing, exact-candidate verification, Linux and Windows signed-install gates, publication, and post-publication smoke were skipped. Linux setup smoke passed; the Linux runner's Windows smoke was skipped as inapplicable. Run #110 therefore does not validate PR #54's new packaging call and is not a full release.
+- Focused local Client verifier/packaging tests passed 12/12 using the existing HDD target. No new Cargo profile/target, publication, or deployment was created.
+- Next release-specific check is one candidate run from `dev` against the merged Vapor/Vapor-CLI/Client commits, then inspect every job conclusion. Do not select `validate-candidate` or `publish-candidate` from `dev`; the workflow explicitly reserves those operations for `main`.
+- Candidate run [#111](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49064939030) is now running from `dev` in default candidate mode against the merged package command. It is not a stable publication.
+- Path Reform remains foreground: this package merge only centralizes archive creation. It does not resolve source-checkout relocation, the explicit-root lifecycle, or the wider root-owned task-output audit.
+
 ### Build/publish/deploy design — 2026-12-12
 
 - Proposed lifecycle: **build → package → optional local deploy/test → submit
