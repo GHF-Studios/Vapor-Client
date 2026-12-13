@@ -14,9 +14,9 @@
   `/mnt/storage_alpha/Vapor/targets/path-reform`; no target/profile was added.
 - The Client integration branch `codex/source-registry-repair-2026-12-13` now
   pins the actual merged submodule commits (`d94ee70` and `af7371a`) and records
-  this follow-up in the workbench map. The branch is pushed; the parent PR is
-  the remaining integration step. No live source registry was migrated by
-  this code work.
+  this follow-up in the workbench map. Client PR #56 merged as `fd29044`.
+  None of these PRs had configured GitHub checks; focused local tests and the
+  CLI check passed. No live source registry was migrated by this code work.
 
 ### Root-relative source registry paths — 2026-12-13
 
