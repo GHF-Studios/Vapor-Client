@@ -85,11 +85,12 @@ Rules:
 - Every Vapor-owned persistent file and ordinary task temporary file derives
   from this root. Child processes receive explicit root-relative paths and
   managed environment variables.
-- `VaporRootLayout` is the code-level authority for these relative locations.
-  Cargo target, Rust toolchain, application-release, state, and SSH access path
-  construction should delegate to it. `VaporUserDataLayout` is only a
-  source-compatible adapter and must never introduce a nested `user-data/`
-  directory.
+- `VaporRootLayout` is the sole code-level authority for these relative
+  locations. Cargo target, Rust toolchain, application-release, state, and SSH
+  access path construction delegate to it. There is no `VaporUserDataLayout`
+  alias or `VAPOR_USER_DATA_ROOT` fallback; APIs name the selected root
+  directly. Do not retain a parallel compatibility API during the pre-alpha
+  path reform.
 - Local infrastructure credentials belong below `keys/` with restrictive
   permissions and stay out of repositories and portable setup exports.
   Platform SSH access state belongs below `platform/ssh-access/`.
@@ -230,6 +231,16 @@ dispatch remain retired.
 ## Evidence from the current map
 
 ### Historical baseline and latest update — 2026-12-13
+
+Selected-root API cleanup: removed `VaporUserDataLayout`, user-data-root
+accessors and constructors, compatibility spellings on `VaporRootLayout`, the
+old `VAPOR_USER_DATA_ROOT` environment fallback, and related facade exports.
+Core, providers, client process setup, source state, Cargo, toolchain, content,
+and uninstall flows now pass the selected root directly. The old literal
+`user-data/` path is still recognized only by uninstall safety logic and is not
+a supported runtime layout; deciding whether to delete that narrowly scoped
+legacy erasure handling remains part of the cleanup pass. Workspace tests pass
+on Linux; Windows runtime behavior remains unverified.
 
 Cargo path clarification: `debug` and `release` are Cargo profiles. A
 `CARGO_TARGET_DIR` is the parent that Cargo fills with profile and, when
