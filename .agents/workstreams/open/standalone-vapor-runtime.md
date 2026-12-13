@@ -2,10 +2,20 @@
 
 ## Current status — 2026-12-13
 
-- The latest integrated reform commit is Client `7f04f587` on `dev`, with clean
-  `Vapor` (`173964f`), `Vapor-CLI` (`7ab8f6f`), and `Vapor-Installer`
-  (`6970953`) submodule revisions. All four working trees are clean and track
-  their respective `origin/dev` branches.
+- The selected-root path API now exposes the complete top-level layout through
+  `VaporRootLayout` and routes Cargo targets, pinned Cargo/Rustup discovery,
+  shared state, and Platform SSH paths through that authority. The old
+  `VaporUserDataLayout` remains a compatibility adapter only; this does not add
+  or use a nested `user-data/` directory. The dedicated layout test passed,
+  followed by all 33 product-layout, 336 Vapor Core, and 87 Client-provider
+  tests; formatting and diff checks passed using the existing
+  `/mnt/storage_alpha/Vapor/targets/path-reform` cache. The Client was locally
+  rebuilt and deployed to the active `0.5.0-pre-alpha-0.1.7` install. No new
+  Cargo target or profile remains in the source checkout.
+- The selected-root path increment is pushed to shared Vapor `dev` as
+  `66cfc9e`; this Client update pins that commit and records the canonical path
+  authority in the workbench map. Before this increment, Client `dev` was at
+  `c0d3a19`.
 - A local `vapor client deploy local` completed from this checkout. It built
   the twelve distribution binaries through the existing per-workspace Cargo
   `debug` targets below `/mnt/storage_alpha/Vapor`, then promoted them into the

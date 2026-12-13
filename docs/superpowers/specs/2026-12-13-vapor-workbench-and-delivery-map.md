@@ -85,6 +85,11 @@ Rules:
 - Every Vapor-owned persistent file and ordinary task temporary file derives
   from this root. Child processes receive explicit root-relative paths and
   managed environment variables.
+- `VaporRootLayout` is the code-level authority for these relative locations.
+  Cargo target, Rust toolchain, application-release, state, and SSH access path
+  construction should delegate to it. `VaporUserDataLayout` is only a
+  source-compatible adapter and must never introduce a nested `user-data/`
+  directory.
 - Local infrastructure credentials belong below `keys/` with restrictive
   permissions and stay out of repositories and portable setup exports.
   Platform SSH access state belongs below `platform/ssh-access/`.
