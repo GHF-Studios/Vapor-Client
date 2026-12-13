@@ -1,5 +1,23 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+### Legacy source registry path repair — 2026-12-13
+
+- Vapor Core PR #18 merged to `dev` as merge commit `d94ee70`; it adds an
+  idempotent preview/apply operation that converts only absolute source paths
+  already inside the selected Vapor root to root-relative paths. External and
+  already-relative paths are preserved, and only registry metadata is written
+  atomically; source checkouts are never moved.
+- Vapor-CLI PR #5 merged to `dev` as merge commit `af7371a`; `source repair`
+  previews the same operation and `source repair --write` applies it.
+- Core source tests pass (16/16), and the CLI check passed against the Core
+  implementation. Both used the existing HDD target
+  `/mnt/storage_alpha/Vapor/targets/path-reform`; no target/profile was added.
+- The Client integration branch `codex/source-registry-repair-2026-12-13` now
+  pins the actual merged submodule commits (`d94ee70` and `af7371a`) and records
+  this follow-up in the workbench map. The branch is pushed; the parent PR is
+  the remaining integration step. No live source registry was migrated by
+  this code work.
+
 ### Root-relative source registry paths — 2026-12-13
 
 - Source registrations now serialize paths inside the selected Vapor root as

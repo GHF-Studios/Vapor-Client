@@ -219,8 +219,16 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
 - The first root-relocation slice now stores Vapor-root-owned source registry
   paths relative to the selected root, while keeping external project paths
   absolute. All 15 focused source-state tests pass on the existing HDD target.
-  Legacy absolute registrations and the wider root-owned path inventory remain
-  follow-up work; this is not yet a full root migration.
+  A follow-up now provides an idempotent preview/apply repair for existing
+  absolute registrations already inside the selected root, without moving any
+  checkout. Vapor PR #18 (`d94ee70`) adds the shared Core operation, and
+  Vapor-CLI PR #5 (`af7371a`) exposes it as `source repair` and
+  `source repair --write`. Core source tests pass 16/16 and the CLI check
+  passes using the same existing HDD target. The Client integration branch
+  `codex/source-registry-repair-2026-12-13` pins both actual merged submodule
+  commits; its parent PR remains to be reviewed/integrated. This is still not a
+  full root migration: source-checkout relocation and the wider root-owned
+  path inventory remain open.
 
 - Run #109 (Client, `3dc5532`) built and staged both native platforms. Linux
   sidecar-free smoke passed; the Windows build job's Windows smoke passed. A
