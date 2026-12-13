@@ -226,8 +226,9 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
   `source repair --write`. Core source tests pass 16/16 and the CLI check
   passes using the same existing HDD target. The Client integration branch
   `codex/source-registry-repair-2026-12-13` pins both actual merged submodule
-  commits; its parent PR remains to be reviewed/integrated. This is still not a
-  full root migration: source-checkout relocation and the wider root-owned
+  commits and merged as Client PR #56 (`fd29044`). No GitHub checks were
+  configured; focused local tests and the CLI check passed. This is still not
+  a full root migration: source-checkout relocation and the wider root-owned
   path inventory remain open.
 
 - Run #109 (Client, `3dc5532`) built and staged both native platforms. Linux
