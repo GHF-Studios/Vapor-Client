@@ -573,7 +573,7 @@ jobs:
         if: ${{ needs.validate-request.outputs.validation == 'workspace-check' }}
         shell: bash
         run: |
-          set -euo pipefail
+          set -euo pipefailCould not delete temporary bootstrap tag
           client="$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Client"
           cd "$client"
           client_windows="$(cygpath -w "$client")"
@@ -1145,6 +1145,6 @@ jobs:
               [[ "$status" == '204' ]] || { echo "Could not delete temporary bootstrap release $tag (HTTP $status)." >&2; exit 1; }
             fi
             status="$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' -X DELETE "${headers[@]}" "$api/git/refs/tags/$tag")"
-            [[ "$status" == '204' || "$status" == '404' ]] || { echo "Could not delete temporary bootstrap tag $tag (HTTP $status)." >&2; exit 1; }
+            [[ "$status" == '204' || "$status" == '404' ]] || { if [[ "$status" == '422' ]] && [[ "$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' "${headers[@]}" "$api/git/ref/tags/$tag")" == '404' ]]; then echo "Temporary bootstrap tag $tag is already absent."; else echo "Could not delete temporary bootstrap tag $tag (HTTP $status)." >&2; exit 1; fi; }
           done
           echo 'Temporary role bootstrap releases and tags retired after stable publication.'
