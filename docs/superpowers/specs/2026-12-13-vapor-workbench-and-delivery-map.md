@@ -237,8 +237,11 @@ accessors and constructors, compatibility spellings on `VaporRootLayout`, the
 old `VAPOR_USER_DATA_ROOT` environment fallback, and related facade exports.
 Core, providers, client process setup, source state, Cargo, toolchain, content,
 and uninstall flows now pass the selected root directly. CLI, Installer,
-Steam Entrypoint, and shared setup helpers use the same contract. The retired `user-data/` child is no longer recognized as a separate owned
-root; it is outside the supported layout. Workspace tests pass on Linux;
+Steam Entrypoint, and shared setup helpers use the same contract. The retired
+`user-data/` child is no longer recognized as a separate owned root; it is
+outside the supported layout. Superworkspace validation accepts either the
+selected root itself or a disjoint external workspace, not the old split
+`~/Vapor` plus nested `user-data/` arrangement. Workspace tests pass on Linux;
 Windows runtime behavior remains unverified.
 
 Cargo path clarification: `debug` and `release` are Cargo profiles. A
