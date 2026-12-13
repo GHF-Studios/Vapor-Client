@@ -83,9 +83,13 @@
   and a Windows GNU/LLVM target check pass using existing selected-root
   targets. The existing debug target is now 31 GiB; no target root or Cargo
   profile was added.
-- GUI use of the shared task engine, the full task contract, package semantics,
-  complete paired signed release gates, Windows runtime installation/recovery,
-  and a clean-install restore remain unverified.
+- The IDE Run menu now uses the shared workspace task service and supports all,
+  installable, or one named Cargo project. The mapping and all 120
+  `vapor_ide_ui` tests passed; the local Client deployment contains the new
+  controls. Vapor-GUI `b090169` and Client pointer `eaa80b0` are pushed to
+  `dev`. This verifies the Linux GUI task-dispatch slice, not the full task
+  contract. Package semantics, paired signed release gates, Windows runtime
+  installation/recovery, and clean-install restore remain unverified.
 - The detailed entries below are dated investigation history. Where an older
   snapshot conflicts with this block, this current status and the workbench map
   are authoritative.
