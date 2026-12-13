@@ -363,9 +363,10 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
   reused existing selected-root debug targets; no additional Cargo profile or
   target root was introduced.
 - The `.vapor` command scripts are a first task vertical slice, not yet the
-  complete task-description contract. GUI invocation, portable task inputs,
-  local build/stage usability, package semantics, and the full Linux/Windows
-  release gates remain incomplete and unverified.
+  complete task-description contract. The IDE Run menu now dispatches the same
+  workspace `Build release` and `Validate` operations as the CLI; GUI access to
+  app/depot and standalone archive packaging, portable task inputs, and the full
+  Linux/Windows release gates remain incomplete and unverified.
 
 ### Local build versus publication boundary — 2026-12-13
 

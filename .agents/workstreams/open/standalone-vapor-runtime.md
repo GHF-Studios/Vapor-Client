@@ -3965,3 +3965,15 @@ Core-owned portable restore follow-up on 2026-12-06:
   sandbox's unprivileged mount view reported it read-only. Elevated host access
   successfully wrote and removed a temporary probe. Continue using the existing
   root and Cargo target; no data was moved.
+
+### GUI release build and validation actions — 2026-12-13
+
+- Added `Build release` and `Validate` to the IDE's Run menu using the same
+  `WorkspaceToolOperation` contract already used by the CLI and service.
+- Added player-readable history labels for release build, validation, and
+  lockfile resolution so those operations do not appear as raw internal IDs.
+- Verification: the new menu regression first failed because the shared action
+  list did not exist; after implementation, all 119 `vapor_ide_ui` tests passed
+  against the existing HDD debug target. Formatting and `git diff --check` pass.
+  This was a GUI crate test build, not a full Vapor Client binary build or local
+  deployment.
