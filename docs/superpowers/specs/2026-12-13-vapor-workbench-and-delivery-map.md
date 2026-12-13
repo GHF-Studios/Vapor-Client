@@ -236,7 +236,8 @@ Selected-root API cleanup: removed `VaporUserDataLayout`, user-data-root
 accessors and constructors, compatibility spellings on `VaporRootLayout`, the
 old `VAPOR_USER_DATA_ROOT` environment fallback, and related facade exports.
 Core, providers, client process setup, source state, Cargo, toolchain, content,
-and uninstall flows now pass the selected root directly. The old literal
+and uninstall flows now pass the selected root directly. CLI, Installer,
+Steam Entrypoint, and shared setup helpers use the same contract. The old literal
 `user-data/` path is still recognized only by uninstall safety logic and is not
 a supported runtime layout; deciding whether to delete that narrowly scoped
 legacy erasure handling remains part of the cleanup pass. Workspace tests pass

@@ -96,7 +96,7 @@ fn write_toolchain_shim(
     tool_name: &str,
     target: &Path,
 ) -> Result<(), String> {
-    let tools_root = user_data_root()?;
+    let tools_root = vapor_root()?;
     let install_root = resolve_install_root()?;
     let source = format!(
         "#!/usr/bin/env bash\nset -euo pipefail\n\nexport {}={}\nexport RUSTUP_HOME={}\nexport CARGO_HOME={}\nexport PATH={}:{}:{}:\"$PATH\"\n\nTOOL_NAME={}\nREAL_TOOL={}\nREAL_RUSTUP={}\n\ncase \"${{1:-}}\" in\n    +*)\n        REQUESTED_TOOLCHAIN=\"${{1#+}}\"\n        shift\n        exec \"$REAL_RUSTUP\" run \"$REQUESTED_TOOLCHAIN\" \"$TOOL_NAME\" \"$@\"\n        ;;\nesac\n\nexec \"$REAL_TOOL\" \"$@\"\n",
@@ -121,7 +121,7 @@ fn verify_rustrover_setup(
     toolchain_shim: &RustRoverToolchainShim,
     cargo_projects: &[CargoProjectRegistration],
 ) -> Result<Vec<String>, String> {
-    let tools_root = user_data_root()?;
+    let tools_root = vapor_root()?;
     let mut checks = Vec::new();
 
     for executable_path in [

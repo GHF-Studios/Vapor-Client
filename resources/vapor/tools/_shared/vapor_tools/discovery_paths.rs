@@ -266,7 +266,7 @@ fn dedupe_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 
 fn write_vapor_home_anchor(vapor_home: &Path) -> Result<PathBuf, String> {
     let anchor = vapor_home_anchor_file()
-        .ok_or_else(|| "cannot locate Vapor User Data for the Vapor-home anchor".to_owned())?;
+        .ok_or_else(|| "cannot locate Vapor root for the Vapor-home anchor".to_owned())?;
     if let Some(parent) = anchor.parent() {
         fs::create_dir_all(parent).map_err(io("create Vapor home anchor directory", parent))?;
     }
@@ -294,7 +294,7 @@ fn remove_vapor_home_anchor() -> Result<bool, String> {
 }
 
 fn vapor_home_anchor_file() -> Option<PathBuf> {
-    vapor_core::product_layout::user_data_root()
+    vapor_core::product_layout::vapor_root()
         .and_then(|root| {
             vapor_core::product_layout::state_root_for(&root)
                 .ok()
@@ -398,8 +398,8 @@ fn find_tool_script(relative: &str, vapor_home: Option<&Path>) -> Option<PathBuf
 
 fn tool_root_candidates(vapor_home: Option<&Path>) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
-    if let Ok(user_data) = user_data_root() {
-        candidates.push(user_data.join("resources/vapor/tools"));
+    if let Ok(vapor_root) = vapor_root() {
+        candidates.push(vapor_root.join("resources/vapor/tools"));
     }
     if let Some(vapor_home) = vapor_home {
         candidates.push(vapor_home.join("resources/vapor/tools"));
@@ -410,7 +410,7 @@ fn tool_root_candidates(vapor_home: Option<&Path>) -> Vec<PathBuf> {
 }
 
 fn app_root_tool_path(vapor_home: Option<&Path>, relative: &str) -> PathBuf {
-    user_data_root()
+    vapor_root()
         .or_else(|_| {
             vapor_home
                 .map(Path::to_path_buf)
@@ -422,8 +422,8 @@ fn app_root_tool_path(vapor_home: Option<&Path>, relative: &str) -> PathBuf {
         .join(relative)
 }
 
-fn expected_rust_bin(user_data_root: &Path) -> Result<PathBuf, String> {
-    Ok(user_data_root
+fn expected_rust_bin(vapor_root: &Path) -> Result<PathBuf, String> {
+    Ok(vapor_root
         .join("tools/rustup/home/toolchains")
         .join(format!("{RUST_TOOLCHAIN}-{}", host_rust_target()?))
         .join("bin"))
