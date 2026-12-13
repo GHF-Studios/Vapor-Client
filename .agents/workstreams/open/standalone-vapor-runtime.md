@@ -1,5 +1,21 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+### Canonical staged-output contract — 2026-12-13
+
+- Removed release promotion's reads from both retired staging layouts. Binary
+  and library promotion now resolves only
+  `output/<debug|release>/<project>/<runtime-target>/<file>`; absent staging
+  reports the canonical missing path and the Vapor task can restage from the
+  existing Cargo target.
+- Updated current CLI, manifest, Steam development, content, and Windows
+  cross-build documentation to use the canonical path. The cleanup inventory
+  still recognizes `output/dev` solely as removable generated data; it is not
+  an input to builds or promotion.
+- Verification: first the new test failed on the old fallback, then all four
+  promotion tests and all 90 `vapor_client_provider` tests passed. Changed Rust
+  files pass scoped rustfmt. Tests reused `/mnt/storage_alpha/Vapor/targets/path-reform`;
+  no new target/profile, Client app build, deploy, publication, or data move.
+
 ## Current status — 2026-12-13
 
 - Selected-root cleanup removed `VaporUserDataLayout`, its accessors and

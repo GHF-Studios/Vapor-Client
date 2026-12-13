@@ -121,9 +121,9 @@ Rules:
   `output/<debug|release>/<project>/<runtime-target>/`. The Vapor development
   build action maps to Cargo's `debug` profile; do not append Cargo's profile
   directory again. Cargo's reusable build state stays under `targets/`; output
-  is a regenerable staging area. During a transition, promotion may read an
-  already-staged legacy output to avoid forcing an unnecessary rebuild, while
-  all new writes use the canonical path.
+  is a regenerable staging area. Promotion reads only the canonical path; if
+  staging is absent, rerun the Vapor build/stage task from the existing Cargo
+  target instead of relying on historical output layouts.
 - The current Linux and Windows layouts are evidence, not compatibility
   targets. Preserve their structural lessons (ownership boundaries, source and
   workspace relationships, expensive incremental state, and OS integration
