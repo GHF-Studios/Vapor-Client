@@ -1,4 +1,5 @@
 #!/bin/sh
+# Vapor managed launcher
 set -eu
 
 target="x86_64-unknown-linux-gnu"

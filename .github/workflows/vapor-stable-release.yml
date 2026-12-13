@@ -574,37 +574,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sources="$(cygpath -u "$VAPOR_ROOT")/sources"
-          for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint; do
-            workspace="$sources/Vapor-Client/$name"
-            test -f "$workspace/Cargo.toml"
-            workspace_windows="$(cygpath -w "$workspace")"
-            echo "Vapor-managed locked check: $name"
-            "$VAPOR_RELEASE_CLI" sdk --workspace "$workspace_windows" check
-          done
-
-      - name: Build with Vapor
-        if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
-        shell: bash
-        run: |
-          set -euo pipefail
           client="$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Client"
           cd "$client"
-          # Source cloning records the checkout in the Superworkspace, but it
-          # does not make it Vapor's active source. Select this exact checkout
-          # for the one-shot managed build without changing saved user state.
           client_windows="$(cygpath -w "$client")"
-          VAPOR_DISTRIBUTION_JOB=steam-release-v1 VAPOR_WORKSPACE="$client_windows" "$VAPOR_RELEASE_CLI" root build --release --target x86_64-pc-windows-gnullvm
+          VAPOR_WORKSPACE="$client_windows" \
+            "$VAPOR_RELEASE_CLI" script run release-workspace-check
 
-      - name: Stage standalone with Vapor
+      - name: Build and stage through the versioned Vapor task
         if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
         shell: bash
         run: |
           set -euo pipefail
           client="$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Client"
           cd "$client"
+          client_windows="$(cygpath -w "$client")"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
-          "$VAPOR_RELEASE_CLI" root stage-standalone --target x86_64-pc-windows-gnullvm | tee "$runner_temp/vapor-stage.log"
+          # Keep the exact staged source active for this build without changing
+          # the saved Superworkspace selection.
+          VAPOR_DISTRIBUTION_JOB=steam-release-v1 VAPOR_WORKSPACE="$client_windows" \
+            "$VAPOR_RELEASE_CLI" script run release-build-windows \
+            | tee "$runner_temp/vapor-stage.log"
           python - "$runner_temp/vapor-stage.log" "$GITHUB_ENV" <<'PY'
           import re
           import sys
@@ -697,7 +686,7 @@ jobs:
     needs: validate-request
     uses: ./.github/workflows/vapor-local-build.yml
     with:
-      target_os: current
+      target_os: linux
       validation: ${{ needs.validate-request.outputs.validation == 'workspace-check' && 'workspace-check' || 'candidate' }}
       source_revision: ${{ github.sha }}
 
@@ -723,7 +712,7 @@ jobs:
       - name: Download the same-run native Linux stage
         uses: actions/download-artifact@v8
         with:
-          name: vapor-stage-current-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: vapor-stage-linux-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/vapor-linux-stage
 
       - name: Verify the independent native Linux and Windows stages

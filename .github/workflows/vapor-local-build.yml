@@ -7,8 +7,8 @@ on:
         description: Build for Linux, Windows, or both (relative to this Linux runner)
         type: choice
         options:
-          - current
-          - other
+          - linux
+          - windows
           - both
         default: both
         required: true
@@ -52,7 +52,6 @@ concurrency:
 jobs:
   build-stage:
     name: Vapor-managed ${{ inputs.target_os }} build
-    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') }}
     outputs:
       version: ${{ steps.bootstrap.outputs.version }}
     runs-on: ubuntu-22.04
@@ -61,8 +60,14 @@ jobs:
       - name: Select Vapor root and show disk space
         id: paths
         shell: bash
+        env:
+          REF: ${{ github.ref }}
         run: |
           set -euo pipefail
+          if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' ]]; then
+            echo "Unsupported source branch '$REF'; choose main or dev." >&2
+            exit 1
+          fi
           vapor_root="$HOME/Vapor"
           echo "VAPOR_ROOT=$vapor_root" >> "$GITHUB_ENV"
           echo "VAPOR_CI_ROOT=$vapor_root" >> "$GITHUB_ENV"
@@ -84,14 +89,11 @@ jobs:
             *) echo "Unsupported validation operation: $VALIDATION" >&2; exit 2 ;;
           esac
           case "$TARGET_OS" in
-            current) args='--target x86_64-unknown-linux-gnu' ;;
-            other) args='--target x86_64-pc-windows-gnullvm' ;;
-            both) args='--release-targets' ;;
+            linux|windows|both) task="release-build-$TARGET_OS" ;;
             *) echo "Unsupported target_os: $TARGET_OS" >&2; exit 2 ;;
           esac
-          echo "args=$args" >> "$GITHUB_OUTPUT"
-          echo "VAPOR_TARGET_OS=$TARGET_OS" >> "$GITHUB_ENV"
-          echo "Vapor build targets: $args"
+          echo "task=$task" >> "$GITHUB_OUTPUT"
+          echo "Vapor task: $task"
 
       - name: Download and verify the signed Linux Vapor setup
         id: bootstrap
@@ -260,11 +262,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint; do
-            workspace="$VAPOR_CI_CLIENT_SOURCE/$name"
-            test -f "$workspace/Cargo.toml"
-            "$VAPOR_RELEASE_CLI" sdk --workspace "$workspace" check
-          done
+          cd "$VAPOR_CI_CLIENT_SOURCE"
+          VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" \
+            "$VAPOR_RELEASE_CLI" script run release-workspace-check
 
       - name: Prepare virtual X11 for Linux release tools
         if: ${{ inputs.validation != 'workspace-check' }}
@@ -284,9 +284,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "$VAPOR_CI_CLIENT_SOURCE"
-          read -r -a target_args <<< '${{ steps.target.outputs.args }}'
-          xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root build --release "${target_args[@]}"
-          xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" "$VAPOR_RELEASE_CLI" root stage-standalone "${target_args[@]}"
+          xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" \
+            "$VAPOR_RELEASE_CLI" script run '${{ steps.target.outputs.task }}'
           stage="$VAPOR_CI_ROOT/output/standalone/release"
           test -d "$stage"
           echo "VAPOR_STAGED_ROOT=$stage" >> "$GITHUB_ENV"
@@ -313,7 +312,7 @@ jobs:
 
   linux-native-smoke:
     name: Native Linux setup smoke
-    if: ${{ inputs.validation != 'workspace-check' && (inputs.target_os == 'current' || inputs.target_os == 'both') }}
+    if: ${{ inputs.validation != 'workspace-check' && (inputs.target_os == 'linux' || inputs.target_os == 'both') }}
     needs: build-stage
     runs-on: ubuntu-22.04
     steps:
@@ -344,7 +343,7 @@ jobs:
 
   windows-native-smoke:
     name: Native Windows setup smoke
-    if: ${{ inputs.validation != 'workspace-check' && (inputs.target_os == 'other' || inputs.target_os == 'both') }}
+    if: ${{ inputs.validation != 'workspace-check' && (inputs.target_os == 'windows' || inputs.target_os == 'both') }}
     needs: build-stage
     runs-on: windows-2022
     steps:

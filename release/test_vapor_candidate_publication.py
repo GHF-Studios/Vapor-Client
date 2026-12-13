@@ -139,6 +139,87 @@ class SignedBundleTests(unittest.TestCase):
 
 
 class WorkflowBoundaryTests(unittest.TestCase):
+    def test_local_build_rejects_unsupported_branch_instead_of_skipping(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
+        build_stage = workflow.split("  build-stage:", 1)[1].split("\n  linux-native-smoke:", 1)[0]
+
+        self.assertNotRegex(build_stage, r"(?m)^    if:")
+        self.assertIn("REF: ${{ github.ref }}", build_stage)
+        self.assertIn("""if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' ]]; then""", build_stage)
+        self.assertIn("Unsupported source branch", build_stage)
+
+    def test_local_build_names_linux_and_windows_targets_explicitly(self):
+        root = Path(__file__).resolve().parents[1]
+        local = (root / ".github/workflows/vapor-local-build.yml").read_text()
+        release = (root / ".github/workflows/vapor-stable-release.yml").read_text()
+
+        self.assertIn("          - linux\n          - windows\n          - both", local)
+        self.assertIn('linux|windows|both) task="release-build-$TARGET_OS"', local)
+        self.assertIn("inputs.target_os == 'linux'", local)
+        self.assertIn("inputs.target_os == 'windows'", local)
+        self.assertIn("target_os: linux", release)
+        self.assertIn("vapor-stage-linux-${{ github.sha }}", release)
+        self.assertNotIn("target_os: current", release)
+        self.assertNotIn("vapor-stage-current-", release)
+
+    def test_workspace_check_task_is_versioned_in_vapor_and_called_by_actions(self):
+        root = Path(__file__).resolve().parents[1]
+        task = root / "resources/vapor/vapor-scripts/release-workspace-check.vapor"
+        workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
+
+        self.assertTrue(task.is_file(), "the workspace-check task must be versioned in the source repo")
+        self.assertEqual(
+            task.read_text().splitlines(),
+            [
+                "# Check every release Cargo workspace through Vapor's pinned SDK.",
+                "sdk --workspace Vapor check",
+                "sdk --workspace Vapor-GUI check",
+                "sdk --workspace Vapor-CLI check",
+                "sdk --workspace Vapor-Installer check",
+                "sdk --workspace Vapor-Steam-Entrypoint check",
+            ],
+        )
+        self.assertIn('"$VAPOR_RELEASE_CLI" script run release-workspace-check', workflow)
+        self.assertNotIn('for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint', workflow)
+
+    def test_candidate_build_and_stage_are_versioned_vapor_tasks(self):
+        root = Path(__file__).resolve().parents[1]
+        scripts = root / "resources/vapor/vapor-scripts"
+        expected = {
+            "release-build-linux.vapor": [
+                "# Build and stage the Linux Vapor release target.",
+                "root build --release --target x86_64-unknown-linux-gnu",
+                "root stage-standalone --target x86_64-unknown-linux-gnu",
+            ],
+            "release-build-windows.vapor": [
+                "# Build and stage the Windows Vapor release target.",
+                "root build --release --target x86_64-pc-windows-gnullvm",
+                "root stage-standalone --target x86_64-pc-windows-gnullvm",
+            ],
+            "release-build-both.vapor": [
+                "# Build and stage both Vapor release targets.",
+                "root build --release --release-targets",
+                "root stage-standalone --release-targets",
+            ],
+        }
+        for filename, lines in expected.items():
+            task = scripts / filename
+            self.assertTrue(task.is_file(), f"missing Vapor task {filename}")
+            self.assertEqual(task.read_text().splitlines(), lines)
+
+        workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
+        self.assertIn("script run '${{ steps.target.outputs.task }}'", workflow)
+        self.assertNotIn('"$VAPOR_RELEASE_CLI" root build', workflow)
+        self.assertNotIn('"$VAPOR_RELEASE_CLI" root stage-standalone', workflow)
+
+        stable_release = (root / ".github/workflows/vapor-stable-release.yml").read_text()
+        self.assertIn('"$VAPOR_RELEASE_CLI" script run release-build-windows', stable_release)
+        self.assertNotIn('"$VAPOR_RELEASE_CLI" root build --release', stable_release)
+        self.assertNotIn('"$VAPOR_RELEASE_CLI" root stage-standalone', stable_release)
+        self.assertIn('"$VAPOR_RELEASE_CLI" script run release-workspace-check', stable_release)
+        self.assertNotIn("for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint; do", stable_release)
+
     def test_linux_bootstrap_installs_to_an_explicit_vapor_root(self):
         root = Path(__file__).resolve().parents[1]
         workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()

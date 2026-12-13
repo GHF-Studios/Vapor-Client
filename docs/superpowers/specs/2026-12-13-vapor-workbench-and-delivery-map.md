@@ -70,8 +70,10 @@ OS-owned integration pointers are the only expected differences.
 ├── cache/                downloads and disposable caches
 ├── config/               Vapor configuration and selected-root metadata
 ├── data/                 setup, source inventory, registrations, task state
+├── keys/                 local Vapor infrastructure keys; excluded from exports
 ├── logs/                 Vapor operation logs
 ├── output/               named build/package/deploy outputs
+├── platform/             Platform integration state, including SSH access
 ├── sources/              registered first-party Superworkspace checkouts
 ├── targets/              Cargo target trees, isolated by workspace/target/profile
 ├── tmp/                  bounded task and transaction temp space
@@ -83,9 +85,18 @@ Rules:
 - Every Vapor-owned persistent file and ordinary task temporary file derives
   from this root. Child processes receive explicit root-relative paths and
   managed environment variables.
+- Local infrastructure credentials belong below `keys/` with restrictive
+  permissions and stay out of repositories and portable setup exports.
+  Platform SSH access state belongs below `platform/ssh-access/`.
 - OS integration is a small pointer/shortcut/registry entry to the selected
   root, never a second Vapor data store. A downloaded bootstrap may run outside
   the root only to establish it.
+- The external command must also be stable: Linux registers
+  `$HOME/.local/bin/vapor` and puts only that directory on managed shell PATH;
+  Windows registers `%USERPROFILE%\\.local\\bin\\vapor.cmd` and adds that
+  directory to the user PATH. Both shims resolve the selected root on every
+  launch. Never write a release-specific binary path into shell or user PATH
+  state. These small OS entrypoints are pointers, not a second install.
 - Host facilities and explicitly OS-owned dependencies remain OS-owned. Git
   detection may find a compatible system Git; otherwise Vapor explains how to
   install it through the OS. Vapor does not build or silently vendor Git.
@@ -93,11 +104,23 @@ Rules:
   prerequisite for ordinary Vapor setup or development.
 - First-party sources managed by Vapor live in `sources/`. An explicitly
   opened external project remains user-owned; Vapor must not silently move it.
-- Build targets are per workspace and target/profile, persistent between runs,
-  and removable through Vapor's explicit cleanup UI. No candidate-only target
-  override or shared Cargo namespace across independent workspaces.
-- Relocation is a deliberate copy/verify/repoint operation. No automatic
-  migration or deletion of the old root.
+- Cargo target roots are persistent and managed beneath `targets/`, scoped by
+  build host and workspace. Cargo owns the `debug` and `release` profile
+  directories (and target-triple subdirectories where used) beneath each
+  root; profiles are not separate Vapor root names. Target cleanup is an
+  explicit Vapor operation. Avoid ad-hoc target overrides that create duplicate
+  copies of the same workspace build state.
+- The current Linux and Windows layouts are evidence, not compatibility
+  targets. Preserve their structural lessons (ownership boundaries, source and
+  workspace relationships, expensive incremental state, and OS integration
+  pointers), but do not reproduce the old directory trees or retain legacy
+  paths solely for compatibility. Implement the canonical root layout directly.
+- A clean install/reinstall into the explicitly selected root is a valid
+  pre-alpha transition. Do not silently migrate legacy data. Preserve or reuse
+  a specific existing artifact only when it has a clear owner and doing so
+  materially avoids wasted work; Cargo state is an operational optimization,
+  not a constraint on the target architecture. Review the old layout for
+  structural insights before retiring it.
 
 ## Map 3 — setup and local workbench
 
@@ -196,6 +219,14 @@ dispatch remain retired.
 
 ### Historical baseline and latest update — 2026-12-13
 
+Cargo path clarification: `debug` and `release` are Cargo profiles. A
+`CARGO_TARGET_DIR` is the parent that Cargo fills with profile and, when
+cross-compiling, target-triple directories. The local `targets/path-reform`
+directory is a manual build target override, not a profile name or canonical
+Vapor target layout. Existing Cargo fingerprints can embed the target path, so
+renaming or copying that tree can force rebuilds; reconcile its use before any
+cleanup or migration.
+
 The run #109 packaging failure and `478741f` correction below are historical
 baseline evidence. Subsequent packaging work has now been merged to `dev`:
 
@@ -210,12 +241,70 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
   signed native install gates, publication, and post-publication smoke were
   skipped. Its Windows smoke was skipped because that job ran on Linux.
 - Thus #110 is neither validation of PR #54's Vapor-owned archive command nor
-  a complete paired release. The merged implementation still needs one
-  candidate run on `dev`; a real release additionally requires both native
-  signed-install gates and explicit publication from `main`.
+  a complete paired release. Run #111 below validates the merged archive
+  command; a real release additionally requires both native signed-install
+  gates and explicit publication from `main`.
 - Candidate run [#111](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49064939030)
-  is running from `dev` in default candidate mode against the merged archive
-  command; it does not publish.
+  completed successfully from `dev` in default candidate mode. Linux and
+  Windows build/stage lanes and standalone packaging/validation succeeded.
+  Candidate signing, the signed-candidate install lifecycle on both native
+  operating systems, publication, and post-publication smoke were skipped by
+  candidate mode. This validates the merged archive command, not the complete
+  paired release gate.
+- Live root inventory on 2026-12-13: `/mnt/storage_alpha/Vapor` is the
+  selected root and contains the existing `targets/path-reform` target. The
+  registered source home has now been copied to `/mnt/storage_alpha/Vapor/sources`
+  and hash-verified; `data/state/sources.toml` stores the active Client path as
+  `sources/Vapor-Client`. A later comparison found no unique source work or
+  commits in the old `/home/leslieghf/Vapor/sources` mirror; that duplicate has
+  since been removed. No Cargo output was moved or copied.
+- Structural lessons retained from the superseded Linux layout: first-party
+  checkouts lived in `~/Vapor/sources`; installed releases, managed tools,
+  Cargo targets, and staged output lived in XDG-managed `~/.local/share/vapor`;
+  a much smaller `~/Vapor/user-data` held separate SSH/Platform integration
+  state; shell configuration and root locators were external launch pointers;
+  and Steam-owned content was outside Vapor's runtime home. Those paths had
+  distinct owners even though the split made the setup feel fragmented. The
+  selected-root design consolidates Vapor-owned state under the chosen root
+  while retaining purpose-specific subdirectories; it does not turn everything
+  into an undifferentiated `userdata` folder or absorb host/Steam-owned data.
+  The stale absolute release path in shell startup also proved that a correct
+  root locator is insufficient unless every launcher resolves through it.
+- Live shell inspection found that the old `~/.local/share/vapor` install had
+  a 23 GiB data tree while `.profile` and `.bashrc` still pinned PATH to its
+  `0.1.1` release. The selected-root pointer already referenced the HDD root,
+  but the shell therefore launched the stale install. Root selection must
+  register a root-independent command shim and update marked PATH blocks before
+  changing the locator; the lesson and implementation are recorded in the
+  standalone runtime workstream.
+- The installer now registers a stable Linux user shim and marked PATH block;
+  Windows has the matching `.cmd` shim and user-PATH registration. Linux
+  formatting and installer tests pass, and a clean login shell resolves the
+  shim to `/mnt/storage_alpha/Vapor/apps/vapor/releases/0.5.0-pre-alpha-0.1.7`.
+  After capturing the legacy-layout evidence, the old 23 GiB XDG Vapor tree and
+  stale `~/.config/Vapor/home.path` were removed. Post-removal local Client
+  deployment still succeeds from the selected root. About 9 GiB was physically
+  reclaimed from the OS drive; Windows behavior is not yet runtime-verified.
+- The persisted Superworkspace field initially pointed to the unrelated
+  ChatGPT workspace, while active/known source fields already resolved beneath
+  this root. The deployed CLI previewed that mismatch, then `source repair
+  --write` changed only the Superworkspace field to `.`. `source status` now
+  reports the Client source open, all 7 Cargo workspaces, and 17 discovered
+  saved sources; no checkout moved.
+- The 17 GiB managed Linux target tree currently has roots matching five of
+  the seven checked-in Cargo workspaces. `targets/path-reform` is separate and
+  has no current code reference. Preserve both until artifact usefulness and
+  the target-layout migration are resolved; this inventory does not imply a
+  cleanup or rebuild.
+- Core now exposes an explicit preview/apply source-home migration, and CLI
+  exposes `source relocate-home PATH [--write]`. The operation copies to the
+  selected root, verifies tree contents and relative Git metadata, then
+  repoints only registered roots inside that source home. It retains the old
+  copy and refuses symlinks, absolute Git pointers, and conflicting target
+  contents. Focused Core tests pass (18/18); the CLI incrementally builds on
+  the existing target. An installed older Client service still needs a local
+  update before it can consume the newer root-relative source registry without
+  an explicit workspace override.
 - The first root-relocation slice now stores Vapor-root-owned source registry
   paths relative to the selected root, while keeping external project paths
   absolute. All 15 focused source-state tests pass on the existing HDD target.
@@ -246,6 +335,37 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
   useful requirements, but their separate, historical implementation states
   show why the target maps above should be the single reference before the next
   broad implementation tranche.
+
+## Current task/delivery implementation checkpoint — 2026-12-13
+
+- The reusable Client workflow's workspace-check loop is now a source-controlled
+  Vapor script, `release-workspace-check.vapor`. Its first live run exposed that
+  SDK commands need to resolve workspace paths from Vapor's selected source
+  cursor, not the installed app directory. SDK dispatch now supplies that source
+  context when available, while preserving source-free SDK commands.
+- Release build-and-stage sequencing is now represented by three versioned
+  Vapor scripts: `release-build-linux.vapor`, `release-build-windows.vapor`,
+  and `release-build-both.vapor`. Both the reusable Linux build workflow and
+  the native Windows release job invoke these versioned tasks; Actions supplies
+  hosted X11 where needed, then checks and uploads staged output. The Windows
+  job no longer duplicates the root build/stage command arguments or ordering.
+- Verification: the full Vapor Cargo workspace and Installer workspaces pass;
+  the 161 Vapor-CLI library tests and 80 release-helper tests pass. All five
+  workspace checks passed through both the built CLI and the
+  installed release CLI in the same source-directory context used by Actions.
+  Each build task dry-runs through the installed CLI. Formatting and diff
+  checks pass. A Windows GNU/LLVM target check also passes with the managed
+  LLVM-MinGW compiler and the existing selected-root debug target; it caught
+  and fixed a Windows-only UTF-16 slice-prefix type error in SDK argument
+  handling. The Windows release-task boundary regression test passes, and the
+  installed CLI dry-run prints both expected Windows task commands. No release
+  build, publication, deployment, or remote Actions run was started. Checks
+  reused existing selected-root debug targets; no additional Cargo profile or
+  target root was introduced.
+- The `.vapor` command scripts are a first task vertical slice, not yet the
+  complete task-description contract. GUI invocation, portable task inputs,
+  local build/stage usability, package semantics, and the full Linux/Windows
+  release gates remain incomplete and unverified.
 
 ## Migration order
 
