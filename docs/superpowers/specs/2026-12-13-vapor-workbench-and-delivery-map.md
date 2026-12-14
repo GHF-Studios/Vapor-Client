@@ -77,6 +77,7 @@ OS-owned integration pointers are the only expected differences.
 ├── output/               named build/package/deploy outputs
 ├── platform/             Platform integration state, including SSH access
 ├── sources/              registered first-party Superworkspace checkouts
+├── steam/                SteamCMD-owned login and runtime state
 ├── targets/              Cargo roots, partitioned by build host/workspace
 ├── tmp/                  bounded task and transaction temp space
 └── tools/                managed Rust/Cargo, SteamCMD, and related tools/state
@@ -596,10 +597,12 @@ activation paths, Workshop staging, and service fixture-temp checks now derive
 their root-owned directories through `VaporRootLayout`. More direct path
 construction remains elsewhere and must be audited by distinguishing selected
 Vapor-root paths from app-instance, source-workspace, and test-fixture paths.
-This pass adds canonical accessors for managed SteamCMD, staging, and installed
-Vapor scripts, and routes SteamCMD discovery, candidate output, installer
-staging, and installed-script lookup through them. Source-controlled scripts
-under a repository remain source-relative by design.
+Recent path passes add canonical accessors for managed SteamCMD, cross-compilers,
+SteamCMD runtime state, staging, installed Vapor scripts, content, and output.
+SteamCMD discovery, environment reporting, linker selection, content state,
+cross-toolchain readiness/install paths, candidate output, installer staging,
+and installed-script lookup now use those accessors. Source-controlled scripts
+and workspace content remain source-relative by design.
 
 Do not rename files or merge schemas piecemeal. The reform needs explicit
 ownership for source/repository identity, workspace composition,

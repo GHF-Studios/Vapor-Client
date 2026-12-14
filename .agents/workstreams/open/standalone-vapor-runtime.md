@@ -2,26 +2,28 @@
 
 ## Current checkpoint — Root-path authority and manifest ownership — 2026-12-14
 
-- Centralized `tools/steamcmd`, root `staging`, and installed
-  `resources/vapor/vapor-scripts` in `VaporRootLayout`; SteamCMD discovery,
-  environment reporting, CLI readiness, candidate output, and installer
-  staging now use canonical accessors. Source-controlled scripts remain
-  repository-relative.
-- Commits: Vapor `025c242`, Vapor-CLI `76950e5`, Vapor-Installer `2adc99d`,
-  Client parent `701bea0`. All four worktrees are clean; local branches remain
-  ahead of their remotes. These changes have not been pushed or deployed.
-- Verification on the existing HDD target: the root-layout regression passed;
-  `cargo check` passed for Core/SDK, CLI, and Installer. Changed Rust files pass
-  scoped rustfmt. Workspace-wide `cargo fmt --check` still reports an unrelated
+- Centralized selected-root paths for SteamCMD, Zig, LLVM-MinGW, cross-tool
+  wrappers, Steam state, staging, installed Vapor scripts, content, and output.
+  Core/Client linker providers, SteamCMD discovery and environment reporting,
+  CLI readiness/candidate output, content storage, and Installer staging now
+  use `VaporRootLayout`. Source-controlled scripts remain repository-relative.
+- Commits: Vapor `025c242` and `d61e9fd`, Vapor-CLI `76950e5`, Vapor-Installer
+  `2adc99d`, Client parent `701bea0` (newer parent checkpoint pending). These
+  are local, unpushed changes.
+- Verification on the existing HDD target: root-layout regression passed;
+  Core's nine cross-toolchain tests passed; `cargo check` passed for Core,
+  Client Provider, SDK, CLI, and Installer. Changed Rust files pass scoped
+  rustfmt. Workspace-wide `cargo fmt --check` still reports an unrelated
   existing import-order diff in Core's `uninstall.rs`; it was left untouched.
 - Manifest taxonomy remains an open design issue. The user reaffirmed that the
   `App.vapor.toml`, `App-Source.vapor.toml`, and related `*.vapor.toml` files
   are confusing, conflated, and redundant. No schema or manifest migration was
   made. Resolve identity ownership and explicit lifecycle references before
   changing the schema.
-- Next: continue auditing direct joins against the selected-root map, while
-  keeping source/workspace/app-instance paths distinct; settle the manifest
-  identity boundary before proposing an implementation plan.
+- Next: update the parent submodule pointer/checkpoint, continue auditing
+  direct joins against the selected-root map while distinguishing source,
+  workspace, and app-instance paths, and settle the manifest identity boundary
+  before proposing a schema migration.
 
 ## Current checkpoint — Stable candidate version collision preflight — 2026-12-14
 
