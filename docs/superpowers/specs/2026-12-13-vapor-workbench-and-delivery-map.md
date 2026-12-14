@@ -230,13 +230,16 @@ that truly repeat. Self-hosted runner registration and remote-to-local
 dispatch remain retired.
 
 Initial repository-task contract: each repository stores named recipes in
-`tasks/NAME.vapor`, one Vapor Shell command per line. `vapor task run NAME
---workspace PATH` resolves the recipe relative to that workspace and uses the
-same parser and operations as interactive Vapor. Recipes cannot invoke scripts
-or tasks recursively, exit the host shell, perform real publishing, delete
-Workshop items, send diagnostics, or apply IDE repairs. This is intentionally
-a small first contract; richer inputs should be added only when a real task
-requires them.
+`tasks/NAME.vapor`, one Vapor task step per line. CLI and GUI submit one typed
+`RunTask` action to the Vapor Client service; the shared application layer
+validates every line before execution and owns step execution, progress,
+cancellation, and results. The initial grammar supports managed SDK `fmt`,
+`check`, and `test`, release builds, and standalone staging with declared or
+explicit targets. SDK paths must remain inside the open repository, explicit
+targets must be declared by its workspace manifest, and arbitrary shell
+commands are rejected. Preview validates the recipe and reports the ordered
+steps without running them. Extend this small contract only for a real task
+requirement.
 
 ## Evidence from the current map
 
@@ -467,9 +470,9 @@ publication, deployment, or remote Actions run was created.
 
 These are intentionally bounded; do not let them reopen settled principles:
 
-- Repository tasks use the deliberately small `tasks/NAME.vapor` format: one
-  normal Vapor command per line, shared by local CLI and hosted Actions. Keep
-  this simple until a concrete task needs declared inputs or richer composition.
+- Repository tasks use the deliberately small `tasks/NAME.vapor` format with
+  a strict supported-step vocabulary. CLI and GUI now submit the same service
+  action; keep the grammar small until a concrete task needs more composition.
 - Should repeated GitHub-only mechanics live in a small shared workflow repo,
   or remain reusable files in an existing repo until duplication is proven?
 - Which provenance/signing service contract is the smallest reliable hosted
@@ -520,8 +523,31 @@ and native install lifecycle validation for Linux and Windows. Run #126
 published the candidate for both targets.
 
 This completes one paired delivery path, not the full root/workbench reform.
-The task format remains intentionally simple. The GUI exposes shared workspace
-actions and local deploy/package controls, but it does not yet expose the
-repository task list through the same task-dispatch operation as the CLI. Keep
-that as a scoped interoperability gap; do not introduce a richer task schema
-until required by a concrete operation.
+
+## Shared task operation — 2026-12-14
+
+- `vapor_client_application` now parses the checked-in `.vapor` task language
+  and runs SDK checks, release builds, and standalone staging through shared
+  operations with progress, cancellation, and output reporting. The parser
+  rejects shell commands and repository-escaping SDK paths; declared runtime
+  targets are checked against the source manifest.
+- CLI and GUI both submit `WorkspaceAction::RunTask` to the Vapor Client
+  service. Preview validates the entire recipe and lists its steps without
+  running commands. GUI task subprocess launching was removed.
+- Focused verification passes against the existing HDD debug target: task
+  parser tests (5), service tests (99), CLI tests (170), GUI tests (123), the
+  protocol action round-trip, the task readiness regression test, and formatting
+  checks. The build reports existing unrelated dead-code/unused-variable warnings.
+- `vapor client deploy local` refreshed the Linux Developer installation at
+  `0.5.0-pre-alpha-0.1.12` from this source. Running
+  `vapor task run release-build-both --dry-run` through that install returned
+  the expected two-step preview from the shared service. The final installed
+  CLI/service also completed the five-step `release-workspace-check` recipe.
+  This is a local Developer deployment, not a published release or hosted CI
+  result.
+- Hosted workflow YAML invokes `vapor task run` through its bootstrapped stable
+  Vapor CLI/service pair. That pair must include this `RunTask` action before
+  hosted validation exercises the new shared implementation; paired Linux and
+  Windows validation remains outstanding.
+- Source changes remain uncommitted. No new Cargo profile or target root was
+  created for this verification; the existing HDD incremental target was used.
