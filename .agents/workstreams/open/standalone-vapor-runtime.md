@@ -17,6 +17,11 @@
   `VaporRootLayout`. The full shared Vapor workspace format check passes after
   a formatting-only import reorder in Core's `uninstall.rs`; changed Rust files
   also pass scoped rustfmt.
+- `vapor client deploy local` then built and locally deployed the current Client
+  source into `/mnt/storage_alpha/Vapor/apps/vapor/releases/0.5.0-pre-alpha-0.1.12`.
+  The deployed CLI's `source list` smoke check succeeded and showed the Client,
+  shared Vapor, Loo-Cast, and Platform Server source roots. This was a local
+  deployment only; no release was published.
 - Manifest taxonomy remains an open design issue. The user reaffirmed that the
   `App.vapor.toml`, `App-Source.vapor.toml`, and related `*.vapor.toml` files
   are confusing, conflated, and redundant. No schema or manifest migration was
