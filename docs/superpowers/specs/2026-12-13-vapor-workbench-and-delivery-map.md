@@ -229,6 +229,15 @@ and authorities differ. Shared reusable workflow code is limited to mechanics
 that truly repeat. Self-hosted runner registration and remote-to-local
 dispatch remain retired.
 
+Initial repository-task contract: each repository stores named recipes in
+`tasks/NAME.vapor`, one Vapor Shell command per line. `vapor task run NAME
+--workspace PATH` resolves the recipe relative to that workspace and uses the
+same parser and operations as interactive Vapor. Recipes cannot invoke scripts
+or tasks recursively, exit the host shell, perform real publishing, delete
+Workshop items, send diagnostics, or apply IDE repairs. This is intentionally
+a small first contract; richer inputs should be added only when a real task
+requires them.
+
 ## Evidence from the current map
 
 ### Historical baseline and latest update — 2026-12-13

@@ -1,0 +1,3 @@
+# Build and stage the Linux Vapor release target.
+root build --release --target x86_64-unknown-linux-gnu
+root stage-standalone --target x86_64-unknown-linux-gnu

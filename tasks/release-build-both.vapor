@@ -1,0 +1,3 @@
+# Build and stage both Vapor release targets.
+root build --release --release-targets
+root stage-standalone --release-targets
