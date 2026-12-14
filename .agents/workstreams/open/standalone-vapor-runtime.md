@@ -27,10 +27,29 @@
   are confusing, conflated, and redundant. No schema or manifest migration was
   made. Resolve identity ownership and explicit lifecycle references before
   changing the schema.
+- Managed Cargo application PATH now derives tool paths from
+  `VaporRootLayout` instead of duplicating relative joins. Updated its path
+  regression fixtures to model toolchain and inherited tool entries under the
+  same selected Vapor root. The full Vapor SDK workspace test passed through a
+  temporary Vapor task using the existing Linux debug target
+  `targets/linux/fe96664249db5832db6aa9cb994e7019c29bb489d3ab28a2cef37179defcdff5`;
+  its initial test-profile compile took 2m26s, and reruns reused the target.
+  Scoped pinned-rustfmt and diff checks pass. The temporary task recipe was
+  removed. No release or data move occurred.
+- User clarified the selected HDD is mounted read/write. Codex’s normal
+  workspace-write scope excluded the mount, but an elevated access request was
+  approved and a create/delete probe succeeded; no mount or host permission
+  changes were made.
+- Manifest recommendation for review: declare identity once per real entity
+  (source/repository, workspace, shipped product); files describing install,
+  build, or delivery lifecycles refer to those identities rather than repeating
+  or conflating them. Example: Vapor-Client is a source repo; Vapor is the
+  shipped product. Loo-Cast source/workspace identity is distinct from its
+  Steam product/depot delivery policy. No schema migration yet.
 - Next: update the parent submodule pointer/checkpoint, continue auditing
   direct joins against the selected-root map while distinguishing source,
-  workspace, and app-instance paths, and settle the manifest identity boundary
-  before proposing a schema migration.
+  workspace, and app-instance paths, and use the identity recommendation to
+  resolve the manifest boundary before schema migration.
 
 ## Current checkpoint — Stable candidate version collision preflight — 2026-12-14
 
