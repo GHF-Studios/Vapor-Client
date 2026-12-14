@@ -1,5 +1,27 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Run #134 and Windows startup diagnostics — 2026-12-14
+
+- Run [#134](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49290691479)
+  confirmed Linux `release-workspace-check` passes all five tasks with Xvfb
+  active for the whole invocation. Windows completed signed install, Developer
+  setup, and exact-source checkout, then its workspace task failed after the
+  Vapor Client service exited with status 0 at the 15-second mark.
+- The Windows service log was empty. Its installed stable App Instance is
+  `0.5.0-pre-alpha-0.1.14`, which predates the new service lifecycle
+  breadcrumbs, so this run does not reveal whether the service listened,
+  accepted the task client, or received the task request. The cause remains
+  unproven.
+- Added a startup-specific exit error that carries the persistent service-log
+  tail instead of reducing every early exit to `ServiceExited(Some(0))`. The
+  regression test failed before the implementation and passes afterward. All
+  24 `vapor_client` library tests pass; scoped workspace formatting passes.
+  Verification reused `/mnt/storage_alpha/Vapor/targets/path-reform/debug`.
+- This change improves the next diagnosis; it does not yet fix or explain the
+  Windows failure. The updated shared Vapor source must be included in a newly
+  built signed App Instance before another paired workspace check can test the
+  diagnostics on Windows. Do not retry against the old stable App Instance.
+
 ## Current checkpoint — Paired workspace task diagnosis — 2026-12-14
 
 - Client run #133 (`49287690788`, commit `4030e2b`) completed signed installs,
