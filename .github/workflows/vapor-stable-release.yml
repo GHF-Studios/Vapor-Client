@@ -143,6 +143,18 @@ jobs:
             --source-root "$GITHUB_WORKSPACE/candidate-source" \
             --github-output "$GITHUB_OUTPUT"
 
+      - name: Require the next stable release version
+        shell: bash
+        env:
+          CANDIDATE_VERSION: ${{ steps.verified.outputs.version }}
+        run: |
+          set -euo pipefail
+          vapor_tmp="$RUNNER_TEMP/Vapor/tmp"
+          mkdir -p "$vapor_tmp"
+          python trusted/release/choose-next-stable-version.py \
+            --temporary-root "$vapor_tmp" \
+            --require-candidate "$CANDIDATE_VERSION"
+
       - name: Upload the verified unsigned pair once
         id: candidate-upload
         uses: actions/upload-artifact@v7

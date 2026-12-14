@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Select the next stable pre-alpha release after verifying each platform feed."""
 
+import argparse
 import json
 import re
 import subprocess
@@ -58,14 +59,43 @@ def latest_verified_version(platform: str, temp: Path) -> tuple[tuple[int, int, 
     return tuple(map(int, match.groups())), version
 
 
+def next_stable_version(verified: list[tuple[tuple[int, int, int], str]]) -> str:
+    if not verified:
+        raise ValueError("at least one verified stable platform version is required")
+    major, minor, patch = max(item[0] for item in verified)
+    return f"0.5.0-pre-alpha-{major}.{minor}.{patch + 1}"
+
+
+def require_candidate_version(candidate: str, expected: str) -> None:
+    if candidate != expected:
+        raise ValueError(
+            f"candidate version {candidate} is stale or out of sequence; "
+            f"the next stable release version is {expected}. Repackage and revalidate the candidate"
+        )
+
+
 def main() -> None:
-    with tempfile.TemporaryDirectory(prefix="vapor-next-release-") as temporary:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--temporary-root", type=Path, required=True)
+    parser.add_argument("--require-candidate")
+    args = parser.parse_args()
+    args.temporary_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        prefix="next-release-", dir=args.temporary_root
+    ) as temporary:
         verified = [
             latest_verified_version(platform, Path(temporary))
             for platform in ("linux-x86_64", "windows-x86_64")
         ]
-    major, minor, patch = max(item[0] for item in verified)
-    print(f"0.5.0-pre-alpha-{major}.{minor}.{patch + 1}")
+    expected = next_stable_version(verified)
+    if args.require_candidate is not None:
+        try:
+            require_candidate_version(args.require_candidate, expected)
+        except ValueError as error:
+            raise SystemExit(f"stable candidate version check failed: {error}") from None
+        print(f"Candidate version {expected} is the next stable release version.")
+    else:
+        print(expected)
 
 
 if __name__ == "__main__":

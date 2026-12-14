@@ -1,5 +1,24 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Stable candidate version collision preflight — 2026-12-14
+
+- The live downloads page reports stable Linux and Windows at
+  `0.5.0-pre-alpha-0.1.15`. Run #140's verified candidate was also `.1.15`
+  (source `d5cf83d`), but carried different bytes; run #141 therefore correctly
+  stopped at the server's immutable-release guard. No release was published.
+- Candidate validation now computes the next version from both signed stable
+  feeds and rejects a stale or skipped version before artifact upload, signing,
+  or either native installation gate. Its verification scratch files stay in
+  the job's explicit `$RUNNER_TEMP/Vapor/tmp`. The publisher's immutable check
+  remains the final race-safe guard.
+- Added version-selection and collision regressions, plus workflow-order
+  coverage. All 85 `release/test_*.py` tests pass; Python syntax and diff checks
+  pass. Two stale recipe assertions were updated to include the already-required
+  `task-version 1` header.
+- This change is local on Client `dev`; the branch still has its prior seven
+  unpushed commits. It has not been merged to `main`, run through hosted gates,
+  or used to publish anything.
+
 ## Current checkpoint — Selected-root relocation cancellation — 2026-12-14
 
 - Root relocation now checks cancellation before scanning, during directory
