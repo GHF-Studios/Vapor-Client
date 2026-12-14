@@ -550,15 +550,17 @@ Several different file families overlap or carry the same identity fields:
 | `App.vapor.toml` | Installed runtime identity/content manifest | The installer derives it from the standalone template; source and installed forms share `[root]` semantics while having different owners/lifecycles. |
 | `Workspace.vapor.toml` | Cargo/Vapor workspace identity, members, target and task-facing metadata | Repeated at repo and nested-workspace roots; may repeat project identity held by another root marker. |
 | `Registry.vapor.toml` and content-specific `*.vapor.toml` | Registry identity and typed content identity | These are distinct entity descriptions, not app or workspace configuration. |
-| `Vapor-Standalone.toml`, `Vapor-Build-Snapshot.toml`, `Vapor-Root.toml`, `Superworkspace.vapor.toml`, `release/*.toml`, `tasks/*.vapor` | Standalone payload/release, cache recipe, selected-root/superworkspace, target policy, and task definitions | Separate operational contracts, but not all use the same schema, discovery, or naming conventions; `Vapor-Standalone.toml` repeats identity also present in `Standalone-App.vapor.toml`. |
+| `Vapor-Standalone.toml`, `Vapor-Build-Snapshot.toml`, `Vapor-Root.toml`, `Superworkspace.vapor.toml`, `release/*.toml`, `tasks/*.vapor` | Standalone payload/release, cache recipe, selected-root/superworkspace, target policy, and task definitions | Separate operational contracts, but not all use the same schema, discovery, or naming conventions; `Vapor-Standalone.toml` repeats its product ID in two sections. |
 
-`manifest.rs` chooses a typed role from filenames, while source discovery,
-Client development recognition, docs bundling, installer packaging, and CLI
-release code each have additional filename-specific logic. The Client source
-regression found in this pass came from `discovery.rs` maintaining its own
-partial source-marker list; it now consumes the parser's canonical candidate
-list. The live installed CLI consequently lists Client and Loo-Cast with their
-separate identities. This closes that defect, not the taxonomy problem.
+`vapor_client_provider::manifest` chooses a typed identity role from filenames;
+workspace parsing is separate in Core/SDK, and standalone payload/installation
+metadata has additional parsers. Source discovery, Client development
+recognition, docs bundling, installer packaging, and CLI release code also have
+filename-specific logic. The Client source regression found in this pass came
+from `discovery.rs` maintaining its own partial source-marker list; it now
+consumes the parser's canonical candidate list. The live installed CLI
+consequently lists Client and Loo-Cast with their separate identities. This
+closes that defect, not the taxonomy problem.
 
 The current cross-repository sample confirms the ownership ambiguity:
 
@@ -579,6 +581,16 @@ The current cross-repository sample confirms the ownership ambiguity:
 This evidence supports making identity ownership explicit and referencing it
 from lifecycle-specific declarations. It does not yet settle the canonical
 identity file or whether some declarations should be folded together.
+
+### Root-path authority progress — 2026-12-14
+
+`VaporRootLayout` now exposes `resources`, `cache/downloads`, and `cache/extract`
+in addition to the existing root locations, and root initialization creates
+`resources/`. Rustup temp paths, Cargo build-lock error paths, snapshot
+activation paths, Workshop staging, and service fixture-temp checks now derive
+their root-owned directories through `VaporRootLayout`. More direct path
+construction remains elsewhere and must be audited by distinguishing selected
+Vapor-root paths from app-instance, source-workspace, and test-fixture paths.
 
 Do not rename files or merge schemas piecemeal. The reform needs one explicit
 ownership decision for canonical project identity, workspace composition,
