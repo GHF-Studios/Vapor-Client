@@ -88,9 +88,10 @@ Rules:
 - `VaporRootLayout` is the sole code-level authority for these relative
   locations. Cargo target, Rust toolchain, application-release, state, and SSH
   access path construction delegate to it. There is no `VaporUserDataLayout`
-  alias or `VAPOR_USER_DATA_ROOT` fallback; APIs name the selected root
-  directly. Do not retain a parallel compatibility API during the pre-alpha
-  path reform.
+  alias, `VAPOR_USER_DATA_ROOT` fallback, or `VAPOR_HOME`-as-root fallback;
+  APIs name the selected root directly. Active releases resolve from
+  `VAPOR_ROOT`, the executable's marked root, or the registered root pointer.
+  Do not retain a parallel compatibility API during the pre-alpha path reform.
 - Local infrastructure credentials belong below `keys/` with restrictive
   permissions and stay out of repositories and portable setup exports.
   Platform SSH access state belongs below `platform/ssh-access/`.
@@ -120,9 +121,9 @@ Rules:
   `output/<debug|release>/<project>/<runtime-target>/`. The Vapor development
   build action maps to Cargo's `debug` profile; do not append Cargo's profile
   directory again. Cargo's reusable build state stays under `targets/`; output
-  is a regenerable staging area. During a transition, promotion may read an
-  already-staged legacy output to avoid forcing an unnecessary rebuild, while
-  all new writes use the canonical path.
+  is a regenerable staging area. Promotion reads only the canonical path; if
+  staging is absent, rerun the Vapor build/stage task from the existing Cargo
+  target instead of relying on historical output layouts.
 - The current Linux and Windows layouts are evidence, not compatibility
   targets. Preserve their structural lessons (ownership boundaries, source and
   workspace relationships, expensive incremental state, and OS integration
@@ -237,11 +238,12 @@ accessors and constructors, compatibility spellings on `VaporRootLayout`, the
 old `VAPOR_USER_DATA_ROOT` environment fallback, and related facade exports.
 Core, providers, client process setup, source state, Cargo, toolchain, content,
 and uninstall flows now pass the selected root directly. CLI, Installer,
-Steam Entrypoint, and shared setup helpers use the same contract. The old literal
-`user-data/` path is still recognized only by uninstall safety logic and is not
-a supported runtime layout; deciding whether to delete that narrowly scoped
-legacy erasure handling remains part of the cleanup pass. Workspace tests pass
-on Linux; Windows runtime behavior remains unverified.
+Steam Entrypoint, and shared setup helpers use the same contract. The retired
+`user-data/` child is no longer recognized as a separate owned root; it is
+outside the supported layout. Superworkspace validation accepts either the
+selected root itself or a disjoint external workspace, not the old split
+`~/Vapor` plus nested `user-data/` arrangement. Workspace tests pass on Linux;
+Windows runtime behavior remains unverified.
 
 Cargo path clarification: `debug` and `release` are Cargo profiles. A
 `CARGO_TARGET_DIR` is the parent that Cargo fills with profile and, when
@@ -315,11 +317,14 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
   --write` changed only the Superworkspace field to `.`. `source status` now
   reports the Client source open, all 7 Cargo workspaces, and 17 discovered
   saved sources; no checkout moved.
-- The 17 GiB managed Linux target tree currently has roots matching five of
-  the seven checked-in Cargo workspaces. `targets/path-reform` is separate and
-  has no current code reference. Preserve both until artifact usefulness and
-  the target-layout migration are resolved; this inventory does not imply a
-  cleanup or rebuild.
+- Cargo target audit (2026-12-13): managed code writes workspace targets under
+  `<root>/targets/<build-host>/<workspace-id>`; Cargo adds profile and explicit
+  target-triple directories beneath that. Five workspace target IDs currently
+  occupy about 33 GiB. The separate manually selected `targets/path-reform`
+  cache occupies about 34 GiB and is not selected by managed build code. Its
+  fingerprints contain many of the same crate names, but that does not prove
+  the compiled artifacts are interchangeable or reused. Neither tree was
+  moved or deleted; keep both until the target-tree ownership decision is made.
 - Core now exposes an explicit preview/apply source-home migration, and CLI
   exposes `source relocate-home PATH [--write]`. The operation copies to the
   selected root, verifies tree contents and relative Git metadata, then
@@ -392,6 +397,37 @@ baseline evidence. Subsequent packaging work has now been merged to `dev`:
   app/depot and standalone archive packaging, portable task inputs, and the full
   Linux/Windows release gates remain incomplete and unverified.
 
+- GUI project selection now uses the existing shared `WorkspaceProjectSelection`
+  service contract. The IDE Run menu supports all projects, installable
+  projects, or one exact named Cargo workspace; an empty name is rejected
+  before dispatch. Focused mapping coverage and all 120 `vapor_ide_ui` tests
+  passed. The local Client deployment completed, and the installed
+  `vapor-gui` binary contains the new project-selection labels. `Vapor-GUI`
+  commit `b090169` and Client pointer commit `eaa80b0` are pushed to `dev`.
+  This advances GUI/CLI interoperability for workspace tasks; broader release
+  task inputs and paired native release gates remain open.
+
+- The IDE Run menu now also exposes `Package configured targets` and `Deploy
+  built Vapor locally` when the open root is the Vapor standalone source. Both
+  call the existing shared workspace actions and are disabled while edits are
+  unsaved or another operation is active. An unspecified package target list
+  now resolves from `Workspace.vapor.toml`; explicit target lists continue to
+  override that default.
+- The Client Service accepts the empty package-target request as the
+  workspace-default sentinel, while continuing to validate explicit target
+  triples. GUI delivery controls also refuse to run while another workspace
+  operation is pending.
+- Verification: all Vapor workspace tests passed after making the discovery
+  test fixture place temporary executables outside the selected marked root;
+  all 121 `vapor_ide_ui` tests and all 15 launcher UI tests passed. The first
+  broad run exposed this fixture-only failure because Vapor correctly sets
+  managed task temp paths below its root. Formatting and diff checks passed.
+  The service regression tests cover omitted and malformed explicit package
+  targets. Final `vapor client deploy local` completed through its source-built
+  authority; installed `vapor-gui`, `vapor-ide`, and `vapor-client-service`
+  were refreshed, and the GUI binaries contain the new delivery actions. No
+  publication or hosted CI run was started.
+
 ### Local build versus publication boundary — 2026-12-13
 
 Vapor's optimized `release` profile is now allowed for local build/run work.
@@ -430,3 +466,13 @@ These are intentionally bounded; do not let them reopen settled principles:
   boundary for local candidates?
 - Which root-owned source/workspace metadata is portable in a setup export, and
   how should external projects be represented without implying ownership?
+
+
+## Paired candidate result — 2026-12-14
+
+Candidate `0.5.0-pre-alpha-0.1.10` was built locally from Client `dev` and
+validated/published as a signed Linux/Windows pair. Run [#116](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49187775542)
+passed provenance, signing, and both native signed-install gates; run [#117](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49188105842)
+published the exact signed bytes and passed post-publication Windows setup
+smoke. The selected-root Linux release outputs were locally promoted without
+rebuilding. `dev` is 60 commits ahead of `main`; no integration PR is open.

@@ -1,17 +1,44 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+### Canonical staged-output contract — 2026-12-13
+
+- Removed release promotion's reads from both retired staging layouts. Binary
+  and library promotion now resolves only
+  `output/<debug|release>/<project>/<runtime-target>/<file>`; absent staging
+  reports the canonical missing path and the Vapor task can restage from the
+  existing Cargo target.
+- Updated current CLI, manifest, Steam development, content, and Windows
+  cross-build documentation to use the canonical path. The cleanup inventory
+  still recognizes `output/dev` solely as removable generated data; it is not
+  an input to builds or promotion.
+- Verification: first the new test failed on the old fallback, then all four
+  promotion tests and all 90 `vapor_client_provider` tests passed. Changed Rust
+  files pass scoped rustfmt. Tests reused `/mnt/storage_alpha/Vapor/targets/path-reform`;
+  no new target/profile, Client app build, deploy, publication, or data move.
+
 ## Current status — 2026-12-13
 
-- The selected-root path API now exposes the complete top-level layout through
-  `VaporRootLayout` and routes Cargo targets, pinned Cargo/Rustup discovery,
-  shared state, and Platform SSH paths through that authority. The old
-  `VaporUserDataLayout` remains a compatibility adapter only; this does not add
-  or use a nested `user-data/` directory. The dedicated layout test passed,
-  followed by all 33 product-layout, 336 Vapor Core, and 87 Client-provider
-  tests; formatting and diff checks passed using the existing
-  `/mnt/storage_alpha/Vapor/targets/path-reform` cache. The Client was locally
-  rebuilt and deployed to the active `0.5.0-pre-alpha-0.1.7` install. No new
-  Cargo target or profile remains in the source checkout.
+- Selected-root cleanup removed `VaporUserDataLayout`, its accessors and
+  facade exports, and the `VAPOR_USER_DATA_ROOT` fallback. Core, providers,
+  client process setup, source state, Cargo, toolchain, content, and uninstall
+  flows now pass the selected root directly; no nested `user-data/` root is
+  supported. Client/Core discovery also no longer treats `VAPOR_HOME` as a
+  selected-root fallback; explicit root, marked executable ancestry, and the
+  registered root pointer remain. Vapor `dev` commits `df6abf3`, `707f07a`,
+  `bad1b09`; Client `dev` commits `09c5eba`, `2b8ad98`, `82c3d43` pin and
+  document the cleanup. Linux Core (336) and product-layout (32) tests passed,
+  a Windows GNU/LLVM Core check passed, and scoped formatting/diff checks passed
+  using existing target state. The follow-up Linux Core (336) and provider (90)
+  suites pass after removing the `VAPOR_HOME` fallback. No local Client
+  build/deploy or release was performed in this cleanup slice.
+- Cargo target audit (2026-12-13): managed code writes workspace targets under
+  `<root>/targets/<build-host>/<workspace-id>`; Cargo adds profile and explicit
+  target-triple directories beneath that. Five workspace target IDs currently
+  occupy about 33 GiB. The separate manually selected `targets/path-reform`
+  cache occupies about 34 GiB and is not selected by managed build code. Its
+  fingerprints contain many of the same crate names, but that does not prove
+  the compiled artifacts are interchangeable or reused. Neither tree was
+  moved or deleted; keep both until the target-tree ownership decision is made.
 - The selected-root path increment is pushed to shared Vapor `dev` as
   `66cfc9e`; this Client update pins that commit and records the canonical path
   authority in the workbench map. Before this increment, Client `dev` was at
@@ -56,9 +83,13 @@
   and a Windows GNU/LLVM target check pass using existing selected-root
   targets. The existing debug target is now 31 GiB; no target root or Cargo
   profile was added.
-- GUI use of the shared task engine, the full task contract, package semantics,
-  complete paired signed release gates, Windows runtime installation/recovery,
-  and a clean-install restore remain unverified.
+- The IDE Run menu now uses the shared workspace task service and supports all,
+  installable, or one named Cargo project. The mapping and all 120
+  `vapor_ide_ui` tests passed; the local Client deployment contains the new
+  controls. Vapor-GUI `b090169` and Client pointer `eaa80b0` are pushed to
+  `dev`. This verifies the Linux GUI task-dispatch slice, not the full task
+  contract. Package semantics, paired signed release gates, Windows runtime
+  installation/recovery, and clean-install restore remain unverified.
 - The detailed entries below are dated investigation history. Where an older
   snapshot conflicts with this block, this current status and the workbench map
   are authoritative.
@@ -3988,6 +4019,30 @@ Core-owned portable restore follow-up on 2026-12-06:
   This was a GUI crate test build, not a full Vapor Client binary build or local
   deployment.
 
+### GUI package and local deployment actions — 2026-12-14
+
+- The IDE Run menu now offers `Package configured targets` and `Deploy built
+  Vapor locally` when the selected root contains `Vapor-Standalone.toml`. These
+  dispatch the shared `PackageApplication` and `DeployApplication` actions;
+  they do not add a GUI-specific packaging or deployment implementation. Both
+  controls wait for active operations and require saved editor contents.
+- When package targets are omitted, the shared application service now uses
+  the target matrix declared by `Workspace.vapor.toml`; an explicit target
+  list still takes precedence. The shared Client Service now permits an empty
+  target list through its request boundary, so this default actually runs;
+  explicit malformed target triples remain rejected. GUI delivery commands
+  also refuse to start while another workspace operation is pending.
+- Verification: all Vapor workspace tests pass, all 121 IDE UI tests pass,
+  and all 15 launcher UI tests pass. A pre-existing discovery fixture failed
+  under Vapor because managed test temp directories live below the marked root;
+  its helper now selects a sibling directory in that case, and the full Vapor
+  workspace suite passes. Service tests cover both the omitted-target default
+  and rejection of malformed explicit targets. Formatting and `git diff
+  --check` pass. Final local Client deployment completed through the
+  source-built authority; installed `vapor-gui`, `vapor-ide`, and
+  `vapor-client-service` were refreshed, and the GUI binaries contain the new
+  action labels. No hosted CI or publication was started.
+
 ### Root release-profile promotion — 2026-12-13
 
 - `root deploy` now accepts `--release` and passes the profile selection through
@@ -4024,3 +4079,33 @@ Core-owned portable restore follow-up on 2026-12-06:
   output remains readable until it is next rebuilt into the canonical layout.
 - No Windows build, remote Actions run, publication, or server deployment was
   performed. The selected HDD has approximately 862 GiB available.
+
+
+### Paired local candidate and publication — 2026-12-14
+
+- Built candidate `0.5.0-pre-alpha-0.1.10` locally from Client commit
+  `bb76e26fbc512f0781152d9c63f999e62d6ffc55` for Linux
+  `x86_64-unknown-linux-gnu` and Windows
+  `x86_64-pc-windows-gnullvm`. Both archives were created from the selected
+  root's existing release targets; no second target root or Cargo profile was
+  added. The candidate manifest records both archive digests and all seven
+  pinned submodule commits.
+- Submitted the retained local candidate without rebuilding. Hosted run
+  [#116](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49187775542)
+  verified its provenance, signed both immutable bundles, and passed both
+  native Linux and Windows signed-install lifecycle gates.
+- Hosted run
+  [#117](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49188105842)
+  verified the prior run and published the signed pair to the Vapor artifact
+  service. The post-publication detached Windows setup smoke and temporary
+  role-bootstrap retirement both passed. The downloads page lists
+  `0.5.0-pre-alpha-0.1.10` for both platforms.
+- The already-built Linux release outputs were locally deployed into the
+  selected root: 13 runtime artifacts, 5 scripts, 22 tools, 3 SteamPipe
+  templates, and 1 launch script were promoted. No source or user data was
+  moved; the source checkout and recursive submodules remain clean.
+- The first submission attempt created the draft but its immediate release
+  inventory read missed the new draft. Resuming the exact saved candidate
+  succeeded without rebuilding. This is a small eventual-consistency race in
+  the submission handoff to address separately; it did not alter candidate
+  bytes or allow publication before the native gates passed.
