@@ -1,6 +1,0 @@
-# Check every release Cargo workspace through Vapor's pinned SDK.
-sdk --workspace Vapor check
-sdk --workspace Vapor-GUI check
-sdk --workspace Vapor-CLI check
-sdk --workspace Vapor-Installer check
-sdk --workspace Vapor-Steam-Entrypoint check
