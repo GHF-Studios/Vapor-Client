@@ -299,6 +299,42 @@ Vapor target layout. Existing Cargo fingerprints can embed the target path, so
 renaming or copying that tree can force rebuilds; reconcile its use before any
 cleanup or migration.
 
+### Latest evidence — 2026-12-14
+
+Release version collision: Client run #140 (`49351750735`) validated signed
+candidate version `0.5.0-pre-alpha-0.1.15` and passed both native install
+gates. Publish-only run #141 (`49352563939`) correctly refused to overwrite
+the different immutable release already stored under that version. This was a
+version allocation failure, not a signature failure. Client commits
+`b8d05b6`, `54878aa`, and `ba095d9` add an early preflight before native gates:
+verify both signed active manifests, read each platform's complete immutable
+version index, require the candidate to be the next version, and fail closed
+if either exact immutable manifest path already exists or cannot be checked.
+The paired publisher remains the atomic final guard. The focused release suite
+passes 91 tests locally; these commits are not yet pushed or hosted-validated.
+
+Live source inventory exposed a separate ownership mismatch. `source list`
+reports both the independent `sources/Loo-Cast` checkout and
+`sources/Vapor-Client` as `ghf-studios/loo-cast`; persisted state itself has
+the Client root active. The Client root's `App-Source.vapor.toml` identifies
+it as Loo Cast even though its `Standalone-App.vapor.toml` identifies Vapor
+Client, and the Client repository carries a duplicate of Loo Cast's runtime
+and depot metadata. This conflicts with the product boundary above and makes
+source discovery ambiguous. Remove the duplicate Loo Cast metadata from
+Client and give the Client root its own Vapor identity; do not preserve the
+duplicate by adding aliases or a compatibility layer. Trace the marker and
+task dependencies before editing: local development packaging currently uses
+the Client root marker as its repository anchor.
+
+The user-selected Linux root remains `/mnt/storage_alpha/Vapor`; no Cargo
+target or project files were migrated. Its existing `targets/path-reform`
+directory is still only a historical cache name, never a build profile. The
+home-side `/home/leslieghf/Vapor` directory is not a second source checkout;
+its RustRover files and superworkspace marker remain untouched. One expired
+Nov 24 two-hour host-inspection SSH key was removed after confirming it was
+distinct from the current root-managed Platform key and had no active source
+or state references. Windows root/install behavior remains unverified.
+
 The run #109 packaging failure and `478741f` correction below are historical
 baseline evidence. Subsequent packaging work has now been merged to `dev`:
 
@@ -501,6 +537,38 @@ publication, deployment, or remote Actions run was created.
    lanes pass.
 
 ## Open design questions
+
+### Manifest ownership and names — audit finding (2026-12-14)
+
+The root configuration surface is not one coherent manifest system today.
+Several different file families overlap or carry the same identity fields:
+
+| Current file family | Current role | Observed overlap |
+| --- | --- | --- |
+| `App-Source.vapor.toml` | Loo-Cast root identity plus Steam app/depot selection and file allowlists | One file is both source identity and delivery policy. |
+| `Standalone-App.vapor.toml` | Vapor-Client source identity and standalone release template | Uses the same `[root]` shape as app/depot manifests, but has no depot policy. |
+| `App.vapor.toml` | Installed runtime identity/content manifest | The installer derives it from the standalone template; source and installed forms share `[root]` semantics while having different owners/lifecycles. |
+| `Workspace.vapor.toml` | Cargo/Vapor workspace identity, members, target and task-facing metadata | Repeated at repo and nested-workspace roots; may repeat project identity held by another root marker. |
+| `Registry.vapor.toml` and content-specific `*.vapor.toml` | Registry identity and typed content identity | These are distinct entity descriptions, not app or workspace configuration. |
+| `Vapor-Standalone.toml`, `Vapor-Build-Snapshot.toml`, `Vapor-Root.toml`, `Superworkspace.vapor.toml`, `release/*.toml`, `tasks/*.vapor` | Standalone payload/release, cache recipe, selected-root/superworkspace, target policy, and task definitions | Separate operational contracts, but not all use the same schema, discovery, or naming conventions; `Vapor-Standalone.toml` repeats identity also present in `Standalone-App.vapor.toml`. |
+
+`manifest.rs` chooses a typed role from filenames, while source discovery,
+Client development recognition, docs bundling, installer packaging, and CLI
+release code each have additional filename-specific logic. The Client source
+regression found in this pass came from `discovery.rs` maintaining its own
+partial source-marker list; it now consumes the parser's canonical candidate
+list. The live installed CLI consequently lists Client and Loo-Cast with their
+separate identities. This closes that defect, not the taxonomy problem.
+
+Do not rename files or merge schemas piecemeal. The reform needs one explicit
+ownership decision for canonical project identity, workspace composition,
+install/runtime description, product delivery policy, target/cache recipes,
+and content identity. The working direction to evaluate is one unambiguous
+project identity/root descriptor, with delivery, cache, tasks, runtime
+installation, and content metadata kept separate only where they own distinct
+lifecycles; generated install metadata should not become a second source of
+identity. No compatibility alias layer is intended. Once the boundary is
+settled, migrate code, examples, docs, templates, and tests together.
 
 These are intentionally bounded; do not let them reopen settled principles:
 
