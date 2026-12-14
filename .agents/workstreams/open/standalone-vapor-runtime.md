@@ -4266,3 +4266,27 @@ Core-owned portable restore follow-up on 2026-12-06:
 - Scope is limited to shared task discovery/validation and CLI/GUI listing;
   it does not change task execution semantics or implement repository delivery
   reform beyond making the two interfaces consume the same task catalog.
+
+### Canonical state path without implicit migration — 2026-12-14
+
+- `data/state` is now the sole selected-root state location. Removed the fallback
+  to root-level `state/`, the first-access merge from a version-specific App
+  Instance's `data/state`, and the uninstall hook that triggered that merge.
+  The release-local tree is left untouched; no current legacy state was found
+  under the selected root or active release.
+- Removed the migration-only role/source merge helpers. CLI launch bootstrap
+  diagnostics now read only the canonical state path; an unmanaged root-level
+  `state/` record is ignored. This follows the map's explicit no-implicit-root
+  migration rule. If a legacy state tree must be retained, migration needs an
+  explicit user-selected operation rather than occurring during ordinary reads.
+- Regression evidence: Core tests prove an unmanaged top-level state directory
+  does not override `data/state`, and selected-root initialization does not
+  import version-specific app state. Full Core (337), product-layout (32), and
+  CLI (170) library suites pass on the existing HDD debug target; formatting and
+  scoped whitespace checks pass. Existing Steam cleanup and provider warnings
+  remain unrelated.
+- Local Developer deployment completed from source into the existing
+  `0.5.0-pre-alpha-0.1.12` installation. The installed CLI task-list smoke
+  passed. The one-shot `setup inspect` form is not available; that command
+  requires the interactive shell. No state was moved or deleted, no new target
+  or profile was introduced, and no release/hosted run was started.

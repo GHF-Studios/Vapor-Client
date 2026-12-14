@@ -573,3 +573,15 @@ action. The shared catalog tests (7), CLI library tests (170), GUI UI tests
 installation has been refreshed and its task-list command smoke-tested. This
 is a small completed interoperability slice; delivery workflow simplification,
 paired hosted validation, and the overall workbench/root reform remain open.
+
+## Canonical state path cleanup — 2026-12-14
+
+The selected root's only state path is `<root>/data/state`. Removed root-level
+`state/` fallback and silent first-access import from version-specific App
+Instance state; uninstall no longer triggers that migration. The old tree is
+left untouched by ordinary reads. CLI bootstrap diagnostics use the same
+canonical state path. Migration remains explicit if old data must be retained.
+The live root already uses `data/state`, and no release-local state tree was
+present. Core (337), product layout (32), and CLI (170) tests pass, along with
+format and diff checks. The local Developer installation was refreshed from
+source using the existing HDD target.
