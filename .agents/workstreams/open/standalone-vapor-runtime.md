@@ -1,5 +1,26 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Versioned repository task recipes — 2026-12-14
+
+- Repository task recipes now require `task-version 1` as their first
+  non-comment line. Vapor stores the version in the parsed task and includes it
+  in the preview; missing, unsupported, duplicate, or misplaced declarations
+  fail validation. Client and Platform Server recipes and CLI documentation
+  were updated.
+- Local commits: Vapor `fbe6dd9`, Vapor-CLI `836be7f`, and Platform Server
+  `dcb3af1`. Formatting and all 10 task parser/catalog tests pass using the
+  existing Linux Cargo target at
+  `/mnt/storage_alpha/Vapor/targets/linux/b1cab842520c8ccf708123990f5adce15464e7dbe9360fc2dce95aaac91531b8`.
+  No new Cargo profile or target was created.
+- Build axes remain Cargo profile `debug`/`release` and runtime target
+  Linux/Windows. The legacy `targets/path-reform` directory is only a target
+  cache location; it is not a profile or selected build target, and it was not
+  modified.
+- Next: commit the Client task recipes, submodule pointers, and this checkpoint;
+  then refresh the paired candidate's hosted status through the browser before
+  deciding whether its release gate can proceed. The larger root, setup,
+  workbench, GUI, and delivery reform remains active.
+
 ## Current checkpoint — Candidate draft identity — 2026-12-14
 
 - The local paired candidate from Client commit `69db125` is still blocked before

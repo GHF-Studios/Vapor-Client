@@ -1,3 +1,4 @@
+task-version 1
 # Check every release Cargo workspace through Vapor's pinned SDK.
 sdk --workspace Vapor check
 sdk --workspace Vapor-GUI check
