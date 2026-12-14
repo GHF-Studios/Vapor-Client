@@ -4342,3 +4342,16 @@ Core-owned portable restore follow-up on 2026-12-06:
   the Windows target, but no Windows target cache exists in the established
   target layout, so this batch did not seed another target. No release or
   hosted CI run started.
+
+### Select a runner-local Linux Vapor root — 2026-12-14
+
+- The reusable Linux Actions workflow selected `$HOME/Vapor` and separately
+  hardcoded that location for Superworkspace and source checkout, while the
+  Windows hosted lane already selects its root under `RUNNER_TEMP`. Changed
+  Linux to select `$RUNNER_TEMP/Vapor` once and derive setup, Superworkspace,
+  source checkout, output, and cleanup paths from that root.
+- Updated the delivery map: hosted jobs use an explicit ephemeral root under
+  the runner temporary directory, not a home-directory default.
+- Verification: `git diff --check` and focused workflow assertions pass. No
+  Client binary was built or deployed; this is a workflow-only path change.
+  Hosted Linux execution is the remaining integration check.

@@ -224,6 +224,11 @@ need to:
    handoffs for that operation;
 5. report the task result and artifact identity.
 
+Each hosted job selects an explicit ephemeral Vapor root below the runner's
+temporary directory. It must not infer the product root from the runner user's
+home directory; source checkouts and all Vapor-managed job state derive from
+that selected root.
+
 Build/test/package/release rules live in Vapor's task engine and versioned
 repository task descriptions, not duplicated YAML shell blocks. Client and
 Platform Server workflows remain separate entrypoints because their outputs

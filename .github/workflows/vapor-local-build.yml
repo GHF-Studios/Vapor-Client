@@ -68,12 +68,12 @@ jobs:
             echo "Unsupported source branch '$REF'; choose main or dev." >&2
             exit 1
           fi
-          vapor_root="$HOME/Vapor"
+          vapor_root="$RUNNER_TEMP/Vapor"
           echo "VAPOR_ROOT=$vapor_root" >> "$GITHUB_ENV"
           echo "VAPOR_CI_ROOT=$vapor_root" >> "$GITHUB_ENV"
           echo "vapor_root=$vapor_root" >> "$GITHUB_OUTPUT"
           install -d "$vapor_root"
-          df -h "$HOME" "$vapor_root"
+          df -h "$RUNNER_TEMP" "$vapor_root"
           printf 'Vapor root: %s\n' "$vapor_root"
 
       - name: Resolve Linux-runner target selection
@@ -170,7 +170,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          vapor_root="$HOME/Vapor"
+          vapor_root="$VAPOR_ROOT"
           mkdir -p "$vapor_root"
           install_output="$("$VAPOR_SETUP" install --root "$vapor_root" --channel stable 2>&1)" || {
             printf '%s\n' "$install_output" >&2
@@ -207,7 +207,7 @@ jobs:
           echo "VAPOR_GIT=$git_provider" >> "$GITHUB_ENV"
           export VAPOR_GIT="$git_provider"
           "$VAPOR_RELEASE_CLI" provider git run --version
-          "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --path "$HOME/Vapor" --app-root "$VAPOR_HOME"
+          "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --path "$VAPOR_ROOT" --app-root "$VAPOR_HOME"
           "$VAPOR_RELEASE_CLI" --help >/dev/null
 
       - name: Resolve the exact Client revision through Vapor's system-Git provider
@@ -239,7 +239,7 @@ jobs:
           chmod 0700 "$helper"
           export GIT_CONFIG_KEY_1=credential.helper
           export GIT_CONFIG_VALUE_1="!$helper"
-          sources="$HOME/Vapor/sources/.github-actions"
+          sources="$VAPOR_ROOT/sources/.github-actions"
           mkdir -p "$sources"
           [[ "$VAPOR_CLIENT_REVISION" =~ ^[0-9a-f]{40}$ ]]
           sync_source() {
