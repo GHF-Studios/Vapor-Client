@@ -12,11 +12,12 @@
   breadcrumbs, so this run does not reveal whether the service listened,
   accepted the task client, or received the task request. The cause remains
   unproven.
-- Added a startup-specific exit error that carries the persistent service-log
-  tail instead of reducing every early exit to `ServiceExited(Some(0))`. The
-  regression test failed before the implementation and passes afterward. All
-  24 `vapor_client` library tests pass; scoped workspace formatting passes.
-  Verification reused `/mnt/storage_alpha/Vapor/targets/path-reform/debug`.
+- Added a startup-specific exit error that carries both the persistent
+  service-log tail and the last IPC connection error instead of reducing every
+  early exit to `ServiceExited(Some(0))`. The regression test failed before
+  the implementation and passes afterward. All 24 `vapor_client` library
+  tests pass; scoped workspace formatting passes. Verification reused
+  `/mnt/storage_alpha/Vapor/targets/path-reform/debug`.
 - This change improves the next diagnosis; it does not yet fix or explain the
   Windows failure. The updated shared Vapor source must be included in a newly
   built signed App Instance before another paired workspace check can test the
