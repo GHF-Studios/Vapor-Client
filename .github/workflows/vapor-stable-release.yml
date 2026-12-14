@@ -573,7 +573,7 @@ jobs:
         if: ${{ needs.validate-request.outputs.validation == 'workspace-check' }}
         shell: bash
         run: |
-          set -euo pipefailCould not delete temporary bootstrap tag
+          set -euo pipefail
           client="$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Client"
           cd "$client"
           client_windows="$(cygpath -w "$client")"
