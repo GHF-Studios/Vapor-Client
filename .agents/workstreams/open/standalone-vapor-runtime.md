@@ -1,5 +1,32 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Candidate draft identity — 2026-12-14
+
+- The local paired candidate from Client commit `69db125` is still blocked before
+  platform validation because the browser-created draft stores `dev` in
+  `target_commitish`; the candidate manifest itself carries the exact full
+  source commit and recursive submodule gitlinks.
+- The verifier no longer treats GitHub's presentation-only `target_commitish`
+  field as source identity. The manifest's exact commit remains authoritative:
+  the verifier checks out that SHA, requires it to match `HEAD`, verifies
+  reachability from `origin/main` or `origin/dev`, and checks every recursive
+  submodule gitlink. Added tests proving a `dev` draft target is accepted while
+  a manifest/source checkout mismatch is rejected.
+- TDD evidence: the new branch-target test failed first with
+  `release source must be an exact commit`; after the verifier change, both new
+  regressions and all 44 candidate verifier/publication tests pass. Python
+  syntax compilation and `git diff --check` pass. Only the two intended release
+  verifier files are modified.
+- Windows service startup diagnostics are already present in current Client
+  `dev` source, but run #134 used the older stable App Instance and cannot
+  validate them. The next paired check must use an App Instance containing
+  current source, not rerun the previous stable binary.
+- Next: commit/push this verifier change through the browser-preferred GitHub
+  path, merge it into protected `main`, and re-run candidate validation. Then
+  publish a paired App Instance containing the already-added Windows service
+  diagnostics and repeat the native workspace checks.
+
+
 ## Current checkpoint — Run #134 and Windows startup diagnostics — 2026-12-14
 
 - Run [#134](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49290691479)
