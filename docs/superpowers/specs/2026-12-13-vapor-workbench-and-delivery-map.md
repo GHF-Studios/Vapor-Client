@@ -248,6 +248,16 @@ commands are rejected. Preview validates the recipe and reports the ordered
 steps without running them. Extend this small contract only for a real task
 requirement.
 
+Current integration evidence: Client run #131 (`49284837424`) successfully
+selected `/home/runner/work/_temp/Vapor` and `D:\\a\\_temp\\Vapor` as explicit
+runner roots, installed signed Vapor 0.1.14, created each Superworkspace, and
+checked out the pinned sources. The workspace task then failed on Linux because
+the lane had prepared only Rust/Cargo instead of the Developer role. Windows
+reached the task but reported that the Vapor Client service exited with status
+0; its service log was not included in the job output. Both native lanes now
+invoke the full versioned Installer Developer setup before the task, with host
+Git placed on the Windows process path first. A paired rerun is still required.
+
 ## Evidence from the current map
 
 ### Historical baseline and latest update — 2026-12-13

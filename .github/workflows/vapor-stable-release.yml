@@ -337,16 +337,25 @@ jobs:
           export PATH="$vapor_bin_shell:$PATH"
           echo "VAPOR_RELEASE_CLI=$vapor_release_cli" >> "$GITHUB_ENV"
 
-      - name: Prepare the Vapor-managed release build toolchain
+      - name: Prepare the Vapor Developer setup
         shell: bash
         run: |
           set -euo pipefail
           role_installer="$(cygpath -u "$VAPOR_HOME")/bin/x86_64-pc-windows-gnullvm/vapor-installer.exe"
           release_cli="$(cygpath -u "$VAPOR_HOME")/bin/x86_64-pc-windows-gnullvm/vapor.exe"
           test -x "$role_installer"
-          "$role_installer" toolchain install --dry-run
-          "$role_installer" toolchain install
+          runner_git_windows="$(where.exe git.exe 2>/dev/null | tr -d '\r' | sed -n '1p' || true)"
+          if [[ -z "$runner_git_windows" ]]; then
+            echo 'System Git is required, but the Windows runner did not expose git.exe on PATH.' >&2
+            exit 1
+          fi
+          runner_git="$(cygpath -u "$runner_git_windows")"
+          test -x "$runner_git"
+          "$runner_git" --version
+          export PATH="$(dirname "$runner_git"):$PATH"
           "$role_installer" superworkspace create --app-root "$VAPOR_HOME"
+          "$role_installer" dev-env install --dry-run
+          "$role_installer" dev-env install
           "$release_cli" --help >/dev/null
 
       - name: Resolve and clone exact source revisions through Vapor

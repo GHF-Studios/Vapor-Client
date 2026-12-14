@@ -1,5 +1,30 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Native workspace-check bootstrap fix — 2026-12-14
+
+- Client run #131 (`49284837424`, commit `e20255a`) selected and installed the
+  signed Vapor 0.1.14 App Instance under each runner's explicit temporary root,
+  created the Superworkspace, and checked out the pinned Client and Platform
+  Server sources on both native runners.
+- Linux failed for the known reason: the lane installed only Rust/Cargo, while
+  `release-workspace-check` requires Developer role. Windows reached the same
+  task, but the CLI reported that the Vapor Client service exited with status
+  0; the job log does not include that service's own log, so this remains a
+  separate unresolved failure rather than a proven role issue.
+- Updated both lanes to dry-run and then apply the published Installer's full
+  `dev-env install` operation before source checks. On Windows, resolve the
+  host-owned Git executable and add its directory to `PATH` before Developer
+  setup, since that setup may need Git; source cloning keeps its own explicit
+  provider setup.
+- Updated the Linux root assertion to the current `$RUNNER_TEMP/Vapor` contract
+  and added workflow assertions for full Developer setup on both lanes and
+  Windows Git availability before setup. All 18 candidate-publication tests
+  pass; extracted shell blocks and hosted execution are the remaining checks.
+  No Cargo target/profile or local build was created.
+- Next: commit and push this focused workflow/test correction, then run paired
+  native workspace checks. If Windows repeats the service exit, add or retrieve
+  the service log before changing client-service lifecycle behavior.
+
 ## Current checkpoint — Client task manifests and paired publication — 2026-12-14
 
 - Client PR #66 merged `dev` into `main` as `197114a`; its source commit is
