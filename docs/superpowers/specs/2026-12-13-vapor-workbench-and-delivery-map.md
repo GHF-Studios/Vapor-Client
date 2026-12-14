@@ -466,3 +466,13 @@ These are intentionally bounded; do not let them reopen settled principles:
   boundary for local candidates?
 - Which root-owned source/workspace metadata is portable in a setup export, and
   how should external projects be represented without implying ownership?
+
+
+## Paired candidate result — 2026-12-14
+
+Candidate `0.5.0-pre-alpha-0.1.10` was built locally from Client `dev` and
+validated/published as a signed Linux/Windows pair. Run [#116](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49187775542)
+passed provenance, signing, and both native signed-install gates; run [#117](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49188105842)
+published the exact signed bytes and passed post-publication Windows setup
+smoke. The selected-root Linux release outputs were locally promoted without
+rebuilding. `dev` is 60 commits ahead of `main`; no integration PR is open.

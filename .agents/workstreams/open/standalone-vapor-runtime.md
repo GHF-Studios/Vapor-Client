@@ -4079,3 +4079,33 @@ Core-owned portable restore follow-up on 2026-12-06:
   output remains readable until it is next rebuilt into the canonical layout.
 - No Windows build, remote Actions run, publication, or server deployment was
   performed. The selected HDD has approximately 862 GiB available.
+
+
+### Paired local candidate and publication — 2026-12-14
+
+- Built candidate `0.5.0-pre-alpha-0.1.10` locally from Client commit
+  `bb76e26fbc512f0781152d9c63f999e62d6ffc55` for Linux
+  `x86_64-unknown-linux-gnu` and Windows
+  `x86_64-pc-windows-gnullvm`. Both archives were created from the selected
+  root's existing release targets; no second target root or Cargo profile was
+  added. The candidate manifest records both archive digests and all seven
+  pinned submodule commits.
+- Submitted the retained local candidate without rebuilding. Hosted run
+  [#116](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49187775542)
+  verified its provenance, signed both immutable bundles, and passed both
+  native Linux and Windows signed-install lifecycle gates.
+- Hosted run
+  [#117](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49188105842)
+  verified the prior run and published the signed pair to the Vapor artifact
+  service. The post-publication detached Windows setup smoke and temporary
+  role-bootstrap retirement both passed. The downloads page lists
+  `0.5.0-pre-alpha-0.1.10` for both platforms.
+- The already-built Linux release outputs were locally deployed into the
+  selected root: 13 runtime artifacts, 5 scripts, 22 tools, 3 SteamPipe
+  templates, and 1 launch script were promoted. No source or user data was
+  moved; the source checkout and recursive submodules remain clean.
+- The first submission attempt created the draft but its immediate release
+  inventory read missed the new draft. Resuming the exact saved candidate
+  succeeded without rebuilding. This is a small eventual-consistency race in
+  the submission handoff to address separately; it did not alter candidate
+  bytes or allow publication before the native gates passed.
