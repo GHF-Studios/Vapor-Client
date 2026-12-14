@@ -16,6 +16,26 @@
   files pass scoped rustfmt. Tests reused `/mnt/storage_alpha/Vapor/targets/path-reform`;
   no new target/profile, Client app build, deploy, publication, or data move.
 
+## Current status — 2026-12-14
+
+- The signed Client `0.5.0-pre-alpha-0.1.10` candidate was built locally,
+  validated and published for Linux and Windows. Runs #116 and #117 passed
+  provenance/signing/native install gates and publication/post-publication
+  Windows smoke. Client PR #62 merged the reform into `main` (`f0100da`).
+- The first `main` workspace-check (run #118) found a malformed Windows shell
+  prelude. PR #63 fixed it with regression coverage and merged as `85df42f`;
+  source commit `ba31a55` is on `dev`. The 16 release-helper tests, local Bash
+  syntax check for the Windows step, and `git diff --check` pass.
+- Run #120 reached the corrected Windows Vapor task and passed workspace checks
+  for Vapor, Vapor-GUI, Vapor-CLI, and Vapor-Installer before it was cancelled
+  during the fifth check. This confirms the corrected shell step executes, but
+  does not establish a complete paired workspace-check or a full release CI
+  pass. Run #121 validated `workspace-check` but was cancelled during lane setup
+  before another check began. The workflow now labels both task lanes by OS and
+  selected operation; the focused regression tests pass locally, but this naming
+  update has not yet run in Actions. No Client build, deploy, or publication
+  occurred in this fix slice.
+
 ## Current status — 2026-12-13
 
 - Selected-root cleanup removed `VaporUserDataLayout`, its accessors and

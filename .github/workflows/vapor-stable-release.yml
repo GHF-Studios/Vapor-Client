@@ -154,7 +154,7 @@ jobs:
           compression-level: 0
 
   build-stage:
-    name: Build and stage standalone Vapor
+    name: Windows Vapor ${{ needs.validate-request.outputs.validation == 'workspace-check' && 'workspace check' || 'build and stage' }}
     if: ${{ needs.validate-request.outputs.validation != 'validate-candidate' && needs.validate-request.outputs.validation != 'publish-candidate' }}
     needs: validate-request
     runs-on: windows-2022
@@ -681,7 +681,7 @@ jobs:
           compression-level: 0
 
   linux-native-build:
-    name: Native Linux Vapor build and stage
+    name: Linux Vapor ${{ needs.validate-request.outputs.validation == 'workspace-check' && 'workspace check' || 'build and stage' }}
     if: ${{ needs.validate-request.outputs.validation != 'validate-candidate' && needs.validate-request.outputs.validation != 'publish-candidate' }}
     needs: validate-request
     uses: ./.github/workflows/vapor-local-build.yml
