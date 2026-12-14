@@ -581,6 +581,11 @@ The current cross-repository sample confirms the ownership ambiguity:
 This evidence supports making identity ownership explicit and referencing it
 from lifecycle-specific declarations. It does not yet settle the canonical
 identity file or whether some declarations should be folded together.
+The user reaffirmed that the current `App.vapor.toml`,
+`App-Source.vapor.toml`, and other `*.vapor.toml` surface is confusing,
+conflated, and redundant. Treat this as a first-class schema/design problem;
+do not continue adding manifest families until ownership and references are
+clear. Resolve the open identity-ownership question before any migration.
 
 ### Root-path authority progress — 2026-12-14
 
@@ -591,6 +596,10 @@ activation paths, Workshop staging, and service fixture-temp checks now derive
 their root-owned directories through `VaporRootLayout`. More direct path
 construction remains elsewhere and must be audited by distinguishing selected
 Vapor-root paths from app-instance, source-workspace, and test-fixture paths.
+This pass adds canonical accessors for managed SteamCMD, staging, and installed
+Vapor scripts, and routes SteamCMD discovery, candidate output, installer
+staging, and installed-script lookup through them. Source-controlled scripts
+under a repository remain source-relative by design.
 
 Do not rename files or merge schemas piecemeal. The reform needs explicit
 ownership for source/repository identity, workspace composition,
