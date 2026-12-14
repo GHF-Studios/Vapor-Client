@@ -475,4 +475,20 @@ validated/published as a signed Linux/Windows pair. Run [#116](https://github.co
 passed provenance, signing, and both native signed-install gates; run [#117](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49188105842)
 published the exact signed bytes and passed post-publication Windows setup
 smoke. The selected-root Linux release outputs were locally promoted without
-rebuilding. `dev` is 60 commits ahead of `main`; no integration PR is open.
+rebuilding. The prior 60-commit estimate and “no integration PR” statement are
+stale: Client PR #62 integrated the reform into `main` as `f0100da`.
+
+## Update — 2026-12-14
+
+- PR #63 fixed the malformed Windows `workspace-check` shell prelude and added
+  a regression assertion; it merged to `main` as `85df42f`. The source fix is
+  commit `ba31a55` on `dev`.
+- Run [#118](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49190176740)
+  exposed the typo. Run [#120](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49191383142)
+  reached the corrected Windows workspace-check and completed Vapor, Vapor-GUI,
+  Vapor-CLI, and Vapor-Installer checks; it was cancelled during the fifth
+  workspace check to avoid repeating the full paired check after the targeted
+  shell regression and syntax checks passed locally. This is not a full CI pass.
+- Local verification: all 16 tests in `release.test_vapor_candidate_publication`
+  passed, the Windows check block passed `bash -n`, and `git diff --check`
+  passed. No new Client build, local deploy, or publication was performed.
