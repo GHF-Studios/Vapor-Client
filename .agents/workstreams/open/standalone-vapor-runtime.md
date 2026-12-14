@@ -14,12 +14,21 @@
   Core and Installer/GUI pass. This is compile-time validation, not native
   Windows runtime proof. The new relocation module passes scoped rustfmt and
   `git diff --check`.
-- No root was migrated, no data moved, no new Cargo target/profile created,
-  and no build, release, or deployment was performed. Existing Linux root and
-  Cargo target remain the selected ones.
-- Next: locally commit the shared Core and Installer changes, integrate the
-  submodule pointers and plan/workstream record, then exercise the local app
-  build/deploy path. Keep the broader Workbench and Delivery Reform active.
+- Commits: Vapor `777e193`, Vapor-Installer `e38b6ca`, and Client integration
+  `fd1c64e`. The Client pins both committed submodule revisions and its working
+  tree is clean; these commits are local and are not pushed yet.
+- Vapor's source-authoritative Linux local deployment completed into the
+  existing `0.5.0-pre-alpha-0.1.12` App Instance. The installed Installer CLI
+  help exposes `app relocate-root`; the Installer GUI binary was also replaced
+  by the deployment. This is local testing only, not a signed publication.
+- No root was migrated and no data was moved. No extra Cargo target or profile
+  was created. Build axes remain `debug`/`release` and Linux/Windows; the
+  legacy `path-reform` directory was not selected or touched. Existing Linux
+  root and Cargo target remain selected.
+- Next: push through the user's browser-based GitHub workflow, run the paired
+  Linux/Windows gates, and get native Windows runtime evidence before deciding
+  whether to publish a testable release. Keep the broader Workbench and
+  Delivery Reform active.
 
 ## Current checkpoint — GUI and CLI share repository-task execution — 2026-12-14
 
