@@ -58,9 +58,29 @@
   13 Linux binaries and `libsteam_api.so` under the existing `0.1.9` app
   directory. The installed command's `root package-release-candidate --help`
   smoke passed.
-- Vapor-CLI commit `72bf21e` contains the packaging operation; the Client
-  workflow change and updated submodule pin are being committed together on
-  `dev`. No hosted candidate run or publication has exercised this slice yet.
+- Vapor-CLI commit `72bf21e` contains the packaging operation; Client commit
+  `cb9799b` contains the workflow change and updated submodule pin. Both are
+  pushed to `dev`, and both working trees are clean.
+- A local paired release candidate was built from `cb9799b` as
+  `0.5.0-pre-alpha-0.1.11` for `x86_64-unknown-linux-gnu` and
+  `x86_64-pc-windows-gnullvm`. The archives are approximately 116 MB and 115
+  MB; the candidate manifest binds both SHA-256 digests and all seven source
+  submodule commits. `tar -tzf` completed for both archives, and the digests
+  match `candidate.json`. The unsigned candidate is at
+  `/mnt/storage_alpha/Vapor/output/candidates/0.5.0-pre-alpha-0.1.11-cb9799b08568-1797218290153112255`.
+- The full paired Release build completed through Vapor's local candidate
+  operation using existing selected-root Cargo targets. The slowest observed
+  work was the cross-target GUI/installer dependency graph; later runs should
+  reuse the populated Linux and Windows Release targets. No new Cargo profile
+  or target root was created. Candidate package/publication contract tests
+  pass (18 tests). The candidate is unsigned and has not been submitted to
+  hosted validation or published.
+- After the build, `vapor client deploy local` succeeded and refreshed the
+  local source-built Client under the existing `0.1.9` installation path.
+  This is a local deployment only; it does not install candidate `0.1.11` or
+  change the signed stable release. The normal sandbox initially exposed the
+  selected root as read-only; the same deploy succeeded once the required
+  filesystem access was granted.
   The workflow still owns hosted OpenSSH acquisition/build prerequisites and
   Linux-only ABI/runtime checks; defer moving those into Vapor until the shared
   task contract is ready to own hosted prerequisites explicitly.
