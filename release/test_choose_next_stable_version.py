@@ -103,6 +103,17 @@ class NextStableVersionTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "HTTP 503"):
                 VERSION_TOOL.require_immutable_release_absent(version, "windows-x86_64")
 
+    def test_exact_immutable_manifest_probe_does_not_treat_redirected_404_as_absent(self):
+        version = "0.5.0-pre-alpha-0.1.18"
+        url = (
+            f"{VERSION_TOOL.ORIGIN}/api/updates/v1/vapor/releases/{version}/"
+            "linux-x86_64/manifest.json"
+        )
+        redirected = HTTPError("https://other.example/missing", 404, "missing", {}, None)
+        with patch.object(VERSION_TOOL.urllib.request, "urlopen", side_effect=redirected):
+            with self.assertRaisesRegex(SystemExit, "immutable release check failed at"):
+                VERSION_TOOL.require_immutable_release_absent(version, "linux-x86_64")
+
 
 if __name__ == "__main__":
     unittest.main()

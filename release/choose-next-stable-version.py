@@ -109,12 +109,13 @@ def require_immutable_release_absent(candidate: str, platform: str) -> None:
                 f"candidate version {candidate} already has an immutable {platform} manifest"
             )
     except HTTPError as error:
-        if error.code == 404:
+        if error.code == 404 and error.geturl() == url:
             error.close()
             return
         error.close()
         raise SystemExit(
-            f"{platform} immutable release check failed with HTTP {error.code}"
+            f"{platform} immutable release check failed at {error.geturl()} "
+            f"with HTTP {error.code}"
         ) from None
 
 
