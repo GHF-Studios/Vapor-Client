@@ -1,5 +1,21 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — GUI and CLI share repository-task execution — 2026-12-14
+
+- Verified the task flow in current source: both GUI and CLI list recipes through
+  `vapor_client_application::list_workspace_tasks` and dispatch the same
+  `WorkspaceAction::RunTask` through the local Vapor Client service. The
+  service parses the recipe, previews it or calls the shared cancellable
+  `run_workspace_task_with_context` executor, and owns operation progress and
+  history. GUI cancellation and operation snapshots use that same service
+  state; CLI waits for the operation result and renders it in the console.
+- Therefore the earlier note below saying GUI task files were only directly
+  runnable through CLI is stale and superseded. No duplicate GUI task engine or
+  new UI is needed for this capability. Any later UI work should improve task
+  discovery/presentation while continuing to dispatch through the shared
+  service operation.
+- No code change or new build was needed for this audit.
+
 ## Current checkpoint — Cargo root dimensions — 2026-12-14
 
 - Reconciled the target map with the actual managed path: one Cargo root per
