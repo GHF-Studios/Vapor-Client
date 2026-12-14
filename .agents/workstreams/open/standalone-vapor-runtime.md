@@ -4290,3 +4290,19 @@ Core-owned portable restore follow-up on 2026-12-06:
   passed. The one-shot `setup inspect` form is not available; that command
   requires the interactive shell. No state was moved or deleted, no new target
   or profile was introduced, and no release/hosted run was started.
+
+### Generated documentation joins the canonical root API — 2026-12-14
+
+- The selected Linux root already contains the generated documentation site at
+  `<root>/docs` (about 110 MiB). The documentation provider wrote that path by
+  joining the root directly, and a fresh-root initializer did not provision it;
+  the root map omitted it even though the site is persistent Vapor output.
+- Added `VaporRootLayout::documentation()`, routed the provider through that
+  API, and made root initialization create `docs/`. Updated the root map to
+  include the generated local documentation site. Existing data was neither
+  moved nor deleted. Empty root-level `downloads/` and `extract/` remain
+  untouched; active installation caches are under `cache/`.
+- Verification: the two focused product-layout regression tests pass, and all
+  90 `vapor_client_provider` library tests pass using the existing HDD debug
+  target. No new target/profile was created. Existing unrelated dead-code and
+  unused-variable warnings remain.
