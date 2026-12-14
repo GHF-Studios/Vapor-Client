@@ -22,19 +22,87 @@
   validated and published for Linux and Windows. Runs #116 and #117 passed
   provenance/signing/native install gates and publication/post-publication
   Windows smoke. Client PR #62 merged the reform into `main` (`f0100da`).
-- The first `main` workspace-check (run #118) found a malformed Windows shell
-  prelude. PR #63 fixed it with regression coverage and merged as `85df42f`;
-  source commit `ba31a55` is on `dev`. The 16 release-helper tests, local Bash
-  syntax check for the Windows step, and `git diff --check` pass.
-- Run #120 reached the corrected Windows Vapor task and passed workspace checks
-  for Vapor, Vapor-GUI, Vapor-CLI, and Vapor-Installer before it was cancelled
-  during the fifth check. This confirms the corrected shell step executes, but
-  does not establish a complete paired workspace-check or a full release CI
-  pass. Run #121 validated `workspace-check` but was cancelled during lane setup
-  before another check began. The workflow now labels both task lanes by OS and
-  selected operation; the focused regression tests pass locally, but this naming
-  update has not yet run in Actions. No Client build, deploy, or publication
-  occurred in this fix slice.
+- Client PR #63 fixed the malformed Windows `workspace-check` shell prelude
+  and merged it to `main` as `85df42f`.
+- Client PR #64 merged operation-aware Linux/Windows job labels into `main` as
+  `81f0067`. Run [#122](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49193606956)
+  was manually dispatched on `main` with `workspace-check`; the validation log
+  explicitly confirms that operation. Linux workspace checks passed in 4m36s
+  and Windows checks passed in 7m33s. Candidate verification, packaging,
+  signing, native install, and publication jobs were correctly skipped. This is
+  a complete paired workspace-check, not a release build or release CI pass.
+  The earlier cancellations (#120/#121) remain historical; no build/deploy or
+  publication occurred in this workflow-label slice.
+- Local regression tests for the operation-aware labels and Windows shell fix
+  passed before merge; run #122 now verifies the paired workflow path on `main`.
+- After the paired check, `vapor client deploy local` completed from Client
+  `dev` (`e81ee29`) and refreshed the Linux Client binaries beneath the
+  selected root, reusing the existing `dev` target. `vapor source status`
+  confirms the active checkout and seven workspaces. This is a local
+  source-authoritative deployment, not a published release; the installed
+  instance remains under its existing `0.1.9` release directory.
+- Candidate packaging is now a single Vapor operation,
+  `root package-release-candidate`. It validates the two independent target
+  stages, advances the candidate version from both signed bootstrap versions,
+  packages both standalone archives, and assembles the OpenSSH payloads and
+  trusted helpers into a fresh output directory. The workflow retains only
+  hosted prerequisite setup/OpenSSH acquisition, downloaded-file mode repair,
+  Linux ABI/runtime checks, Python contract tests, and artifact upload around
+  the Vapor operation. The old shell version calculator and its test were
+  removed so version policy has one implementation.
+- The assembly test uses synthetic Linux/Windows stage trees and verifies all
+  eleven candidate assets. The release-workflow contract test and full
+  Vapor-CLI suite (166 tests plus 2 SDK CLI tests) pass. All Cargo work reused
+  the existing selected-root `debug` targets; no new target or profile was
+  added. `vapor client deploy local` completed in 43 seconds and updated the
+  13 Linux binaries and `libsteam_api.so` under the existing `0.1.9` app
+  directory. The installed command's `root package-release-candidate --help`
+  smoke passed.
+- Vapor-CLI commit `72bf21e` contains the packaging operation; Client commit
+  `cb9799b` contains the workflow change and updated submodule pin. Both are
+  pushed to `dev`, and both working trees are clean.
+- A local paired release candidate was built from `cb9799b` as
+  `0.5.0-pre-alpha-0.1.11` for `x86_64-unknown-linux-gnu` and
+  `x86_64-pc-windows-gnullvm`. The archives are approximately 116 MB and 115
+  MB; the candidate manifest binds both SHA-256 digests and all seven source
+  submodule commits. `tar -tzf` completed for both archives, and the digests
+  match `candidate.json`. The unsigned candidate is at
+  `/mnt/storage_alpha/Vapor/output/candidates/0.5.0-pre-alpha-0.1.11-cb9799b08568-1797218290153112255`.
+- The full paired Release build completed through Vapor's local candidate
+  operation using existing selected-root Cargo targets. The slowest observed
+  work was the cross-target GUI/installer dependency graph; later runs should
+  reuse the populated Linux and Windows Release targets. No new Cargo profile
+  or target root was created. Candidate package/publication contract tests
+  pass (18 tests).
+- Candidate `6660a3ee024a90572590dd5a619e5e7972ff2f482f84c9aa6c62c89d61c16fea`
+  was submitted without rebuilding. Run [#123](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49205322794)
+  verified that exact candidate, signed both platform bundles, and passed the
+  native Linux and Windows install lifecycles. The signed artifact digest was
+  `109feaf44508e8720100a097733e872723fc131082497e9ba377001d1bc8753d`.
+- The explicit `publish-candidate` operation completed in Run
+  [#124](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49205665737).
+  It published Vapor `0.5.0-pre-alpha-0.1.11` for both `linux-x86_64` and
+  `windows-x86_64`; the post-publication detached Windows setup smoke and
+  temporary role-bootstrap retirement also passed. The downloads page now
+  lists `0.1.11` for both platforms. This was a publish-only run: build,
+  candidate verification, signing, and candidate install jobs were skipped
+  because they had already passed against the exact artifact in Run #123.
+- After the build, `vapor client deploy local` succeeded and refreshed the
+  local source-built Client under the existing `0.1.9` installation path.
+  This is a local deployment only; it does not install candidate `0.1.11` or
+  change the signed stable release. The normal sandbox initially exposed the
+  selected root as read-only; the same deploy succeeded once the required
+  filesystem access was granted.
+- After Run #124 published the stable pair, the signed stable updater installed
+  `0.5.0-pre-alpha-0.1.11` into `/mnt/storage_alpha/Vapor` and made it active.
+  The selected-root `vapor` launcher reports the 0.1.11 installation and its
+  app-local binary directory; its launch log is also beneath the selected root.
+  This updates the standalone Vapor runtime while the source-deployed Client
+  binaries remain in the separate 0.1.9 product instance. No Cargo target or
+  profile changed; the HDD still has about 857 GiB free.
+  The workflow still owns hosted OpenSSH acquisition/build prerequisites and
+  Linux-only ABI/runtime checks; defer moving those into Vapor until the shared
+  task contract is ready to own hosted prerequisites explicitly.
 
 ## Current status — 2026-12-13
 
@@ -72,9 +140,10 @@
 - Installed CLI smoke: `vapor --help` launches the deployed command, and
   `vapor source status` resolves the active checkout to
   `/mnt/storage_alpha/Vapor/sources/Vapor-Client`, reports seven Cargo
-  workspaces and 17 saved sources. It also reports source identity
-  `ghf-studios/loo-cast`; that semantic identity remains unexplained and must
-  be verified before changing source metadata.
+  workspaces and 17 saved sources. The reported identity
+  `ghf-studios/loo-cast` comes from the top-level `App.vapor.toml`, which
+  declares the Loo Cast composition hosted by this Vapor-Client Superworkspace;
+  it is not a source-registration mismatch.
 - GitHub Actions run #111 succeeded at commit `be10b798`, which predates the
   integrated reform commit `7f04f587`. It built/staged and packaged the paired
   Linux/Windows outputs and passed the Linux sidecar-free setup smoke. Its
@@ -1269,7 +1338,7 @@ workflow.
 - Ordered successor: return to `workshop-content-superpass` after the standalone lifecycle and product-source boundaries reach an implementation checkpoint.
 - Depends on: current owner-approved lifecycle design in `docs/superpowers/specs/2026-11-24-vapor-standalone-lifecycle-design.md`, the earlier product-boundary design, Platform's signed Artifact release contract, and Vapor identity/source work.
 - Semantic mutation claim: Vapor-owned install/update/uninstall lifecycle, home paths, local setup role/tool readiness, managed Developer Git acquisition/build/provisioning and clean-machine source bootstrap, Steam locator handoff, and generic source/launch contracts. Loo Cast depot implementation belongs to Loo Cast/Steam owners; Mad Max adapter implementation belongs to MM-Building-System.
-- Path claims: `Vapor/**`, `Vapor-CLI/**`, `Vapor-GUI/**`, `Vapor-Installer/**`, `Vapor-Steam-Entrypoint/**`, `resources/vapor/tools/production/app_setup/**`, `resources/vapor/tools/_shared/vapor_tools/app_setup.rs`, `resources/vapor/tools/_shared/vapor_tools/entrypoints.rs`, `resources/vapor/shell-scripts/**`, `.github/workflows/vapor-stable-release.yml`, `.github/workflows/vapor-local-build.yml`, `docs/ci/**`, `release/pre-alpha-version.sh`, `release/package-vapor-standalone-archive.sh`, `release/test_package_vapor_steam_provider_required.py`, `release/verify_published_windows_setup_install.py`, `Standalone-App.vapor.toml`, `../Vapor-Platform-Server/.github/workflows/ci.yml`, `../Vapor-Platform-Server/deploy/scripts/prepare-vapor-release-bundle.sh`, `../Vapor-Platform-Server/deploy/scripts/publish-vapor-release-bundle.sh`, `../Vapor-Platform-Server/Vapor-Artifact-Server/src/lib.rs`, `../Vapor-Platform-Server/Vapor-Homepage-Server/**`, `../Vapor-Platform-Server/docs/vapor-app-release-api.md`, `../Vapor-Platform-Server/src/admin.rs`, `../Vapor-Platform-Server/Workspace.vapor.toml`, `../Vapor-Platform-Server/docs/superpowers/specs/2026-11-26-ssh-request-entry-points-design.md`, `../Vapor-Platform-Server/docs/superpowers/plans/2026-11-26-ssh-request-entry-points.md`, `AGENTS.md`, `README.md`, `App.vapor.toml`, `App-Source.vapor.toml`, `Vapor-Client.vapor.toml`, `.agents/workstreams/README.md`, `.agents/workstreams/open/standalone-vapor-runtime.md`, `docs/superpowers/specs/2026-11-03-vapor-standalone-runtime-and-products-design.md`, `docs/superpowers/plans/2026-11-03-vapor-standalone-runtime-and-products.md`, and the 2026-11-24 lifecycle spec/plan.
+- Path claims: `Vapor/**`, `Vapor-CLI/**`, `Vapor-GUI/**`, `Vapor-Installer/**`, `Vapor-Steam-Entrypoint/**`, `resources/vapor/tools/production/app_setup/**`, `resources/vapor/tools/_shared/vapor_tools/app_setup.rs`, `resources/vapor/tools/_shared/vapor_tools/entrypoints.rs`, `resources/vapor/shell-scripts/**`, `tasks/**`, `.github/workflows/vapor-stable-release.yml`, `.github/workflows/vapor-local-build.yml`, `docs/ci/**`, `release/pre-alpha-version.sh`, `release/package-vapor-standalone-archive.sh`, `release/test_package_vapor_steam_provider_required.py`, `release/verify_published_windows_setup_install.py`, `Standalone-App.vapor.toml`, `../Vapor-Platform-Server/.github/workflows/ci.yml`, `../Vapor-Platform-Server/tasks/**`, `../Vapor-Platform-Server/deploy/scripts/prepare-vapor-release-bundle.sh`, `../Vapor-Platform-Server/deploy/scripts/publish-vapor-release-bundle.sh`, `../Vapor-Platform-Server/Vapor-Artifact-Server/src/lib.rs`, `../Vapor-Platform-Server/Vapor-Homepage-Server/**`, `../Vapor-Platform-Server/docs/vapor-app-release-api.md`, `../Vapor-Platform-Server/src/admin.rs`, `../Vapor-Platform-Server/Workspace.vapor.toml`, `../Vapor-Platform-Server/docs/superpowers/specs/2026-11-26-ssh-request-entry-points-design.md`, `../Vapor-Platform-Server/docs/superpowers/plans/2026-12-02-vapor-platform-ssh-operations.md`, `AGENTS.md`, `README.md`, `App.vapor.toml`, `App-Source.vapor.toml`, `Vapor-Client.vapor.toml`, `.agents/workstreams/README.md`, `.agents/workstreams/open/standalone-vapor-runtime.md`, `docs/superpowers/specs/2026-11-03-vapor-standalone-runtime-and-products-design.md`, `docs/superpowers/plans/2026-11-03-vapor-standalone-runtime-and-products.md`, and the 2026-11-24 lifecycle spec/plan.
 - Current owner decisions (2026-11-24): versioned application files and mutable runtime data belong in the OS-appropriate Vapor data root; authored sources belong under `~/Vapor/sources` (and the Windows user-home equivalent). Ordinary uninstall preserves both. Explicit erase-all previews and removes registered Vapor roots while preserving unknown neighboring files. Steam Play stays a direct Loo Cast launch; creator handoff is separate.
 - Windows standalone setup proof (2026-11-30): independent ownership review confirmed the downloadable `vapor-setup` GUI already owns install/update/repair/version selection/ordinary uninstall/erase-all through shared Installer operations. No duplicate headless lifecycle commands were added. Client release CI now has a post-publication Windows smoke design that verifies the exact run's signed stable manifest and detached `vapor-setup.exe`, requires no neighboring DLL, and installs/repeats install under an isolated `LOCALAPPDATA`. A follow-up review caught a mutable `latest.json`/signature fetch race; the verifier now checks that the stable pointer byte-matches the signed immutable manifest for this run's version before downloading setup. Four Python verification tests pass locally and `git diff --check` passes. This has not run in GitHub Actions or on Windows; because it follows publication, failure detects an exposed bad pre-alpha build rather than preventing publication. No issue or GitHub state was updated.
 - Big-picture checkpoint (2026-11-30): independent reviews confirm this remains a narrow Client #3 Player release gate; keep Git/Developer bootstrap in Vapor #4 and shared Developer+CI snapshots in Client #12 / Platform #3. No snapshot candidate or restore consumer is available, so portability is still unproven and sccache remains unjustified. Keep the setup smoke labeled local-only until a hosted Windows run. The earlier 142-commit/70-file branch-delta warning is stale: after Client PR #14 merged, the live local graph has only two dev-only commits and one merge commit on main; the focused diff is the Vapor-GUI lockfile pin and one release-workflow test-discovery line. Re-evaluate this graph before future branch promotion.
