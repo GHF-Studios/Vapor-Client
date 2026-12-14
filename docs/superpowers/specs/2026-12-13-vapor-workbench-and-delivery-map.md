@@ -560,3 +560,16 @@ This completes one paired delivery path, not the full root/workbench reform.
   its Storage Box design note; it was left untouched. No new Cargo profile or
   target root was created for this verification; the existing HDD incremental
   target was used.
+
+## Shared task catalog parity — 2026-12-14
+
+Repository task discovery and recipe validation now live in
+`vapor_client_application::list_workspace_tasks`. The CLI adds
+`vapor task list [--workspace PATH]`; the GUI consumes the same catalog,
+shows invalid recipe errors, and disables those recipes. CLI `task run` also
+validates through the shared catalog before dispatching the existing service
+action. The shared catalog tests (7), CLI library tests (170), GUI UI tests
+(121), formatting checks, and whitespace checks pass. The local Developer
+installation has been refreshed and its task-list command smoke-tested. This
+is a small completed interoperability slice; delivery workflow simplification,
+paired hosted validation, and the overall workbench/root reform remain open.

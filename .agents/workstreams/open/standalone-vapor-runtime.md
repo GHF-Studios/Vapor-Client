@@ -4241,3 +4241,28 @@ Core-owned portable restore follow-up on 2026-12-06:
 - Hosted run [#129](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49266589693) verified the exact draft and provenance, signed both bundles, and passed Linux and Windows signed-candidate install lifecycle gates. Hosted run [#130](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49267186785) published the signed pair, passed detached Windows setup smoke, and retired the temporary role bootstrap. The Vapor downloads page now lists 0.1.14 for both platforms.
 - Locally deployed the same Client revision after the paired release build; the managed CLI reused the existing debug target and completed in under a second for Cargo compilation. The selected HDD remains around 10% used with about 841 GiB free.
 - Path-reform evidence: one candidate build populated multiple hash-named release target roots under `targets/linux` while building the product's separate Cargo workspaces and two target triples. No profile or target was deliberately added, and nothing was deleted. Keep this as a concrete target-identity/task-graph item for the reform; do not infer that the roots are redundant until their workspace and artifact mappings are traced.
+
+### Shared task discovery for CLI and GUI — 2026-12-14
+
+- Moved repository task discovery and recipe validation into the shared
+  `vapor_client_application` catalog. Both CLI and GUI now list the same sorted
+  top-level `tasks/*.vapor` recipes and use the same parser. Invalid recipes are
+  visible with their validation error and cannot be run from the GUI; the CLI
+  list reports them without executing anything. Missing `tasks/` is an empty
+  catalog.
+- Added `vapor task list [--workspace PATH]`. `task run` now resolves recipes
+  from the shared catalog before dispatching the existing shared service
+  operation. An explicit workspace path works without a saved source selection.
+- Verification: the shared workspace-task integration suite passed (7 tests),
+  all 121 `vapor_ide_ui` tests passed, and all 170 `vapor_cli` library tests
+  passed. Formatting checks for Vapor, Vapor-GUI, and Vapor-CLI and all four
+  scoped `git diff --check` checks passed. Existing unrelated compiler warnings
+  remain.
+- Local Developer deployment completed through `vapor client deploy local`
+  using the existing HDD debug targets. The installed CLI's
+  `task list --workspace <Client>` smoke test listed all four checked-in recipes
+  with the expected validated summaries. No stable candidate, hosted CI run,
+  or publication was started.
+- Scope is limited to shared task discovery/validation and CLI/GUI listing;
+  it does not change task execution semantics or implement repository delivery
+  reform beyond making the two interfaces consume the same task catalog.
