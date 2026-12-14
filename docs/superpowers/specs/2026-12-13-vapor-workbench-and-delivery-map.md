@@ -113,12 +113,18 @@ Rules:
   prerequisite for ordinary Vapor setup or development.
 - First-party sources managed by Vapor live in `sources/`. An explicitly
   opened external project remains user-owned; Vapor must not silently move it.
-- Cargo target roots are persistent and managed beneath `targets/`, scoped by
-  build host and workspace. Cargo owns the `debug` and `release` profile
-  directories (and target-triple subdirectories where used) beneath each
-  root; profiles are not separate Vapor root names. Target cleanup is an
-  explicit Vapor operation. Avoid ad-hoc target overrides that create duplicate
-  copies of the same workspace build state.
+- Build selection has two user-facing axes: Cargo profile (`debug` or
+  `release`) and runtime target (Linux or Windows). Cargo target roots are
+  storage locations managed beneath `targets/`, scoped by build host and
+  workspace; Cargo owns the profile and target-triple directories beneath each
+  root. A storage-directory name is never a build profile or target selection.
+  Target cleanup is an explicit Vapor operation. Avoid ad-hoc target overrides
+  that create duplicate copies of the same workspace build state.
+- `targets/path-reform` is a legacy manual `CARGO_TARGET_DIR` cache, not a
+  supported profile, runtime target, or canonical managed target root. Current
+  managed tasks must not select it or create a new build dimension for it. Keep
+  its existing files intact until the cache ownership/migration decision is
+  explicit; do not copy it or seed another target from it.
 - Managed staged Cargo artifacts use exactly one profile component:
   `output/<debug|release>/<project>/<runtime-target>/`. The Vapor development
   build action maps to Cargo's `debug` profile; do not append Cargo's profile

@@ -4496,3 +4496,16 @@ Core-owned portable restore follow-up on 2026-12-06:
   post-publication and expiry tasks remain as cleanup for already-created
   temporary bootstrap releases/tags. Hosted Windows execution remains the
   integration gate.
+
+
+### Build-axis clarification — 2026-12-14
+
+- Build selection has only the `debug`/`release` Cargo profile and Linux/Windows
+  runtime target axes. `targets/path-reform` is a legacy manual target-directory
+  cache name, not a build profile or target; current managed tasks do not select
+  it. Its existing files remain untouched while the cache ownership decision is
+  made. No extra profile, target, or cache was created.
+- The `.1.16` paired candidate was packaged from existing staged outputs without
+  a Cargo rebuild. Hosted validation and publication still require the exact
+  candidate assets to be attached to its draft release; browser controls in this
+  session do not expose local-file attachment selection.
