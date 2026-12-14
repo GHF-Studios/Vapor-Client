@@ -1,5 +1,20 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Candidate publish collision — 2026-12-14
+
+- Browser review of Client run #140 (`49351750735`) confirms exact draft
+  candidate validation succeeded, including native Linux and Windows signed
+  candidate lifecycle gates. Run #141 (`49352563939`) was a publish-only
+  dispatch; those gates were intentionally skipped because publication reused
+  the validated artifact.
+- #141 stopped at the server's immutable-release check:
+  `existing immutable release differs from the signed candidate`. No new
+  release was published. Do not overwrite that version. The next publication
+  needs an unused version, and the workflow should detect a version collision
+  before handing the bundle to the remote publisher.
+- Candidate publish remains distinct from task-schema work below. Current local
+  commits are not pushed; use the browser-preferred GitHub path.
+
 ## Current checkpoint — Versioned repository task recipes — 2026-12-14
 
 - Repository task recipes now require `task-version 1` as their first
