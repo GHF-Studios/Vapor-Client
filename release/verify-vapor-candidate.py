@@ -125,7 +125,9 @@ def validate_release(release, tag, repository, manifest=None):
     require(release.get('url') == f'{base}/{release["id"]}', 'release repository identity mismatch')
     require(release.get('draft') is True, 'candidate release must remain a draft')
     require(release.get('tag_name') == tag and re.fullmatch(r'vapor-candidate-[0-9a-f]{64}', tag), 'release tag mismatch')
-    require(matches(HEX40, release.get('target_commitish')), 'release source must be an exact commit')
+    # GitHub's release editor stores a branch name in target_commitish. The
+    # candidate manifest's exact commit is the source identity; verify_source
+    # checks that checkout and its recursive gitlinks against that commit.
     assets = release.get('assets')
     require(isinstance(assets, list) and len(assets) == len(ASSETS), 'release asset set is not exact')
     names = [asset.get('name') for asset in assets if isinstance(asset, dict)]
@@ -140,7 +142,6 @@ def validate_release(release, tag, repository, manifest=None):
         require(asset.get('state') == 'uploaded', 'release asset is not fully uploaded')
         integer(asset.get('size'), MAX_JSON_BYTES if asset['name'] == 'candidate.json' else MAX_ARCHIVE_BYTES, 'asset')
     if manifest is not None:
-        require(release['target_commitish'] == manifest['source']['commit'], 'release source commit mismatch')
         sizes = {entry['name']: entry['size'] for entry in manifest['archives'].values()}
         require(all(asset['name'] not in sizes or asset['size'] == sizes[asset['name']] for asset in assets),
                 'release asset size does not match manifest archive size')

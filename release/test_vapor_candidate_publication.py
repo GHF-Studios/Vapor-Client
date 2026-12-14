@@ -183,6 +183,13 @@ class WorkflowBoundaryTests(unittest.TestCase):
         self.assertIn(
             '"$VAPOR_RELEASE_CLI" task run release-workspace-check', workflow
         )
+        workspace_check = workflow.split(
+            "      - name: Check release workspaces through Vapor", 1
+        )[1].split("      - name:", 1)[0]
+        self.assertIn(
+            'xvfb-run -a "$VAPOR_RELEASE_CLI" task run release-workspace-check',
+            workspace_check,
+        )
         self.assertNotIn('for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint', workflow)
 
     def test_windows_workspace_check_has_a_valid_strict_shell_prelude(self):
@@ -194,6 +201,18 @@ class WorkflowBoundaryTests(unittest.TestCase):
         )[0]
 
         self.assertIn("          set -euo pipefail\n", workspace_check)
+
+    def test_windows_workspace_check_emits_client_service_log_on_task_failure(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/vapor-stable-release.yml").read_text()
+        build_stage = workflow.split("  build-stage:", 1)[1].split("\n  linux-native-build:", 1)[0]
+        workspace_check = build_stage.split("      - name: Check release workspaces through Vapor", 1)[1].split(
+            "      - name:", 1
+        )[0]
+
+        self.assertIn('if "$VAPOR_RELEASE_CLI" task run release-workspace-check', workspace_check)
+        self.assertIn("data/state/studio/logs/client-service.log", workspace_check)
+        self.assertIn('tail -n 120 "$service_log"', workspace_check)
 
     def test_workspace_check_lanes_are_named_for_the_selected_operation(self):
         root = Path(__file__).resolve().parents[1]
@@ -208,6 +227,31 @@ class WorkflowBoundaryTests(unittest.TestCase):
             "name: Vapor ${{ inputs.target_os }} ${{ inputs.validation == 'workspace-check' && 'workspace check' || 'build and stage' }}",
             local,
         )
+
+    def test_native_workspace_checks_prepare_the_full_developer_role(self):
+        root = Path(__file__).resolve().parents[1]
+        for workflow_name, setup_step in (
+            ("vapor-local-build.yml", "Prepare the Vapor Developer setup and verify system Git"),
+            ("vapor-stable-release.yml", "Prepare the Vapor Developer setup"),
+        ):
+            workflow = (root / ".github/workflows" / workflow_name).read_text()
+            setup = workflow.split(f"- name: {setup_step}", 1)[1].split("      - name:", 1)[0]
+            self.assertIn("dev-env install --dry-run", setup)
+            self.assertIn("dev-env install\n", setup)
+            self.assertNotIn("toolchain install", setup)
+
+        local = (root / ".github/workflows/vapor-local-build.yml").read_text()
+        display_setup = local.index("- name: Prepare virtual X11 for Linux Developer setup")
+        developer_setup = local.index("- name: Prepare the Vapor Developer setup and verify system Git")
+        self.assertLess(display_setup, developer_setup)
+        setup = local[developer_setup:].split("      - name:", 1)[0]
+        self.assertIn('xvfb-run -a "$installer" dev-env install --dry-run', setup)
+        self.assertIn('xvfb-run -a "$installer" dev-env install', setup)
+
+        release = (root / ".github/workflows/vapor-stable-release.yml").read_text()
+        setup = release.split("- name: Prepare the Vapor Developer setup", 1)[1].split("      - name:", 1)[0]
+        self.assertIn('where.exe git.exe', setup)
+        self.assertIn('export PATH="$(dirname "$runner_git"):$PATH"', setup)
 
     def test_candidate_build_and_stage_are_versioned_vapor_tasks(self):
         root = Path(__file__).resolve().parents[1]
@@ -249,9 +293,9 @@ class WorkflowBoundaryTests(unittest.TestCase):
     def test_linux_bootstrap_installs_to_an_explicit_vapor_root(self):
         root = Path(__file__).resolve().parents[1]
         workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
-        self.assertIn('vapor_root="$HOME/Vapor"', workflow)
+        self.assertIn('vapor_root="$RUNNER_TEMP/Vapor"', workflow)
         self.assertIn('install --root "$vapor_root" --channel stable', workflow)
-        self.assertIn('superworkspace create --path "$HOME/Vapor" --app-root "$VAPOR_HOME"', workflow)
+        self.assertIn('superworkspace create --path "$VAPOR_ROOT" --app-root "$VAPOR_HOME"', workflow)
 
     def test_linux_build_uses_the_selected_vapor_root_for_staging(self):
         root = Path(__file__).resolve().parents[1]

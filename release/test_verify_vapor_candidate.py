@@ -140,10 +140,16 @@ class CandidateVerificationTests(unittest.TestCase):
                 self.metadata_path.write_text(json.dumps(self.release))
                 self.reject('asset')
 
-    def test_rejects_release_source_mismatch(self):
-        self.release['target_commitish'] = '0' * 40
+    def test_accepts_branch_target_when_manifest_pins_exact_source_commit(self):
+        self.release['target_commitish'] = 'dev'
         self.metadata_path.write_text(json.dumps(self.release))
-        self.reject('source')
+        result = self.run_verifier()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_rejects_manifest_source_commit_that_differs_from_checked_out_source(self):
+        self.manifest['source']['commit'] = '0' * 40
+        self.save()
+        self.reject('checked out source commit mismatch')
 
     def test_rejects_unreachable_source_commit(self):
         self.git(self.source, 'update-ref', '-d', 'refs/remotes/origin/dev')

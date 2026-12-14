@@ -1,5 +1,157 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Candidate draft identity — 2026-12-14
+
+- The local paired candidate from Client commit `69db125` is still blocked before
+  platform validation because the browser-created draft stores `dev` in
+  `target_commitish`; the candidate manifest itself carries the exact full
+  source commit and recursive submodule gitlinks.
+- The verifier no longer treats GitHub's presentation-only `target_commitish`
+  field as source identity. The manifest's exact commit remains authoritative:
+  the verifier checks out that SHA, requires it to match `HEAD`, verifies
+  reachability from `origin/main` or `origin/dev`, and checks every recursive
+  submodule gitlink. Added tests proving a `dev` draft target is accepted while
+  a manifest/source checkout mismatch is rejected.
+- TDD evidence: the new branch-target test failed first with
+  `release source must be an exact commit`; after the verifier change, both new
+  regressions and all 44 candidate verifier/publication tests pass. Python
+  syntax compilation and `git diff --check` pass. Only the two intended release
+  verifier files are modified.
+- Windows service startup diagnostics are already present in current Client
+  `dev` source, but run #134 used the older stable App Instance and cannot
+  validate them. The next paired check must use an App Instance containing
+  current source, not rerun the previous stable binary.
+- Next: commit/push this verifier change through the browser-preferred GitHub
+  path, merge it into protected `main`, and re-run candidate validation. Then
+  publish a paired App Instance containing the already-added Windows service
+  diagnostics and repeat the native workspace checks.
+
+
+## Current checkpoint — Run #134 and Windows startup diagnostics — 2026-12-14
+
+- Run [#134](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49290691479)
+  confirmed Linux `release-workspace-check` passes all five tasks with Xvfb
+  active for the whole invocation. Windows completed signed install, Developer
+  setup, and exact-source checkout, then its workspace task failed after the
+  Vapor Client service exited with status 0 at the 15-second mark.
+- The Windows service log was empty. Its installed stable App Instance is
+  `0.5.0-pre-alpha-0.1.14`, which predates the new service lifecycle
+  breadcrumbs, so this run does not reveal whether the service listened,
+  accepted the task client, or received the task request. The cause remains
+  unproven.
+- Added a startup-specific exit error that carries both the persistent
+  service-log tail and the last IPC connection error instead of reducing every
+  early exit to `ServiceExited(Some(0))`. This should identify why Windows
+  failed to reach the named-pipe service. The regression test failed before
+  the implementation and passes afterward. All 24 `vapor_client` library
+  tests pass; formatting passes. Verification reused
+  `/mnt/storage_alpha/Vapor/targets/path-reform/debug`.
+- This change improves the next diagnosis; it does not yet fix or explain the
+  Windows failure. The updated shared Vapor source must be included in a newly
+  built signed App Instance before another paired workspace check can test the
+  diagnostics on Windows. Do not retry against the old stable App Instance.
+
+## Current checkpoint — Paired workspace task diagnosis — 2026-12-14
+
+- Client run #133 (`49287690788`, commit `4030e2b`) completed signed installs,
+  Developer setup, and source checkout on both native runners. Linux setup now
+  succeeds with Xvfb, but `release-workspace-check` failed because the task
+  itself was launched after the temporary display had stopped. The precise
+  error was Tracy's `no X11/Wayland display capability was detected`.
+- Updated the Linux task invocation to keep `xvfb-run` active for the whole
+  task, and added a regression assertion. All 19 candidate-publication tests
+  pass; diff checks pass. No Cargo build/profile/target was created.
+- Windows still fails with `Vapor Client service exited unexpectedly (Some(0))`
+  about 15 seconds after task start. The service log was present but empty. The
+  source intentionally exits after 15 idle seconds, so timing alone does not
+  explain why the task client or operation became idle. Added privacy-safe
+  service lifecycle breadcrumbs (listen, connect, request outcome, disconnect,
+  and idle exit) to the existing log; this source change has not yet been built
+  into the signed release used by hosted checks.
+- Next: format-check, run focused workflow tests, commit/push this focused
+  diagnostic fix, and publish a paired candidate containing the service logs
+  before retrying Windows workspace-check. Keep the existing root and Cargo
+  targets; no unrelated profile or build work.
+
+## Current checkpoint — Native workspace-check bootstrap fix — 2026-12-14
+
+- Client run #131 (`49284837424`, commit `e20255a`) selected and installed the
+  signed Vapor 0.1.14 App Instance under each runner's explicit temporary root,
+  created the Superworkspace, and checked out the pinned Client and Platform
+  Server sources on both native runners.
+- Linux failed for the known reason: the lane installed only Rust/Cargo, while
+  `release-workspace-check` requires Developer role. Windows reached the same
+  task, but the CLI reported that the Vapor Client service exited with status
+  0; the job log does not include that service's own log, so this remains a
+  separate unresolved failure rather than a proven role issue.
+- Updated both lanes to dry-run and then apply the published Installer's full
+  `dev-env install` operation before source checks. On Windows, resolve the
+  host-owned Git executable and add its directory to `PATH` before Developer
+  setup, since that setup may need Git; source cloning keeps its own explicit
+  provider setup.
+- Updated the Linux root assertion to the current `$RUNNER_TEMP/Vapor` contract
+  and added workflow assertions for full Developer setup on both lanes and
+  Windows Git availability before setup. All 18 candidate-publication tests
+  pass; extracted shell blocks and hosted execution are the remaining checks.
+  No Cargo target/profile or local build was created.
+- Next: commit and push this focused workflow/test correction, then run paired
+  native workspace checks. If Windows repeats the service exit, add or retrieve
+  the service log before changing client-service lifecycle behavior.
+
+### Paired rerun findings and Linux display prerequisite
+
+- Run #132 (`49286732951`, commit `9bacb01`) verified that the explicit roots,
+  signed installs, source checkout, and full Developer setup all succeeded on
+  Windows. Its workspace task still failed with
+  `Vapor Client service exited unexpectedly (Some(0))`; the Windows lane did
+  not print the service log, so the failure remains unlocated.
+- Linux failed earlier in Developer setup because Tracy selects a Linux
+  artifact using detected display capabilities, while `workspace-check` skipped
+  the virtual X11 prerequisite used for candidate builds. The exact error was
+  `no X11/Wayland display capability was detected`.
+- The current uncommitted fix moves the Xvfb availability check before Linux
+  Developer setup and runs setup under `xvfb-run`, including dry-run. Windows
+  task failure handling now prints the last 120 lines of the service log (if
+  present), without masking the original exit status. Focused workflow tests,
+  extracted Bash syntax checks, and `git diff --check` pass. These changes have
+  not yet been pushed or run in Actions.
+- Next: push this diagnostic/Tracy prerequisite fix, then repeat the paired
+  workspace check. Use the resulting Windows service log to diagnose that
+  failure before modifying service lifecycle code.
+
+## Current checkpoint — Client task manifests and paired publication — 2026-12-14
+
+- Client PR #66 merged `dev` into `main` as `197114a`; its source commit is
+  `e956966`. The local `dev` checkout is clean and matches `origin/dev`.
+- The Client now keeps build and workspace-check recipes in `tasks/*.vapor`;
+  both CLI task execution and hosted Actions invoke those versioned recipes.
+  Actions retains hosted setup, artifact transfer, signing, native validation,
+  and publication responsibilities.
+- Client run #125
+  built and locally deployed the paired `0.5.0-pre-alpha-0.1.12` candidate,
+  then passed hosted signing and native Linux/Windows install lifecycle gates.
+  Publication completed in run #126; both platform downloads are available.
+  This closes the candidate-to-publication gate for this revision, but does
+  not prove every root path or clean-install/restore flow on both OSes.
+- No new Cargo profile/target, filesystem migration, or full rebuild was
+  needed for this integration checkpoint. Preserve the selected HDD target.
+- Next focus: continue the explicit-root/workbench integration and keep the
+  shared task path usable from GUI and CLI. In particular, GUI currently
+  exposes curated workspace actions while repository task files are only
+  directly runnable through the CLI; assess a shared task-dispatch path before
+  adding task-specific UI.
+- Fixed a task dry-run hole in Vapor-CLI: command files are now fully parsed
+  and checked against the allowed-command policy before preview or execution.
+  A malformed or forbidden later line can no longer be hidden by `--dry-run`
+  or discovered only after earlier commands already ran. Added regressions for
+  unterminated quoting and forbidden publish commands. Verification on the
+  existing selected-root target: Vapor-CLI tests 170/170 and SDK CLI tests
+  2/2; candidate publication contract tests 17/17; `git diff --check` clean.
+  The source-built Client was then deployed locally; its installed CLI previewed
+  the paired release task with both platform steps. No release was published.
+  Deployment built the normal workspace debug artifacts beneath the selected
+  HDD root; no profile was added.
+
 ### Canonical staged-output contract — 2026-12-13
 
 - Removed release promotion's reads from both retired staging layouts. Binary
@@ -4198,3 +4350,149 @@ Core-owned portable restore follow-up on 2026-12-06:
   succeeded without rebuilding. This is a small eventual-consistency race in
   the submission handoff to address separately; it did not alter candidate
   bytes or allow publication before the native gates passed.
+
+### Candidate handoff retry fix and paired release — 2026-12-14
+
+- Fixed the candidate submission race in `Vapor-CLI`: draft-release discovery now retries a bounded number of times with backoff before reporting a missing draft. API errors still fail immediately. A regression models delayed draft visibility; it failed with the old one-shot check and passed after the fix.
+- Pushed Vapor-CLI commit `f1b075576896cb660204deb8ed1d34268cdb6217` and Client gitlink commit `77df757bb4de6a6b014d1e51320f33fe284a467c` to `dev`. Both checkouts are clean and aligned with `origin/dev`.
+- The full Vapor-CLI workspace test task passed, including the delayed-visibility regression. Scoped `rustfmt --check` and both commit whitespace checks passed. Local debug deploy completed using the existing target; the installed source-built CLI remains under the selected root's existing `0.5.0-pre-alpha-0.1.12` app directory. Existing dead-code and linker-option warnings remain non-fatal.
+- Built and packaged paired candidate `0.5.0-pre-alpha-0.1.14` from Client commit `77df757bb4de6a6b014d1e51320f33fe284a467c` using the pinned stable `1.97.0` toolchain: Linux `x86_64-unknown-linux-gnu` and Windows `x86_64-pc-windows-gnullvm`. The two archives are 116,027,414 and 114,733,526 bytes; their SHA-256 values are recorded in the local `candidate.json`. The manifest pins all seven recursive submodule commits.
+- Hosted run [#129](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49266589693) verified the exact draft and provenance, signed both bundles, and passed Linux and Windows signed-candidate install lifecycle gates. Hosted run [#130](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49267186785) published the signed pair, passed detached Windows setup smoke, and retired the temporary role bootstrap. The Vapor downloads page now lists 0.1.14 for both platforms.
+- Locally deployed the same Client revision after the paired release build; the managed CLI reused the existing debug target and completed in under a second for Cargo compilation. The selected HDD remains around 10% used with about 841 GiB free.
+- Path-reform evidence: one candidate build populated multiple hash-named release target roots under `targets/linux` while building the product's separate Cargo workspaces and two target triples. No profile or target was deliberately added, and nothing was deleted. Keep this as a concrete target-identity/task-graph item for the reform; do not infer that the roots are redundant until their workspace and artifact mappings are traced.
+
+### Shared task discovery for CLI and GUI — 2026-12-14
+
+- Moved repository task discovery and recipe validation into the shared
+  `vapor_client_application` catalog. Both CLI and GUI now list the same sorted
+  top-level `tasks/*.vapor` recipes and use the same parser. Invalid recipes are
+  visible with their validation error and cannot be run from the GUI; the CLI
+  list reports them without executing anything. Missing `tasks/` is an empty
+  catalog.
+- Added `vapor task list [--workspace PATH]`. `task run` now resolves recipes
+  from the shared catalog before dispatching the existing shared service
+  operation. An explicit workspace path works without a saved source selection.
+- Verification: the shared workspace-task integration suite passed (7 tests),
+  all 121 `vapor_ide_ui` tests passed, and all 170 `vapor_cli` library tests
+  passed. Formatting checks for Vapor, Vapor-GUI, and Vapor-CLI and all four
+  scoped `git diff --check` checks passed. Existing unrelated compiler warnings
+  remain.
+- Local Developer deployment completed through `vapor client deploy local`
+  using the existing HDD debug targets. The installed CLI's
+  `task list --workspace <Client>` smoke test listed all four checked-in recipes
+  with the expected validated summaries. No stable candidate, hosted CI run,
+  or publication was started.
+- Scope is limited to shared task discovery/validation and CLI/GUI listing;
+  it does not change task execution semantics or implement repository delivery
+  reform beyond making the two interfaces consume the same task catalog.
+
+### Canonical state path without implicit migration — 2026-12-14
+
+- `data/state` is now the sole selected-root state location. Removed the fallback
+  to root-level `state/`, the first-access merge from a version-specific App
+  Instance's `data/state`, and the uninstall hook that triggered that merge.
+  The release-local tree is left untouched; no current legacy state was found
+  under the selected root or active release.
+- Removed the migration-only role/source merge helpers. CLI launch bootstrap
+  diagnostics now read only the canonical state path; an unmanaged root-level
+  `state/` record is ignored. This follows the map's explicit no-implicit-root
+  migration rule. If a legacy state tree must be retained, migration needs an
+  explicit user-selected operation rather than occurring during ordinary reads.
+- Regression evidence: Core tests prove an unmanaged top-level state directory
+  does not override `data/state`, and selected-root initialization does not
+  import version-specific app state. Full Core (337), product-layout (32), and
+  CLI (170) library suites pass on the existing HDD debug target; formatting and
+  scoped whitespace checks pass. Existing Steam cleanup and provider warnings
+  remain unrelated.
+- Local Developer deployment completed from source into the existing
+  `0.5.0-pre-alpha-0.1.12` installation. The installed CLI task-list smoke
+  passed. The one-shot `setup inspect` form is not available; that command
+  requires the interactive shell. No state was moved or deleted, no new target
+  or profile was introduced, and no release/hosted run was started.
+
+### Generated documentation joins the canonical root API — 2026-12-14
+
+- The selected Linux root already contains the generated documentation site at
+  `<root>/docs` (about 110 MiB). The documentation provider wrote that path by
+  joining the root directly, and a fresh-root initializer did not provision it;
+  the root map omitted it even though the site is persistent Vapor output.
+- Added `VaporRootLayout::documentation()`, routed the provider through that
+  API, and made root initialization create `docs/`. Updated the root map to
+  include the generated local documentation site. Existing data was neither
+  moved nor deleted. Empty root-level `downloads/` and `extract/` remain
+  untouched; active installation caches are under `cache/`.
+- Verification: the two focused product-layout regression tests pass, and all
+  90 `vapor_client_provider` library tests pass using the existing HDD debug
+  target. No new target/profile was created. Existing unrelated dead-code and
+  unused-variable warnings remain.
+
+### Root API owns active task and delivery destinations — 2026-12-14
+
+- Extended `VaporRootLayout` with canonical diagnostics and Platform SSH-access
+  paths. Routed CLI documentation lookup/build, diagnostics storage, selected
+  output roots, OpenSSH and app-service temp paths, SSH handoff temp, and
+  Windows installer handoff logs/staging through the root API. Fresh roots now
+  include `diagnostics/`; the target map lists it beside generated `docs/`.
+- These are path-construction changes only: destinations remain the existing
+  `<root>/...` folders. No live root data was moved or deleted.
+- Verification on the existing HDD debug target: `vapor_client` (23),
+  `vapor_client_application` (28), `vapor_client_provider` (90), `vapor_core`
+  (337), `vapor_product_layout` (32), `vapor_cli` (170), and
+  `vapor_installer` (35) library tests all pass. Rust formatting and scoped
+  diff checks pass. Existing Steam-cleanup and provider warnings remain.
+- `vapor client deploy local` completed into the current
+  `0.5.0-pre-alpha-0.1.12` install using existing target roots. The installed
+  task catalogue lists all four Client recipes. One-shot `vapor docs path`
+  requires the interactive shell, so the path command itself was not smoke
+  tested from this invocation. No release publication or hosted CI run started.
+
+### Remove remaining production joins for root-owned areas — 2026-12-14
+
+- Continued the selected-root audit and converted active source validation,
+  Cargo build-lock/cache paths, workspace target cleanup, cross-target tool roots,
+  SteamCMD/OpenSSH roots, and SSH access construction to `VaporRootLayout` area
+  accessors. Added the explicit `cache/build-locks` accessor and its path
+  assertion. Remaining root joins from the audit are layout implementation,
+  test fixtures, or intentional resolution of stored relative source paths.
+- Verification on the existing HDD debug target: product layout (32), Core
+  (337), provider (90), and client application (28) tests pass. Formatting and
+  scoped diff checks pass. The local Client deploy completed into the existing
+  `0.1.12` installation; task-list smoke passed. The managed Rust toolchain has
+  the Windows target, but no Windows target cache exists in the established
+  target layout, so this batch did not seed another target. No release or
+  hosted CI run started.
+
+### Select a runner-local Linux Vapor root — 2026-12-14
+
+- The reusable Linux Actions workflow selected `$HOME/Vapor` and separately
+  hardcoded that location for Superworkspace and source checkout, while the
+  Windows hosted lane already selects its root under `RUNNER_TEMP`. Changed
+  Linux to select `$RUNNER_TEMP/Vapor` once and derive setup, Superworkspace,
+  source checkout, output, and cleanup paths from that root.
+- Updated the delivery map: hosted jobs use an explicit ephemeral root under
+  the runner temporary directory, not a home-directory default.
+- Verification: `git diff --check` and focused workflow assertions pass. No
+  Client binary was built or deployed; this is a workflow-only path change.
+  Hosted Linux execution is the remaining integration check.
+
+### Remove obsolete Windows release bootstrap compatibility path — 2026-12-14
+
+- The Windows stable-release lane still carried a large one-off branch for the
+  old 0.1.1 setup: implicit-root installation, a pinned temporary CLI archive,
+  and a `LOCALAPPDATA` path workaround. The current signed release is 0.1.14
+  and the published candidate passed native Windows setup lifecycle checks.
+- Removed those version-specific branches. The workflow now requires the
+  signed setup to install into the explicit runner-local `RUNNER_TEMP/Vapor`
+  root and requires its managed installer to provide the current toolchain
+  setup operation. System Git remains host-owned and is resolved through
+  Vapor's provider.
+- Verified the exact published `0.1.14` submodule pins used by the paired
+  candidate: Installer commit `4accb0b` accepts `app install --root` and
+  exposes `toolchain install`; CLI commit `f1b0755` contains the provider
+  operations used by this workflow. The extracted Windows shell blocks pass
+  `bash -n`, stale fallback references are absent from the active build lane,
+  and `git diff --check` passes. No build target/profile was created.
+- Removed the now-dead per-job temporary CLI cleanup step. The separate
+  post-publication and expiry tasks remain as cleanup for already-created
+  temporary bootstrap releases/tags. Hosted Windows execution remains the
+  integration gate.

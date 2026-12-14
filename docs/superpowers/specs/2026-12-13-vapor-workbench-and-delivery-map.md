@@ -70,6 +70,8 @@ OS-owned integration pointers are the only expected differences.
 ├── cache/                downloads and disposable caches
 ├── config/               Vapor configuration and selected-root metadata
 ├── data/                 setup, source inventory, registrations, task state
+├── diagnostics/          bounded local operation diagnostic records
+├── docs/                 generated local Vapor documentation site
 ├── keys/                 local Vapor infrastructure keys; excluded from exports
 ├── logs/                 Vapor operation logs
 ├── output/               named build/package/deploy outputs
@@ -222,6 +224,11 @@ need to:
    handoffs for that operation;
 5. report the task result and artifact identity.
 
+Each hosted job selects an explicit ephemeral Vapor root below the runner's
+temporary directory. It must not infer the product root from the runner user's
+home directory; source checkouts and all Vapor-managed job state derive from
+that selected root.
+
 Build/test/package/release rules live in Vapor's task engine and versioned
 repository task descriptions, not duplicated YAML shell blocks. Client and
 Platform Server workflows remain separate entrypoints because their outputs
@@ -230,13 +237,36 @@ that truly repeat. Self-hosted runner registration and remote-to-local
 dispatch remain retired.
 
 Initial repository-task contract: each repository stores named recipes in
-`tasks/NAME.vapor`, one Vapor Shell command per line. `vapor task run NAME
---workspace PATH` resolves the recipe relative to that workspace and uses the
-same parser and operations as interactive Vapor. Recipes cannot invoke scripts
-or tasks recursively, exit the host shell, perform real publishing, delete
-Workshop items, send diagnostics, or apply IDE repairs. This is intentionally
-a small first contract; richer inputs should be added only when a real task
-requires them.
+`tasks/NAME.vapor`, one Vapor task step per line. CLI and GUI submit one typed
+`RunTask` action to the Vapor Client service; the shared application layer
+validates every line before execution and owns step execution, progress,
+cancellation, and results. The initial grammar supports managed SDK `fmt`,
+`check`, and `test`, release builds, and standalone staging with declared or
+explicit targets. SDK paths must remain inside the open repository, explicit
+targets must be declared by its workspace manifest, and arbitrary shell
+commands are rejected. Preview validates the recipe and reports the ordered
+steps without running them. Extend this small contract only for a real task
+requirement.
+
+Current integration evidence: Client run #131 (`49284837424`) successfully
+selected `/home/runner/work/_temp/Vapor` and `D:\\a\\_temp\\Vapor` as explicit
+runner roots, installed signed Vapor 0.1.14, created each Superworkspace, and
+checked out the pinned sources. Run #131 failed on Linux because the lane had
+prepared only Rust/Cargo instead of the Developer role; Windows also reported
+that the Vapor Client service exited with status 0. Run #132 (`49286732951`)
+confirmed full Developer setup succeeds on Windows, but the same task failure
+persists and its service log is not yet surfaced. Linux then exposed Tracy's
+need for detected X11/Wayland capability during Developer provisioning. Current
+workflow edits provide virtual X11 before Linux setup and surface the Windows
+service log on failure. Run #133 (`49287690788`, commit `4030e2b`) confirmed
+Developer setup and source checkout on both runners. Linux then failed because
+the virtual display was stopped before the task started; the task now keeps
+Xvfb active for its full run. Windows still exits with status 0 after its
+15-second idle period, while its service log is empty. Source now records
+privacy-safe service lifecycle events in that log so a signed candidate can
+show whether the task request arrived and why the service became idle. The
+updated task wrapper and diagnostic candidate still need paired hosted
+validation.
 
 ## Evidence from the current map
 
@@ -467,8 +497,9 @@ publication, deployment, or remote Actions run was created.
 
 These are intentionally bounded; do not let them reopen settled principles:
 
-- What exact repository-level task-description filename/schema is simplest to
-  version and validate?
+- Repository tasks use the deliberately small `tasks/NAME.vapor` format with
+  a strict supported-step vocabulary. CLI and GUI now submit the same service
+  action; keep the grammar small until a concrete task needs more composition.
 - Should repeated GitHub-only mechanics live in a small shared workflow repo,
   or remain reusable files in an existing repo until duplication is proven?
 - Which provenance/signing service contract is the smallest reliable hosted
@@ -507,3 +538,77 @@ stale: Client PR #62 integrated the reform into `main` as `f0100da`.
 - Local verification: all 16 tests in `release.test_vapor_candidate_publication`
   passed, the Windows check block passed `bash -n`, and `git diff --check`
   passed. No new Client build, local deploy, or publication was performed.
+
+## Paired candidate result — Client task-manifest integration — 2026-12-14
+
+Client PR #66 merged as `197114a` with source commit `e956966`. It moves
+workspace checks and paired Linux/Windows build-and-stage recipes to
+`tasks/*.vapor`, invoked by `vapor task run` from both local and hosted flows.
+Run #125
+built and locally deployed `0.5.0-pre-alpha-0.1.12`, then passed hosted signing
+and native install lifecycle validation for Linux and Windows. Run #126
+published the candidate for both targets.
+
+This completes one paired delivery path, not the full root/workbench reform.
+
+## Shared task operation — 2026-12-14
+
+- `vapor_client_application` now parses the checked-in `.vapor` task language
+  and runs SDK checks, release builds, and standalone staging through shared
+  operations with progress, cancellation, and output reporting. The parser
+  rejects shell commands and repository-escaping SDK paths; declared runtime
+  targets are checked against the source manifest.
+- CLI and GUI both submit `WorkspaceAction::RunTask` to the Vapor Client
+  service. Preview validates the entire recipe and lists its steps without
+  running commands. GUI task subprocess launching was removed.
+- Focused verification passes against the existing HDD debug target: task
+  parser tests (5), service tests (99), CLI tests (170), GUI tests (123), the
+  protocol action round-trip, the task readiness regression test, and formatting
+  checks. The build reports existing unrelated dead-code/unused-variable warnings.
+- `vapor client deploy local` refreshed the Linux Developer installation at
+  `0.5.0-pre-alpha-0.1.12` from this source. Running
+  `vapor task run release-build-both --dry-run` through that install returned
+  the expected two-step preview from the shared service. The final installed
+  CLI/service also completed the five-step `release-workspace-check` recipe.
+  This is a local Developer deployment, not a published release or hosted CI
+  result.
+- The hosted workflow still bootstraps the published stable Vapor CLI/service
+  pair before invoking `vapor task run`. The newly shared `RunTask` action is
+  available in source and the local Developer deployment, but the currently
+  published bootstrap does not yet contain it. Consequently the workflow cannot
+  validate this implementation from the current stable release; no hosted run
+  was triggered for this change. The shared implementation is committed and
+  pushed on the Client `dev` branch (`743670b`, with the Vapor, CLI, and GUI
+  submodule commits pinned by that commit). The open Client PR #67 has no checks
+  configured/reported for this head. Paired Linux and Windows hosted validation
+  remains outstanding.
+- The Client and its changed Vapor, CLI, and GUI submodules are clean after
+  their commits. The Platform Server checkout has a separate existing edit to
+  its Storage Box design note; it was left untouched. No new Cargo profile or
+  target root was created for this verification; the existing HDD incremental
+  target was used.
+
+## Shared task catalog parity — 2026-12-14
+
+Repository task discovery and recipe validation now live in
+`vapor_client_application::list_workspace_tasks`. The CLI adds
+`vapor task list [--workspace PATH]`; the GUI consumes the same catalog,
+shows invalid recipe errors, and disables those recipes. CLI `task run` also
+validates through the shared catalog before dispatching the existing service
+action. The shared catalog tests (7), CLI library tests (170), GUI UI tests
+(121), formatting checks, and whitespace checks pass. The local Developer
+installation has been refreshed and its task-list command smoke-tested. This
+is a small completed interoperability slice; delivery workflow simplification,
+paired hosted validation, and the overall workbench/root reform remain open.
+
+## Canonical state path cleanup — 2026-12-14
+
+The selected root's only state path is `<root>/data/state`. Removed root-level
+`state/` fallback and silent first-access import from version-specific App
+Instance state; uninstall no longer triggers that migration. The old tree is
+left untouched by ordinary reads. CLI bootstrap diagnostics use the same
+canonical state path. Migration remains explicit if old data must be retained.
+The live root already uses `data/state`, and no release-local state tree was
+present. Core (337), product layout (32), and CLI (170) tests pass, along with
+format and diff checks. The local Developer installation was refreshed from
+source using the existing HDD target.
