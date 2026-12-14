@@ -545,9 +545,18 @@ This completes one paired delivery path, not the full root/workbench reform.
   CLI/service also completed the five-step `release-workspace-check` recipe.
   This is a local Developer deployment, not a published release or hosted CI
   result.
-- Hosted workflow YAML invokes `vapor task run` through its bootstrapped stable
-  Vapor CLI/service pair. That pair must include this `RunTask` action before
-  hosted validation exercises the new shared implementation; paired Linux and
-  Windows validation remains outstanding.
-- Source changes remain uncommitted. No new Cargo profile or target root was
-  created for this verification; the existing HDD incremental target was used.
+- The hosted workflow still bootstraps the published stable Vapor CLI/service
+  pair before invoking `vapor task run`. The newly shared `RunTask` action is
+  available in source and the local Developer deployment, but the currently
+  published bootstrap does not yet contain it. Consequently the workflow cannot
+  validate this implementation from the current stable release; no hosted run
+  was triggered for this change. The shared implementation is committed and
+  pushed on the Client `dev` branch (`743670b`, with the Vapor, CLI, and GUI
+  submodule commits pinned by that commit). The open Client PR #67 has no checks
+  configured/reported for this head. Paired Linux and Windows hosted validation
+  remains outstanding.
+- The Client and its changed Vapor, CLI, and GUI submodules are clean after
+  their commits. The Platform Server checkout has a separate existing edit to
+  its Storage Box design note; it was left untouched. No new Cargo profile or
+  target root was created for this verification; the existing HDD incremental
+  target was used.
