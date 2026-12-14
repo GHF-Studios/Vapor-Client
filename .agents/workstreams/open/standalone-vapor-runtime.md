@@ -7,14 +7,16 @@
   Core/Client linker providers, SteamCMD discovery and environment reporting,
   CLI readiness/candidate output, content storage, and Installer staging now
   use `VaporRootLayout`. Source-controlled scripts remain repository-relative.
-- Commits: Vapor `025c242`, `d61e9fd`, and formatting-only `0fb1ff5`,
-  Vapor-CLI `76950e5`, Vapor-Installer `2adc99d`, Client parent `701bea0`
-  (newer parent checkpoint pending). These are local, unpushed changes.
+- Commits: Vapor `025c242`, `d61e9fd`, formatting-only `0fb1ff5`, and `0734bb1`
+  for development-session paths; Vapor-CLI `76950e5`, Vapor-Installer
+  `2adc99d`, Client parent `701bea0` (newer parent checkpoint pending). These
+  are local, unpushed changes.
 - Verification on the existing HDD target: root-layout regression passed;
   Core's nine cross-toolchain tests passed; `cargo check` passed for Core,
-  Client Provider, SDK, CLI, and Installer. The full shared Vapor workspace
-  format check now passes after a formatting-only import reorder in Core's
-  `uninstall.rs`; changed Rust files also pass scoped rustfmt.
+  Client Provider, SDK, CLI, and Installer. Development-session paths now use
+  `VaporRootLayout`. The full shared Vapor workspace format check passes after
+  a formatting-only import reorder in Core's `uninstall.rs`; changed Rust files
+  also pass scoped rustfmt.
 - Manifest taxonomy remains an open design issue. The user reaffirmed that the
   `App.vapor.toml`, `App-Source.vapor.toml`, and related `*.vapor.toml` files
   are confusing, conflated, and redundant. No schema or manifest migration was

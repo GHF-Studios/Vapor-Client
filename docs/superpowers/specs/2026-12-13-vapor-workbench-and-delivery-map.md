@@ -71,6 +71,7 @@ OS-owned integration pointers are the only expected differences.
 ├── config/               Vapor configuration and selected-root metadata
 ├── data/                 setup, source inventory, registrations, task state
 ├── diagnostics/          bounded local operation diagnostic records
+├── development/          local development-session history and telemetry
 ├── docs/                 generated local Vapor documentation site
 ├── keys/                 local Vapor infrastructure keys; excluded from exports
 ├── logs/                 Vapor operation logs
@@ -598,11 +599,12 @@ their root-owned directories through `VaporRootLayout`. More direct path
 construction remains elsewhere and must be audited by distinguishing selected
 Vapor-root paths from app-instance, source-workspace, and test-fixture paths.
 Recent path passes add canonical accessors for managed SteamCMD, cross-compilers,
-SteamCMD runtime state, staging, installed Vapor scripts, content, and output.
-SteamCMD discovery, environment reporting, linker selection, content state,
-cross-toolchain readiness/install paths, candidate output, installer staging,
-and installed-script lookup now use those accessors. Source-controlled scripts
-and workspace content remain source-relative by design.
+SteamCMD runtime state, development-session state, staging, installed Vapor
+scripts, content, and output. SteamCMD discovery, environment reporting,
+linker selection, content state, development sessions, cross-toolchain
+readiness/install paths, candidate output, installer staging, and installed-
+script lookup now use those accessors. Source-controlled scripts and workspace
+content remain source-relative by design.
 
 Do not rename files or merge schemas piecemeal. The reform needs explicit
 ownership for source/repository identity, workspace composition,
