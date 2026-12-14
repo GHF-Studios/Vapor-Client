@@ -263,8 +263,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "$VAPOR_CI_CLIENT_SOURCE"
-          VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" \
-            "$VAPOR_RELEASE_CLI" script run release-workspace-check
+          "$VAPOR_RELEASE_CLI" task run release-workspace-check \
+            --workspace "$VAPOR_CI_CLIENT_SOURCE"
 
       - name: Prepare virtual X11 for Linux release tools
         if: ${{ inputs.validation != 'workspace-check' }}
@@ -282,8 +282,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "$VAPOR_CI_CLIENT_SOURCE"
-          xvfb-run -a env VAPOR_WORKSPACE="$VAPOR_CI_CLIENT_SOURCE" \
-            "$VAPOR_RELEASE_CLI" script run '${{ steps.target.outputs.task }}'
+          xvfb-run -a "$VAPOR_RELEASE_CLI" task run '${{ steps.target.outputs.task }}' \
+            --workspace "$VAPOR_CI_CLIENT_SOURCE"
           stage="$VAPOR_CI_ROOT/output/standalone/release"
           test -d "$stage"
           echo "VAPOR_STAGED_ROOT=$stage" >> "$GITHUB_ENV"

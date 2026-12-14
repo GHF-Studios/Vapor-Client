@@ -577,8 +577,8 @@ jobs:
           client="$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Client"
           cd "$client"
           client_windows="$(cygpath -w "$client")"
-          VAPOR_WORKSPACE="$client_windows" \
-            "$VAPOR_RELEASE_CLI" script run release-workspace-check
+          "$VAPOR_RELEASE_CLI" task run release-workspace-check \
+            --workspace "$client_windows"
 
       - name: Build and stage through the versioned Vapor task
         if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
@@ -589,10 +589,10 @@ jobs:
           cd "$client"
           client_windows="$(cygpath -w "$client")"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
-          # Keep the exact staged source active for this build without changing
-          # the saved Superworkspace selection.
-          VAPOR_WORKSPACE="$client_windows" \
-            "$VAPOR_RELEASE_CLI" script run release-build-windows \
+          # Pin this task to the exact source checkout instead of the saved
+          # Superworkspace selection.
+          "$VAPOR_RELEASE_CLI" task run release-build-windows \
+            --workspace "$client_windows" \
             | tee "$runner_temp/vapor-stage.log"
           python - "$runner_temp/vapor-stage.log" "$GITHUB_ENV" <<'PY'
           import re
