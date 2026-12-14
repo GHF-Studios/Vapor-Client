@@ -14,9 +14,10 @@
   unproven.
 - Added a startup-specific exit error that carries both the persistent
   service-log tail and the last IPC connection error instead of reducing every
-  early exit to `ServiceExited(Some(0))`. The regression test failed before
+  early exit to `ServiceExited(Some(0))`. This should identify why Windows
+  failed to reach the named-pipe service. The regression test failed before
   the implementation and passes afterward. All 24 `vapor_client` library
-  tests pass; scoped workspace formatting passes. Verification reused
+  tests pass; formatting passes. Verification reused
   `/mnt/storage_alpha/Vapor/targets/path-reform/debug`.
 - This change improves the next diagnosis; it does not yet fix or explain the
   Windows failure. The updated shared Vapor source must be included in a newly
