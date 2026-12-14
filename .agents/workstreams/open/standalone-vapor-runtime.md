@@ -1,5 +1,26 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Selected-root relocation cancellation — 2026-12-14
+
+- Root relocation now checks cancellation before scanning, during directory
+  traversal, between every content-hash chunk, during copy, and through staged
+  verification. A cancellation removes only its staging directory; it cannot
+  activate a partial destination or repoint the external launcher locator.
+- Added regressions for cancellation before staging and between hash chunks.
+  The hash regression was observed failing with chunk polling removed, then
+  passed with polling restored.
+- Verification on the existing HDD Cargo target: Vapor Core 347/347 tests;
+  Installer CLI 36/36; Installer GUI 9/9. Windows cross-target test checks for
+  Core and Installer/GUI pass. This is compile-time validation, not native
+  Windows runtime proof. The new relocation module passes scoped rustfmt and
+  `git diff --check`.
+- No root was migrated, no data moved, no new Cargo target/profile created,
+  and no build, release, or deployment was performed. Existing Linux root and
+  Cargo target remain the selected ones.
+- Next: locally commit the shared Core and Installer changes, integrate the
+  submodule pointers and plan/workstream record, then exercise the local app
+  build/deploy path. Keep the broader Workbench and Delivery Reform active.
+
 ## Current checkpoint — GUI and CLI share repository-task execution — 2026-12-14
 
 - Verified the task flow in current source: both GUI and CLI list recipes through
