@@ -1,5 +1,38 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Client task manifests and paired publication — 2026-12-14
+
+- Client PR #66 merged `dev` into `main` as `197114a`; its source commit is
+  `e956966`. The local `dev` checkout is clean and matches `origin/dev`.
+- The Client now keeps build and workspace-check recipes in `tasks/*.vapor`;
+  both CLI task execution and hosted Actions invoke those versioned recipes.
+  Actions retains hosted setup, artifact transfer, signing, native validation,
+  and publication responsibilities.
+- Client run #125
+  built and locally deployed the paired `0.5.0-pre-alpha-0.1.12` candidate,
+  then passed hosted signing and native Linux/Windows install lifecycle gates.
+  Publication completed in run #126; both platform downloads are available.
+  This closes the candidate-to-publication gate for this revision, but does
+  not prove every root path or clean-install/restore flow on both OSes.
+- No new Cargo profile/target, filesystem migration, or full rebuild was
+  needed for this integration checkpoint. Preserve the selected HDD target.
+- Next focus: continue the explicit-root/workbench integration and keep the
+  shared task path usable from GUI and CLI. In particular, GUI currently
+  exposes curated workspace actions while repository task files are only
+  directly runnable through the CLI; assess a shared task-dispatch path before
+  adding task-specific UI.
+- Fixed a task dry-run hole in Vapor-CLI: command files are now fully parsed
+  and checked against the allowed-command policy before preview or execution.
+  A malformed or forbidden later line can no longer be hidden by `--dry-run`
+  or discovered only after earlier commands already ran. Added regressions for
+  unterminated quoting and forbidden publish commands. Verification on the
+  existing selected-root target: Vapor-CLI tests 170/170 and SDK CLI tests
+  2/2; candidate publication contract tests 17/17; `git diff --check` clean.
+  The source-built Client was then deployed locally; its installed CLI previewed
+  the paired release task with both platform steps. No release was published.
+  Deployment built the normal workspace debug artifacts beneath the selected
+  HDD root; no profile was added.
+
 ### Canonical staged-output contract — 2026-12-13
 
 - Removed release promotion's reads from both retired staging layouts. Binary

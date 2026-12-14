@@ -467,8 +467,9 @@ publication, deployment, or remote Actions run was created.
 
 These are intentionally bounded; do not let them reopen settled principles:
 
-- What exact repository-level task-description filename/schema is simplest to
-  version and validate?
+- Repository tasks use the deliberately small `tasks/NAME.vapor` format: one
+  normal Vapor command per line, shared by local CLI and hosted Actions. Keep
+  this simple until a concrete task needs declared inputs or richer composition.
 - Should repeated GitHub-only mechanics live in a small shared workflow repo,
   or remain reusable files in an existing repo until duplication is proven?
 - Which provenance/signing service contract is the smallest reliable hosted
@@ -507,3 +508,20 @@ stale: Client PR #62 integrated the reform into `main` as `f0100da`.
 - Local verification: all 16 tests in `release.test_vapor_candidate_publication`
   passed, the Windows check block passed `bash -n`, and `git diff --check`
   passed. No new Client build, local deploy, or publication was performed.
+
+## Paired candidate result — Client task-manifest integration — 2026-12-14
+
+Client PR #66 merged as `197114a` with source commit `e956966`. It moves
+workspace checks and paired Linux/Windows build-and-stage recipes to
+`tasks/*.vapor`, invoked by `vapor task run` from both local and hosted flows.
+Run #125
+built and locally deployed `0.5.0-pre-alpha-0.1.12`, then passed hosted signing
+and native install lifecycle validation for Linux and Windows. Run #126
+published the candidate for both targets.
+
+This completes one paired delivery path, not the full root/workbench reform.
+The task format remains intentionally simple. The GUI exposes shared workspace
+actions and local deploy/package controls, but it does not yet expose the
+repository task list through the same task-dispatch operation as the CLI. Keep
+that as a scoped interoperability gap; do not introduce a richer task schema
+until required by a concrete operation.
