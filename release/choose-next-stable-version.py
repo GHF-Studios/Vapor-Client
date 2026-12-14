@@ -6,8 +6,9 @@ import json
 import re
 import subprocess
 import tempfile
-import urllib.request
 from pathlib import Path
+from urllib.error import HTTPError
+import urllib.request
 
 ORIGIN = "https://vapor.ghf-studios.site"
 KEY_ID = "vapor-release-2026-11-24"
@@ -15,6 +16,7 @@ PUBLIC_KEY = bytes.fromhex("1e3ab22c2cf6cb7c67cf92ca5a9e242e8fc697c15ed04589da4c
 VERSION_PATTERN = re.compile(
     r"0\.5\.0-pre-alpha-(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 )
+PLATFORMS = ("linux-x86_64", "windows-x86_64")
 
 
 def latest_verified_version(platform: str, temp: Path) -> tuple[tuple[int, int, int], str]:
@@ -59,6 +61,63 @@ def latest_verified_version(platform: str, temp: Path) -> tuple[tuple[int, int, 
     return tuple(map(int, match.groups())), version
 
 
+def parse_version_history(platform: str, data: bytes) -> list[str]:
+    try:
+        history = json.loads(data)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"{platform} stable version history is invalid JSON") from error
+    if (
+        not isinstance(history, dict)
+        or history.get("channel") != "stable"
+        or history.get("platform") != platform
+        or not isinstance(history.get("versions"), list)
+    ):
+        raise ValueError(f"{platform} stable version history identity is invalid")
+    versions = history["versions"]
+    if any(
+        not isinstance(version, str) or VERSION_PATTERN.fullmatch(version) is None
+        for version in versions
+    ):
+        raise ValueError(f"{platform} stable version history contains a malformed version")
+    return versions
+
+
+def stable_version_history(platform: str) -> list[str]:
+    api = f"{ORIGIN}/api/updates/v1/vapor/stable/{platform}/versions.json"
+    with urllib.request.urlopen(api, timeout=30) as response:
+        data = response.read(64 * 1024 + 1)
+    if len(data) > 64 * 1024:
+        raise SystemExit(f"{platform} stable version history is too large")
+    try:
+        return parse_version_history(platform, data)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+
+
+def require_version_unpublished(candidate: str, published: list[str]) -> None:
+    if candidate in published:
+        raise ValueError(f"candidate version {candidate} already has an immutable release")
+
+
+def require_immutable_release_absent(candidate: str, platform: str) -> None:
+    url = f"{ORIGIN}/api/updates/v1/vapor/releases/{candidate}/{platform}/manifest.json"
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            if response.geturl() != url:
+                raise SystemExit(f"{platform} immutable release check redirected unexpectedly")
+            raise SystemExit(
+                f"candidate version {candidate} already has an immutable {platform} manifest"
+            )
+    except HTTPError as error:
+        if error.code == 404:
+            error.close()
+            return
+        error.close()
+        raise SystemExit(
+            f"{platform} immutable release check failed with HTTP {error.code}"
+        ) from None
+
+
 def next_stable_version(verified: list[tuple[tuple[int, int, int], str]]) -> str:
     if not verified:
         raise ValueError("at least one verified stable platform version is required")
@@ -83,16 +142,30 @@ def main() -> None:
     with tempfile.TemporaryDirectory(
         prefix="next-release-", dir=args.temporary_root
     ) as temporary:
-        verified = [
-            latest_verified_version(platform, Path(temporary))
-            for platform in ("linux-x86_64", "windows-x86_64")
-        ]
+        verified = [latest_verified_version(platform, Path(temporary)) for platform in PLATFORMS]
+    published = sorted(
+        {
+            version
+            for platform in PLATFORMS
+            for version in stable_version_history(platform)
+        }
+    )
+    verified.extend(
+        (tuple(map(int, VERSION_PATTERN.fullmatch(version).groups())), version)
+        for version in published
+    )
     expected = next_stable_version(verified)
     if args.require_candidate is not None:
         try:
             require_candidate_version(args.require_candidate, expected)
         except ValueError as error:
             raise SystemExit(f"stable candidate version check failed: {error}") from None
+        try:
+            require_version_unpublished(args.require_candidate, published)
+        except ValueError as error:
+            raise SystemExit(f"stable candidate version check failed: {error}") from None
+        for platform in PLATFORMS:
+            require_immutable_release_absent(args.require_candidate, platform)
         print(f"Candidate version {expected} is the next stable release version.")
     else:
         print(expected)
