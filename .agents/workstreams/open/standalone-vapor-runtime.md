@@ -73,8 +73,20 @@
   work was the cross-target GUI/installer dependency graph; later runs should
   reuse the populated Linux and Windows Release targets. No new Cargo profile
   or target root was created. Candidate package/publication contract tests
-  pass (18 tests). The candidate is unsigned and has not been submitted to
-  hosted validation or published.
+  pass (18 tests).
+- Candidate `6660a3ee024a90572590dd5a619e5e7972ff2f482f84c9aa6c62c89d61c16fea`
+  was submitted without rebuilding. Run [#123](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49205322794)
+  verified that exact candidate, signed both platform bundles, and passed the
+  native Linux and Windows install lifecycles. The signed artifact digest was
+  `109feaf44508e8720100a097733e872723fc131082497e9ba377001d1bc8753d`.
+- The explicit `publish-candidate` operation completed in Run
+  [#124](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49205665737).
+  It published Vapor `0.5.0-pre-alpha-0.1.11` for both `linux-x86_64` and
+  `windows-x86_64`; the post-publication detached Windows setup smoke and
+  temporary role-bootstrap retirement also passed. The downloads page now
+  lists `0.1.11` for both platforms. This was a publish-only run: build,
+  candidate verification, signing, and candidate install jobs were skipped
+  because they had already passed against the exact artifact in Run #123.
 - After the build, `vapor client deploy local` succeeded and refreshed the
   local source-built Client under the existing `0.1.9` installation path.
   This is a local deployment only; it does not install candidate `0.1.11` or
