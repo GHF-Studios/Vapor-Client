@@ -4326,3 +4326,19 @@ Core-owned portable restore follow-up on 2026-12-06:
   task catalogue lists all four Client recipes. One-shot `vapor docs path`
   requires the interactive shell, so the path command itself was not smoke
   tested from this invocation. No release publication or hosted CI run started.
+
+### Remove remaining production joins for root-owned areas — 2026-12-14
+
+- Continued the selected-root audit and converted active source validation,
+  Cargo build-lock/cache paths, workspace target cleanup, cross-target tool roots,
+  SteamCMD/OpenSSH roots, and SSH access construction to `VaporRootLayout` area
+  accessors. Added the explicit `cache/build-locks` accessor and its path
+  assertion. Remaining root joins from the audit are layout implementation,
+  test fixtures, or intentional resolution of stored relative source paths.
+- Verification on the existing HDD debug target: product layout (32), Core
+  (337), provider (90), and client application (28) tests pass. Formatting and
+  scoped diff checks pass. The local Client deploy completed into the existing
+  `0.1.12` installation; task-list smoke passed. The managed Rust toolchain has
+  the Windows target, but no Windows target cache exists in the established
+  target layout, so this batch did not seed another target. No release or
+  hosted CI run started.
