@@ -4355,3 +4355,25 @@ Core-owned portable restore follow-up on 2026-12-06:
 - Verification: `git diff --check` and focused workflow assertions pass. No
   Client binary was built or deployed; this is a workflow-only path change.
   Hosted Linux execution is the remaining integration check.
+
+### Remove obsolete Windows release bootstrap compatibility path — 2026-12-14
+
+- The Windows stable-release lane still carried a large one-off branch for the
+  old 0.1.1 setup: implicit-root installation, a pinned temporary CLI archive,
+  and a `LOCALAPPDATA` path workaround. The current signed release is 0.1.14
+  and the published candidate passed native Windows setup lifecycle checks.
+- Removed those version-specific branches. The workflow now requires the
+  signed setup to install into the explicit runner-local `RUNNER_TEMP/Vapor`
+  root and requires its managed installer to provide the current toolchain
+  setup operation. System Git remains host-owned and is resolved through
+  Vapor's provider.
+- Verified the exact published `0.1.14` submodule pins used by the paired
+  candidate: Installer commit `4accb0b` accepts `app install --root` and
+  exposes `toolchain install`; CLI commit `f1b0755` contains the provider
+  operations used by this workflow. The extracted Windows shell blocks pass
+  `bash -n`, stale fallback references are absent from the active build lane,
+  and `git diff --check` passes. No build target/profile was created.
+- Removed the now-dead per-job temporary CLI cleanup step. The separate
+  post-publication and expiry tasks remain as cleanup for already-created
+  temporary bootstrap releases/tags. Hosted Windows execution remains the
+  integration gate.

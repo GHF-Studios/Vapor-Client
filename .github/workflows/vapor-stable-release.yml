@@ -290,23 +290,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          vapor_root_shell="$(cygpath -u "$RUNNER_TEMP")/vapor-root"
+          vapor_root_shell="$(cygpath -u "$RUNNER_TEMP")/Vapor"
           vapor_root_windows="$(cygpath -w "$vapor_root_shell")"
           mkdir -p "$vapor_root_shell"
-          if install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --root "$vapor_root_windows" --channel stable 2>&1)"; then
-            echo 'Installed the signed bootstrap into the explicitly selected runner-local Vapor root.'
-            echo "VAPOR_ROOT=$vapor_root_windows" >> "$GITHUB_ENV"
-            export VAPOR_ROOT="$vapor_root_windows"
-          elif grep -Eiq "(unexpected|unknown) (argument|option).*--root|unrecognized option.*--root" <<<"$install_output"; then
-            echo 'The currently published bootstrap predates explicit-root installation; using its legacy install path for this bootstrap-only step.'
-            install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --channel stable 2>&1)" || {
-              printf '%s\n' "$install_output" >&2
-              exit 1
-            }
-          else
+          echo "VAPOR_ROOT=$vapor_root_windows" >> "$GITHUB_ENV"
+          export VAPOR_ROOT="$vapor_root_windows"
+          install_output="$("$VAPOR_BOOTSTRAP_SETUP" install --root "$VAPOR_ROOT" --channel stable 2>&1)" || {
             printf '%s\n' "$install_output" >&2
             exit 1
-          fi
+          }
+          echo 'Installed the signed bootstrap into the explicitly selected runner-local Vapor root.'
           printf '%s\n' "$install_output"
           vapor_root_windows="$(VAPOR_INSTALL_OUTPUT="$install_output" python - "$VAPOR_BOOTSTRAP_VERSION" <<'PY'
           import re
@@ -348,135 +341,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          vapor_root_shell="$(cygpath -u "$VAPOR_ROOT")"
           role_installer="$(cygpath -u "$VAPOR_HOME")/bin/x86_64-pc-windows-gnullvm/vapor-installer.exe"
           release_cli="$(cygpath -u "$VAPOR_HOME")/bin/x86_64-pc-windows-gnullvm/vapor.exe"
-          runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           test -x "$role_installer"
-          toolchain_status_exit=0
-          toolchain_status="$("$role_installer" toolchain install --dry-run 2>&1)" || toolchain_status_exit=$?
-          if [[ "$VAPOR_BOOTSTRAP_VERSION" == "0.5.0-pre-alpha-0.1.1" ]] || [[ "$toolchain_status_exit" -ne 0 ]]; then
-            echo 'The signed stable Installer predates build-only toolchain setup; using the pinned temporary bootstrap.'
-            python - <<'PY'
-          import hashlib
-          import io
-          import json
-          import os
-          import pathlib
-          import re
-          import stat
-          import urllib.request
-          import zipfile
-
-          tag = "temp-vapor-role-cli-bootstrap-45412ba"
-          archive_url = f"https://github.com/GHF-Studios/Vapor-Client/releases/download/{tag}/vapor-role-cli-bootstrap-45412ba.zip"
-          expected_archive_size = 16406378
-          expected_archive_sha256 = "6d92041ba10d89359d065065dc6337cb3c4d7276190170f08f414188de626ffc"
-          expected_revision = "45412bafc1840c6557c17e2aa0a2721cbd9bab18"
-          expected_vapor_repository = "GHF-Studios/Vapor"
-          expected_vapor_revision = "e9b60d7b82e3bfc0dd9df1f547bbd118da19e0a9"
-          expected_vapor_cli_repository = "GHF-Studios/Vapor-CLI"
-          expected_vapor_cli_revision = "ccde1a64e38c3762d4afa0abcc6825c5dac5d514"
-          expected_target = "x86_64-pc-windows-gnullvm"
-          expected_files = {
-              "bin/x86_64-pc-windows-gnullvm/vapor.exe": (16931840, "7db1e35962ea3b2122829b5d285a31980cefeaf775e0f9d1cedeeb8cea5c6f57"),
-              "bin/x86_64-pc-windows-gnullvm/vapor-installer.exe": (7517184, "b8708a427c33c8bd7f27937f9df254a0bbee6347b1ceb754ceae9ef2f2b08b7c"),
-              "bin/x86_64-pc-windows-gnullvm/vapor-client-service.exe": (23534080, "1d631b184d208cac0a6a6dae14d11f1327ed69ec7daae500ddcc9be4ca32a0d3"),
-              "bin/x86_64-pc-windows-gnullvm/libunwind.dll": (204288, "8d9f60801f50c0a6cb7beb7fd2e121f98bf39ebe40e6c7e07a8a39fccb817c03"),
-          }
-          with urllib.request.urlopen(archive_url, timeout=60) as response:
-              archive = response.read(expected_archive_size + 1)
-          if len(archive) != expected_archive_size or hashlib.sha256(archive).hexdigest() != expected_archive_sha256:
-              raise SystemExit("temporary role bootstrap archive failed its pinned size or SHA-256 check")
-
-          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "vapor-temporary-role-bootstrap"
-          if root.exists():
-              raise SystemExit("temporary role bootstrap extraction path already exists")
-          root.mkdir(parents=True)
-          allowed = set(expected_files) | {"bootstrap-manifest.json", "README.txt"}
-          with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
-              entries = bundle.infolist()
-              names = [entry.filename for entry in entries]
-              if len(names) != len(set(names)) or set(names) != allowed:
-                  raise SystemExit("temporary role bootstrap has unexpected or duplicate archive entries")
-              for entry in entries:
-                  path = pathlib.PurePosixPath(entry.filename)
-                  if path.is_absolute() or ".." in path.parts or "\\" in entry.filename:
-                      raise SystemExit("temporary role bootstrap contains an unsafe archive path")
-                  mode = entry.external_attr >> 16
-                  file_type = stat.S_IFMT(mode)
-                  if entry.is_dir() or file_type not in (0, stat.S_IFREG):
-                      raise SystemExit("temporary role bootstrap contains a non-regular file")
-              manifest = json.loads(bundle.read("bootstrap-manifest.json"))
-              manifest_vapor_revision = manifest.get("vapor_revision")
-              valid_vapor_revision = (
-                  isinstance(manifest_vapor_revision, str) and
-                  re.fullmatch(r"[0-9a-f]{7,40}", manifest_vapor_revision) and
-                  expected_vapor_revision.startswith(manifest_vapor_revision)
-              )
-              manifest_vapor_cli_revision = manifest.get("vapor_cli_revision")
-              valid_vapor_cli_revision = (
-                  isinstance(manifest_vapor_cli_revision, str) and
-                  re.fullmatch(r"[0-9a-f]{7,40}", manifest_vapor_cli_revision) and
-                  expected_vapor_cli_revision.startswith(manifest_vapor_cli_revision)
-              )
-              if (manifest.get("artifact") != "vapor-role-cli-bootstrap" or
-                  manifest.get("repository") != "GHF-Studios/Vapor-Client" or
-                  manifest.get("source_revision") != expected_revision or
-                  manifest.get("vapor_repository") != expected_vapor_repository or
-                  manifest.get("vapor_cli_repository") != expected_vapor_cli_repository or
-                  manifest.get("target") != expected_target or
-                  manifest.get("profile") != "release" or
-                  set(manifest.get("files", {})) != set(expected_files)):
-                  raise SystemExit("temporary role bootstrap manifest identity is invalid")
-              if not valid_vapor_revision:
-                  raise SystemExit("temporary role bootstrap Vapor revision does not match the pinned commit")
-              if not valid_vapor_cli_revision:
-                  raise SystemExit("temporary role bootstrap Vapor-CLI revision does not match the pinned commit")
-              destination_root = root / "bin" / expected_target
-              destination_root.mkdir(parents=True)
-              for name, (expected_size, expected_digest) in expected_files.items():
-                  metadata = manifest["files"][name]
-                  if metadata != {"size": expected_size, "sha256": expected_digest}:
-                      raise SystemExit(f"temporary role bootstrap manifest digest mismatch: {name}")
-                  data = bundle.read(name)
-                  if len(data) != expected_size or hashlib.sha256(data).hexdigest() != expected_digest:
-                      raise SystemExit(f"temporary role bootstrap payload digest mismatch: {name}")
-                  output = root.joinpath(*pathlib.PurePosixPath(name).parts)
-                  output.write_bytes(data)
-
-          PY
-            helper_bin="$runner_temp/vapor-temporary-role-bootstrap/bin/x86_64-pc-windows-gnullvm"
-            role_installer="$helper_bin/vapor-installer.exe"
-            release_cli="$helper_bin/vapor.exe"
-            test -x "$role_installer"
-            test -x "$release_cli"
-            test -f "$helper_bin/vapor-client-service.exe"
-            # The matching CLI and service share this temporary directory.
-            # The service's Steamworks DLL is loaded from the verified signed
-            # App Instance path added to PATH by the installation step.
-            helper_bin_windows="$(cygpath -w "$helper_bin")"
-            echo "$helper_bin_windows" >> "$GITHUB_PATH"
-            echo "VAPOR_RELEASE_CLI=$release_cli" >> "$GITHUB_ENV"
-          else
-            echo 'The signed stable Installer accepted the build-only toolchain dry run.'
-          fi
-
-          if ! "$role_installer" toolchain install --dry-run; then
-            echo 'Selected Vapor Installer rejected the build-only toolchain dry run.' >&2
-            exit 1
-          fi
-          echo 'The temporary Vapor Installer accepted the build-only toolchain dry run.'
-          if [[ "$VAPOR_BOOTSTRAP_VERSION" == "0.5.0-pre-alpha-0.1.1" ]]; then
-            # The signed 0.1.1 bootstrap canonicalizes the user-data root to
-            # Win32's \\?\ spelling but constructs managed-tool paths from
-            # ordinary LOCALAPPDATA. Scope this compatibility spelling to
-            # toolchain setup only; the fixed release needs no shim.
-            local_app_data_windows="$(cygpath -aw "$LOCALAPPDATA")"
-            LOCALAPPDATA="\\\\?\\${local_app_data_windows}" "$role_installer" toolchain install
-          else
-            "$role_installer" toolchain install
-          fi
+          "$role_installer" toolchain install --dry-run
+          "$role_installer" toolchain install
           "$role_installer" superworkspace create --app-root "$VAPOR_HOME"
           "$release_cli" --help >/dev/null
 
@@ -487,10 +356,8 @@ jobs:
           VAPOR_SOURCE_READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # The published bootstrap predates the system-Git-only provider
-          # contract and accepts an explicit executable path. Point it at the
-          # runner's system Git for this source-acquisition step only; this
-          # does not install or package Git.
+          # The runner provides the host-owned Git executable. Vapor invokes
+          # that system Git through its provider; it is not a Vapor payload.
           runner_git_windows="$(where.exe git.exe 2>/dev/null | tr -d '\r' | sed -n '1p' || true)"
           if [[ -z "$runner_git_windows" ]]; then
             echo 'System Git is required, but the Windows runner did not expose git.exe on PATH.' >&2
@@ -538,10 +405,8 @@ jobs:
           export GIT_CONFIG_KEY_1=credential.helper
           export GIT_CONFIG_VALUE_1="!$credential_helper"
           export GIT_TERMINAL_PROMPT=0
-          # Source acquisition goes through Vapor's Git provider. The pinned
-          # executable above is the host-installed runner Git, not a Vapor
-          # payload. Newer system-Git-only releases discover compatible Git
-          # directly from PATH.
+          # Source acquisition goes through Vapor's Git provider, which
+          # discovers this host-installed system Git from PATH.
           sources="$(cygpath -u "$VAPOR_ROOT")/sources"
           if [[ ! -d "$sources" ]]; then echo "Vapor Superworkspace source directory is missing: $sources" >&2; exit 1; fi
           clone_pinned_source() {
@@ -605,17 +470,6 @@ jobs:
           with Path(sys.argv[2]).open("a") as env:
               env.write(f"VAPOR_STAGED_ROOT={matches[0]}\n")
           PY
-
-      - name: Remove the temporary release bootstrap
-        if: ${{ always() }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo 'The source-only Git executable selection has expired with its process environment.'
-          runner_temp="$(cygpath -u "$RUNNER_TEMP")"
-          rm -rf -- "$runner_temp/vapor-temporary-role-bootstrap"
-          echo 'VAPOR_RELEASE_CLI=' >> "$GITHUB_ENV"
-          echo 'Removed the temporary CLI and installer after the build-stage step.'
 
       - name: Verify Windows setup and prepare the package job inputs
         if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}
