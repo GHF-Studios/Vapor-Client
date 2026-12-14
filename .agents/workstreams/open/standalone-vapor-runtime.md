@@ -22,19 +22,48 @@
   validated and published for Linux and Windows. Runs #116 and #117 passed
   provenance/signing/native install gates and publication/post-publication
   Windows smoke. Client PR #62 merged the reform into `main` (`f0100da`).
-- The first `main` workspace-check (run #118) found a malformed Windows shell
-  prelude. PR #63 fixed it with regression coverage and merged as `85df42f`;
-  source commit `ba31a55` is on `dev`. The 16 release-helper tests, local Bash
-  syntax check for the Windows step, and `git diff --check` pass.
-- Run #120 reached the corrected Windows Vapor task and passed workspace checks
-  for Vapor, Vapor-GUI, Vapor-CLI, and Vapor-Installer before it was cancelled
-  during the fifth check. This confirms the corrected shell step executes, but
-  does not establish a complete paired workspace-check or a full release CI
-  pass. Run #121 validated `workspace-check` but was cancelled during lane setup
-  before another check began. The workflow now labels both task lanes by OS and
-  selected operation; the focused regression tests pass locally, but this naming
-  update has not yet run in Actions. No Client build, deploy, or publication
-  occurred in this fix slice.
+- Client PR #63 fixed the malformed Windows `workspace-check` shell prelude
+  and merged it to `main` as `85df42f`.
+- Client PR #64 merged operation-aware Linux/Windows job labels into `main` as
+  `81f0067`. Run [#122](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49193606956)
+  was manually dispatched on `main` with `workspace-check`; the validation log
+  explicitly confirms that operation. Linux workspace checks passed in 4m36s
+  and Windows checks passed in 7m33s. Candidate verification, packaging,
+  signing, native install, and publication jobs were correctly skipped. This is
+  a complete paired workspace-check, not a release build or release CI pass.
+  The earlier cancellations (#120/#121) remain historical; no build/deploy or
+  publication occurred in this workflow-label slice.
+- Local regression tests for the operation-aware labels and Windows shell fix
+  passed before merge; run #122 now verifies the paired workflow path on `main`.
+- After the paired check, `vapor client deploy local` completed from Client
+  `dev` (`e81ee29`) and refreshed the Linux Client binaries beneath the
+  selected root, reusing the existing `dev` target. `vapor source status`
+  confirms the active checkout and seven workspaces. This is a local
+  source-authoritative deployment, not a published release; the installed
+  instance remains under its existing `0.1.9` release directory.
+- Candidate packaging is now a single Vapor operation,
+  `root package-release-candidate`. It validates the two independent target
+  stages, advances the candidate version from both signed bootstrap versions,
+  packages both standalone archives, and assembles the OpenSSH payloads and
+  trusted helpers into a fresh output directory. The workflow retains only
+  hosted prerequisite setup/OpenSSH acquisition, downloaded-file mode repair,
+  Linux ABI/runtime checks, Python contract tests, and artifact upload around
+  the Vapor operation. The old shell version calculator and its test were
+  removed so version policy has one implementation.
+- The assembly test uses synthetic Linux/Windows stage trees and verifies all
+  eleven candidate assets. The release-workflow contract test and full
+  Vapor-CLI suite (166 tests plus 2 SDK CLI tests) pass. All Cargo work reused
+  the existing selected-root `debug` targets; no new target or profile was
+  added. `vapor client deploy local` completed in 43 seconds and updated the
+  13 Linux binaries and `libsteam_api.so` under the existing `0.1.9` app
+  directory. The installed command's `root package-release-candidate --help`
+  smoke passed.
+- Vapor-CLI commit `72bf21e` contains the packaging operation; the Client
+  workflow change and updated submodule pin are being committed together on
+  `dev`. No hosted candidate run or publication has exercised this slice yet.
+  The workflow still owns hosted OpenSSH acquisition/build prerequisites and
+  Linux-only ABI/runtime checks; defer moving those into Vapor until the shared
+  task contract is ready to own hosted prerequisites explicitly.
 
 ## Current status — 2026-12-13
 
@@ -72,9 +101,10 @@
 - Installed CLI smoke: `vapor --help` launches the deployed command, and
   `vapor source status` resolves the active checkout to
   `/mnt/storage_alpha/Vapor/sources/Vapor-Client`, reports seven Cargo
-  workspaces and 17 saved sources. It also reports source identity
-  `ghf-studios/loo-cast`; that semantic identity remains unexplained and must
-  be verified before changing source metadata.
+  workspaces and 17 saved sources. The reported identity
+  `ghf-studios/loo-cast` comes from the top-level `App.vapor.toml`, which
+  declares the Loo Cast composition hosted by this Vapor-Client Superworkspace;
+  it is not a source-registration mismatch.
 - GitHub Actions run #111 succeeded at commit `be10b798`, which predates the
   integrated reform commit `7f04f587`. It built/staged and packaged the paired
   Linux/Windows outputs and passed the Linux sidecar-free setup smoke. Its

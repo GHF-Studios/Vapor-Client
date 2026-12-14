@@ -778,7 +778,7 @@ jobs:
           python "$client/release/verify-linux-glibc-baseline.py" \
             "$linux_stage" "$client/release/target-policy.toml"
 
-      - name: Package and verify both platforms
+      - name: Package standalone release candidate through Vapor
         id: package
         shell: bash
         env:
@@ -792,45 +792,32 @@ jobs:
           linux_stage="$RUNNER_TEMP/vapor-linux-stage"
           platform="$context/platform"
           openssh="$RUNNER_TEMP/vapor-managed-openssh"
-          # Vapor owns archive assembly; ABI checks, signing, native verification,
-          # and publication stay explicit separate release boundaries.
           mkdir -p "$openssh/linux" "$openssh/windows"
           sudo apt-get update
           sudo apt-get install --yes build-essential libssl-dev
           python "$client/release/package-managed-openssh.py" --platform linux-x86_64 --output-dir "$openssh/linux"
           python "$client/release/package-managed-openssh.py" --platform windows-x86_64 --output-dir "$openssh/windows"
-          version="$(bash "$client/release/pre-alpha-version.sh" "$WINDOWS_BOOTSTRAP_VERSION" "$LINUX_BOOTSTRAP_VERSION")"
-          linux_archive="$RUNNER_TEMP/vapor-linux.tar.gz"
-          windows_archive="$RUNNER_TEMP/vapor-windows.tar.gz"
           linux_vapor="$linux_stage/bin/x86_64-unknown-linux-gnu/vapor"
-          # Actions artifacts do not guarantee Unix executable mode survives download.
+          # Artifact download does not preserve the executable bit.
           chmod a+x "$linux_vapor"
           test -x "$linux_vapor"
-          "$linux_vapor" root package-standalone \
-            --source-root "$client" \
-            --stage-root "$linux_stage" \
-            --platform linux-x86_64 \
-            --version "$version" \
-            --output "$linux_archive"
-          "$linux_vapor" root package-standalone \
-            --source-root "$client" \
-            --stage-root "$windows_stage" \
-            --platform windows-x86_64 \
-            --version "$version" \
-            --output "$windows_archive"
           candidate="$RUNNER_TEMP/vapor-release-candidate"
-          mkdir -p "$candidate"
-          cp "$linux_archive" "$candidate/vapor-linux.tar.gz"
-          cp "$windows_archive" "$candidate/vapor-windows.tar.gz"
-          cp "$openssh/linux/openssh.tar.gz" "$candidate/linux-openssh.tar.gz"
-          cp "$openssh/linux/openssh-source.tar.gz" "$candidate/linux-openssh-source.tar.gz"
-          cp "$openssh/linux/openssh-notices.tar.gz" "$candidate/linux-openssh-notices.tar.gz"
-          cp "$openssh/windows/openssh.tar.gz" "$candidate/windows-openssh.tar.gz"
-          cp "$openssh/windows/openssh-source.tar.gz" "$candidate/windows-openssh-source.tar.gz"
-          cp "$openssh/windows/openssh-notices.tar.gz" "$candidate/windows-openssh-notices.tar.gz"
-          cp "$platform/deploy/scripts/prepare-vapor-release-bundle.sh" "$candidate/prepare-vapor-release-bundle.sh"
-          cp "$client/release/verify_published_windows_setup_install.py" "$candidate/verify_published_windows_setup_install.py"
-          cp "$client/release/verify_signed_candidate_setup_install.py" "$candidate/verify_signed_candidate_setup_install.py"
+          task_output="$("$linux_vapor" root package-release-candidate \
+            --source-root "$client" \
+            --linux-stage-root "$linux_stage" \
+            --windows-stage-root "$windows_stage" \
+            --platform-source-root "$platform" \
+            --openssh-root "$openssh" \
+            --output-dir "$candidate" \
+            --bootstrap-version "$WINDOWS_BOOTSTRAP_VERSION" \
+            --bootstrap-version "$LINUX_BOOTSTRAP_VERSION" 2>&1)" || {
+              printf '%s\n' "$task_output" >&2
+              exit 1
+            }
+          printf '%s\n' "$task_output"
+          version="$(sed -n 's/^candidate version: //p' <<< "$task_output")"
+          test -n "$version"
+          test "$(wc -l <<< "$version")" -eq 1
           python -m unittest discover -s "$client/release" -p 'test_verify_published_windows_setup_install.py'
           python -m unittest discover -s "$client/release" -p 'test_verify_signed_candidate_setup_install.py'
           echo "version=$version" >> "$GITHUB_OUTPUT"
