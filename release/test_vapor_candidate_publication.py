@@ -193,6 +193,20 @@ class WorkflowBoundaryTests(unittest.TestCase):
 
         self.assertIn("          set -euo pipefail\n", workspace_check)
 
+    def test_workspace_check_lanes_are_named_for_the_selected_operation(self):
+        root = Path(__file__).resolve().parents[1]
+        release = (root / ".github/workflows/vapor-stable-release.yml").read_text()
+        local = (root / ".github/workflows/vapor-local-build.yml").read_text()
+
+        self.assertIn(
+            "name: Windows Vapor ${{ needs.validate-request.outputs.validation == 'workspace-check' && 'workspace check' || 'build and stage' }}",
+            release,
+        )
+        self.assertIn(
+            "name: Vapor ${{ inputs.target_os }} ${{ inputs.validation == 'workspace-check' && 'workspace check' || 'build and stage' }}",
+            local,
+        )
+
     def test_candidate_build_and_stage_are_versioned_vapor_tasks(self):
         root = Path(__file__).resolve().parents[1]
         scripts = root / "resources/vapor/vapor-scripts"

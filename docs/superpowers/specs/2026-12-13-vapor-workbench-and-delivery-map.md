@@ -490,9 +490,11 @@ stale: Client PR #62 integrated the reform into `main` as `f0100da`.
   workspace check to avoid repeating the full paired check after the targeted
   shell regression and syntax checks passed locally. Run [#121](https://github.com/GHF-Studios/Vapor-Client/actions/runs/49192558119)
   also validated the `workspace-check` input, then was cancelled during lane
-  setup before another check started. The job labels still read like build/stage
-  lanes in this mode, which is a workflow clarity issue. Neither run is a full
-  paired workspace-check or a full CI pass.
+  setup before another check started. The generic build/stage labels were
+  misleading in check mode; the current `dev` workflow now names both task lanes
+  by OS and selected operation. The regression test passes locally; this naming
+  update has not yet run in Actions. Neither run is a full paired workspace-check
+  or a full CI pass.
 - Local verification: all 16 tests in `release.test_vapor_candidate_publication`
   passed, the Windows check block passed `bash -n`, and `git diff --check`
   passed. No new Client build, local deploy, or publication was performed.

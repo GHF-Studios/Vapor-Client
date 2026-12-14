@@ -31,8 +31,9 @@
   during the fifth check. This confirms the corrected shell step executes, but
   does not establish a complete paired workspace-check or a full release CI
   pass. Run #121 validated `workspace-check` but was cancelled during lane setup
-  before another check began; the mode still displays build/stage job labels,
-  leaving a workflow clarity issue. No Client build, deploy, or publication
+  before another check began. The workflow now labels both task lanes by OS and
+  selected operation; the focused regression tests pass locally, but this naming
+  update has not yet run in Actions. No Client build, deploy, or publication
   occurred in this fix slice.
 
 ## Current status — 2026-12-13

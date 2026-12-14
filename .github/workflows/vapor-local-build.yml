@@ -51,7 +51,7 @@ concurrency:
 
 jobs:
   build-stage:
-    name: Vapor-managed ${{ inputs.target_os }} build
+    name: Vapor ${{ inputs.target_os }} ${{ inputs.validation == 'workspace-check' && 'workspace check' || 'build and stage' }}
     outputs:
       version: ${{ steps.bootstrap.outputs.version }}
     runs-on: ubuntu-22.04
