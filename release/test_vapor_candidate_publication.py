@@ -183,6 +183,13 @@ class WorkflowBoundaryTests(unittest.TestCase):
         self.assertIn(
             '"$VAPOR_RELEASE_CLI" task run release-workspace-check', workflow
         )
+        workspace_check = workflow.split(
+            "      - name: Check release workspaces through Vapor", 1
+        )[1].split("      - name:", 1)[0]
+        self.assertIn(
+            'xvfb-run -a "$VAPOR_RELEASE_CLI" task run release-workspace-check',
+            workspace_check,
+        )
         self.assertNotIn('for name in Vapor Vapor-GUI Vapor-CLI Vapor-Installer Vapor-Steam-Entrypoint', workflow)
 
     def test_windows_workspace_check_has_a_valid_strict_shell_prelude(self):

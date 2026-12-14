@@ -1,5 +1,27 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Paired workspace task diagnosis — 2026-12-14
+
+- Client run #133 (`49287690788`, commit `4030e2b`) completed signed installs,
+  Developer setup, and source checkout on both native runners. Linux setup now
+  succeeds with Xvfb, but `release-workspace-check` failed because the task
+  itself was launched after the temporary display had stopped. The precise
+  error was Tracy's `no X11/Wayland display capability was detected`.
+- Updated the Linux task invocation to keep `xvfb-run` active for the whole
+  task, and added a regression assertion. All 19 candidate-publication tests
+  pass; diff checks pass. No Cargo build/profile/target was created.
+- Windows still fails with `Vapor Client service exited unexpectedly (Some(0))`
+  about 15 seconds after task start. The service log was present but empty. The
+  source intentionally exits after 15 idle seconds, so timing alone does not
+  explain why the task client or operation became idle. Added privacy-safe
+  service lifecycle breadcrumbs (listen, connect, request outcome, disconnect,
+  and idle exit) to the existing log; this source change has not yet been built
+  into the signed release used by hosted checks.
+- Next: format-check, run focused workflow tests, commit/push this focused
+  diagnostic fix, and publish a paired candidate containing the service logs
+  before retrying Windows workspace-check. Keep the existing root and Cargo
+  targets; no unrelated profile or build work.
+
 ## Current checkpoint — Native workspace-check bootstrap fix — 2026-12-14
 
 - Client run #131 (`49284837424`, commit `e20255a`) selected and installed the

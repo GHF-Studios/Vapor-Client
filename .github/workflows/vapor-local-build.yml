@@ -273,7 +273,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$VAPOR_CI_CLIENT_SOURCE"
-          "$VAPOR_RELEASE_CLI" task run release-workspace-check \
+          xvfb-run -a "$VAPOR_RELEASE_CLI" task run release-workspace-check \
             --workspace "$VAPOR_CI_CLIENT_SOURCE"
 
       - name: Build and stage release targets through Vapor

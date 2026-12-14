@@ -258,7 +258,15 @@ confirmed full Developer setup succeeds on Windows, but the same task failure
 persists and its service log is not yet surfaced. Linux then exposed Tracy's
 need for detected X11/Wayland capability during Developer provisioning. Current
 workflow edits provide virtual X11 before Linux setup and surface the Windows
-service log on failure. Paired validation of those edits remains open.
+service log on failure. Run #133 (`49287690788`, commit `4030e2b`) confirmed
+Developer setup and source checkout on both runners. Linux then failed because
+the virtual display was stopped before the task started; the task now keeps
+Xvfb active for its full run. Windows still exits with status 0 after its
+15-second idle period, while its service log is empty. Source now records
+privacy-safe service lifecycle events in that log so a signed candidate can
+show whether the task request arrived and why the service became idle. The
+updated task wrapper and diagnostic candidate still need paired hosted
+validation.
 
 ## Evidence from the current map
 
