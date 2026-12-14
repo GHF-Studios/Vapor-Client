@@ -79,4 +79,7 @@
   `ghf-studios/loo-cast` as distinct source identities.
 - The manifest taxonomy is a broader open design item in the workbench map;
   no manifest schema rename/consolidation is part of this checkpoint.
-- Parent Client changes remain uncommitted; nothing was pushed or published.
+- The Vapor submodule change is committed locally as `a9fe3ca`; the Client
+  source-identity checkpoint and manifest deletions are committed locally as
+  `db4111f`. Both working trees are clean, but each `dev` branch still has
+  earlier unpushed commits. Nothing was pushed or published.
