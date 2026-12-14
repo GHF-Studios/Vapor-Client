@@ -1,5 +1,22 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Cargo root dimensions — 2026-12-14
+
+- Reconciled the target map with the actual managed path: one Cargo root per
+  build host and workspace, while Cargo owns profile and explicit runtime
+  target-triple directories beneath it. Added a regression assertion that a
+  cross-target build reuses the same Vapor workspace root; no target or profile
+  directory was created or moved.
+- Updated `VaporRootLayout` map wording and the shared Cargo path comments to
+  say the two selection axes directly: Cargo profile (`debug`/`release`) and
+  runtime target (Linux/Windows). The legacy `targets/path-reform` cache remains
+  untouched and is not a build dimension.
+- Verification: the focused Cargo-root test and `cargo fmt --check` pass using
+  the existing HDD target. No build, deploy, publish, or filesystem migration
+  occurred.
+- Next: commit this correction locally, then continue reconciling the selected
+  root's setup and delivery operations. The workstream remains active.
+
 ## Current checkpoint — Candidate publish collision — 2026-12-14
 
 - Browser review of Client run #140 (`49351750735`) confirms exact draft

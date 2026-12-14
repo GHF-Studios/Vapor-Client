@@ -77,7 +77,7 @@ OS-owned integration pointers are the only expected differences.
 ├── output/               named build/package/deploy outputs
 ├── platform/             Platform integration state, including SSH access
 ├── sources/              registered first-party Superworkspace checkouts
-├── targets/              Cargo target trees, isolated by workspace/target/profile
+├── targets/              Cargo roots, partitioned by build host/workspace
 ├── tmp/                  bounded task and transaction temp space
 └── tools/                managed Rust/Cargo, SteamCMD, and related tools/state
 ```
@@ -114,10 +114,11 @@ Rules:
 - First-party sources managed by Vapor live in `sources/`. An explicitly
   opened external project remains user-owned; Vapor must not silently move it.
 - Build selection has two user-facing axes: Cargo profile (`debug` or
-  `release`) and runtime target (Linux or Windows). Cargo target roots are
-  storage locations managed beneath `targets/`, scoped by build host and
-  workspace; Cargo owns the profile and target-triple directories beneath each
-  root. A storage-directory name is never a build profile or target selection.
+  `release`) and runtime target (Linux or Windows). Vapor's Cargo roots are
+  `<root>/targets/<build-host>/<workspace-id>` (Core uses `core` instead of a
+  workspace ID). Cargo owns its profile and explicit target-triple layout
+  beneath each root; Vapor does not add another target or profile directory.
+  A storage-directory name is never a build profile or target selection.
   Target cleanup is an explicit Vapor operation. Avoid ad-hoc target overrides
   that create duplicate copies of the same workspace build state.
 - `targets/path-reform` is a legacy manual `CARGO_TARGET_DIR` cache, not a
