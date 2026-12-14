@@ -592,15 +592,19 @@ their root-owned directories through `VaporRootLayout`. More direct path
 construction remains elsewhere and must be audited by distinguishing selected
 Vapor-root paths from app-instance, source-workspace, and test-fixture paths.
 
-Do not rename files or merge schemas piecemeal. The reform needs one explicit
-ownership decision for canonical project identity, workspace composition,
-install/runtime description, product delivery policy, target/cache recipes,
-and content identity. The working direction to evaluate is one unambiguous
-project identity/root descriptor, with delivery, cache, tasks, runtime
-installation, and content metadata kept separate only where they own distinct
-lifecycles; generated install metadata should not become a second source of
-identity. No compatibility alias layer is intended. Once the boundary is
-settled, migrate code, examples, docs, templates, and tests together.
+Do not rename files or merge schemas piecemeal. The reform needs explicit
+ownership for source/repository identity, workspace composition,
+installable-product identity, runtime installation, product delivery,
+target/cache recipes, and content identity. The working direction to evaluate
+is one authoritative identity declaration per entity, with explicit references
+between related entities. Do not collapse a source repository, a workspace, and
+a shipped product into one identity just to reduce file count; do not copy the
+same entity identity into multiple lifecycle files. Keep delivery, cache,
+tasks, runtime installation, and content metadata separate when they have
+distinct owners or lifecycles. Generated install metadata must not become a
+second source of identity. No compatibility alias layer is intended. Once the
+boundary is settled, migrate code, examples, docs, templates, and tests
+together.
 
 These are intentionally bounded; do not let them reopen settled principles:
 
