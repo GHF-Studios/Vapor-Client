@@ -30,7 +30,10 @@
   for Vapor, Vapor-GUI, Vapor-CLI, and Vapor-Installer before it was cancelled
   during the fifth check. This confirms the corrected shell step executes, but
   does not establish a complete paired workspace-check or a full release CI
-  pass. No Client build, deploy, or publication occurred in this fix slice.
+  pass. Run #121 validated `workspace-check` but was cancelled during lane setup
+  before another check began; the mode still displays build/stage job labels,
+  leaving a workflow clarity issue. No Client build, deploy, or publication
+  occurred in this fix slice.
 
 ## Current status — 2026-12-13
 
