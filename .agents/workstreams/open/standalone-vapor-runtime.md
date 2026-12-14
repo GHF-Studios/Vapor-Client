@@ -4306,3 +4306,23 @@ Core-owned portable restore follow-up on 2026-12-06:
   90 `vapor_client_provider` library tests pass using the existing HDD debug
   target. No new target/profile was created. Existing unrelated dead-code and
   unused-variable warnings remain.
+
+### Root API owns active task and delivery destinations — 2026-12-14
+
+- Extended `VaporRootLayout` with canonical diagnostics and Platform SSH-access
+  paths. Routed CLI documentation lookup/build, diagnostics storage, selected
+  output roots, OpenSSH and app-service temp paths, SSH handoff temp, and
+  Windows installer handoff logs/staging through the root API. Fresh roots now
+  include `diagnostics/`; the target map lists it beside generated `docs/`.
+- These are path-construction changes only: destinations remain the existing
+  `<root>/...` folders. No live root data was moved or deleted.
+- Verification on the existing HDD debug target: `vapor_client` (23),
+  `vapor_client_application` (28), `vapor_client_provider` (90), `vapor_core`
+  (337), `vapor_product_layout` (32), `vapor_cli` (170), and
+  `vapor_installer` (35) library tests all pass. Rust formatting and scoped
+  diff checks pass. Existing Steam-cleanup and provider warnings remain.
+- `vapor client deploy local` completed into the current
+  `0.5.0-pre-alpha-0.1.12` install using existing target roots. The installed
+  task catalogue lists all four Client recipes. One-shot `vapor docs path`
+  requires the interactive shell, so the path command itself was not smoke
+  tested from this invocation. No release publication or hosted CI run started.

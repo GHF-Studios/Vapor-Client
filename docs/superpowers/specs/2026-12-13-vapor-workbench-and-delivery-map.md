@@ -70,6 +70,7 @@ OS-owned integration pointers are the only expected differences.
 ├── cache/                downloads and disposable caches
 ├── config/               Vapor configuration and selected-root metadata
 ├── data/                 setup, source inventory, registrations, task state
+├── diagnostics/          bounded local operation diagnostic records
 ├── docs/                 generated local Vapor documentation site
 ├── keys/                 local Vapor infrastructure keys; excluded from exports
 ├── logs/                 Vapor operation logs
