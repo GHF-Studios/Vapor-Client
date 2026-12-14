@@ -93,6 +93,13 @@
   change the signed stable release. The normal sandbox initially exposed the
   selected root as read-only; the same deploy succeeded once the required
   filesystem access was granted.
+- After Run #124 published the stable pair, the signed stable updater installed
+  `0.5.0-pre-alpha-0.1.11` into `/mnt/storage_alpha/Vapor` and made it active.
+  The selected-root `vapor` launcher reports the 0.1.11 installation and its
+  app-local binary directory; its launch log is also beneath the selected root.
+  This updates the standalone Vapor runtime while the source-deployed Client
+  binaries remain in the separate 0.1.9 product instance. No Cargo target or
+  profile changed; the HDD still has about 857 GiB free.
   The workflow still owns hosted OpenSSH acquisition/build prerequisites and
   Linux-only ABI/runtime checks; defer moving those into Vapor until the shared
   task contract is ready to own hosted prerequisites explicitly.
