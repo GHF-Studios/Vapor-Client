@@ -560,6 +560,26 @@ partial source-marker list; it now consumes the parser's canonical candidate
 list. The live installed CLI consequently lists Client and Loo-Cast with their
 separate identities. This closes that defect, not the taxonomy problem.
 
+The current cross-repository sample confirms the ownership ambiguity:
+
+- Vapor-Client's `Standalone-App.vapor.toml` identifies the source checkout as
+  `ghf-studios/vapor-client`; its `Vapor-Standalone.toml` describes the
+  packaged Vapor product as `ghf-studios/vapor`, and repeats that same ID in
+  both `[vapor]` and `[ecosystem]`.
+- Loo-Cast's `App-Source.vapor.toml` and `Workspace.vapor.toml` both repeat its
+  root name, organization, version, and repository. The former also owns Steam
+  app/depot inclusion policy; the latter owns workspace members, toolchain, and
+  run profiles. Those are different lifecycles attached to duplicated root
+  identity.
+- Platform Server keeps deployment/service inventory in
+  `Vapor-Platform-Server.vapor.toml` and build/workspace metadata in a separate
+  `Workspace.vapor.toml`; that split is a useful distinction, but the naming
+  and schema conventions do not make the ownership obvious.
+
+This evidence supports making identity ownership explicit and referencing it
+from lifecycle-specific declarations. It does not yet settle the canonical
+identity file or whether some declarations should be folded together.
+
 Do not rename files or merge schemas piecemeal. The reform needs one explicit
 ownership decision for canonical project identity, workspace composition,
 install/runtime description, product delivery policy, target/cache recipes,
