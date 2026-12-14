@@ -451,8 +451,20 @@ jobs:
           client="$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Client"
           cd "$client"
           client_windows="$(cygpath -w "$client")"
-          "$VAPOR_RELEASE_CLI" task run release-workspace-check \
-            --workspace "$client_windows"
+          if "$VAPOR_RELEASE_CLI" task run release-workspace-check \
+            --workspace "$client_windows"; then
+            :
+          else
+            status=$?
+            service_log="$(cygpath -u "$VAPOR_ROOT")/data/state/studio/logs/client-service.log"
+            if [[ -f "$service_log" ]]; then
+              echo 'Recent Vapor Client service output:' >&2
+              tail -n 120 "$service_log" >&2
+            else
+              echo "Vapor Client service log was not created: $service_log" >&2
+            fi
+            exit "$status"
+          fi
 
       - name: Build and stage through the versioned Vapor task
         if: ${{ needs.validate-request.outputs.validation != 'workspace-check' }}

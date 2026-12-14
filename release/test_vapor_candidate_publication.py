@@ -195,6 +195,18 @@ class WorkflowBoundaryTests(unittest.TestCase):
 
         self.assertIn("          set -euo pipefail\n", workspace_check)
 
+    def test_windows_workspace_check_emits_client_service_log_on_task_failure(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/vapor-stable-release.yml").read_text()
+        build_stage = workflow.split("  build-stage:", 1)[1].split("\n  linux-native-build:", 1)[0]
+        workspace_check = build_stage.split("      - name: Check release workspaces through Vapor", 1)[1].split(
+            "      - name:", 1
+        )[0]
+
+        self.assertIn('if "$VAPOR_RELEASE_CLI" task run release-workspace-check', workspace_check)
+        self.assertIn("data/state/studio/logs/client-service.log", workspace_check)
+        self.assertIn('tail -n 120 "$service_log"', workspace_check)
+
     def test_workspace_check_lanes_are_named_for_the_selected_operation(self):
         root = Path(__file__).resolve().parents[1]
         release = (root / ".github/workflows/vapor-stable-release.yml").read_text()
@@ -220,6 +232,14 @@ class WorkflowBoundaryTests(unittest.TestCase):
             self.assertIn("dev-env install --dry-run", setup)
             self.assertIn("dev-env install\n", setup)
             self.assertNotIn("toolchain install", setup)
+
+        local = (root / ".github/workflows/vapor-local-build.yml").read_text()
+        display_setup = local.index("- name: Prepare virtual X11 for Linux Developer setup")
+        developer_setup = local.index("- name: Prepare the Vapor Developer setup and verify system Git")
+        self.assertLess(display_setup, developer_setup)
+        setup = local[developer_setup:].split("      - name:", 1)[0]
+        self.assertIn('xvfb-run -a "$installer" dev-env install --dry-run', setup)
+        self.assertIn('xvfb-run -a "$installer" dev-env install', setup)
 
         release = (root / ".github/workflows/vapor-stable-release.yml").read_text()
         setup = release.split("- name: Prepare the Vapor Developer setup", 1)[1].split("      - name:", 1)[0]

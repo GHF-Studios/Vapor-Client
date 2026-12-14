@@ -25,6 +25,27 @@
   native workspace checks. If Windows repeats the service exit, add or retrieve
   the service log before changing client-service lifecycle behavior.
 
+### Paired rerun findings and Linux display prerequisite
+
+- Run #132 (`49286732951`, commit `9bacb01`) verified that the explicit roots,
+  signed installs, source checkout, and full Developer setup all succeeded on
+  Windows. Its workspace task still failed with
+  `Vapor Client service exited unexpectedly (Some(0))`; the Windows lane did
+  not print the service log, so the failure remains unlocated.
+- Linux failed earlier in Developer setup because Tracy selects a Linux
+  artifact using detected display capabilities, while `workspace-check` skipped
+  the virtual X11 prerequisite used for candidate builds. The exact error was
+  `no X11/Wayland display capability was detected`.
+- The current uncommitted fix moves the Xvfb availability check before Linux
+  Developer setup and runs setup under `xvfb-run`, including dry-run. Windows
+  task failure handling now prints the last 120 lines of the service log (if
+  present), without masking the original exit status. Focused workflow tests,
+  extracted Bash syntax checks, and `git diff --check` pass. These changes have
+  not yet been pushed or run in Actions.
+- Next: push this diagnostic/Tracy prerequisite fix, then repeat the paired
+  workspace check. Use the resulting Windows service log to diagnose that
+  failure before modifying service lifecycle code.
+
 ## Current checkpoint — Client task manifests and paired publication — 2026-12-14
 
 - Client PR #66 merged `dev` into `main` as `197114a`; its source commit is

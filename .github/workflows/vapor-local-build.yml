@@ -196,6 +196,15 @@ jobs:
           echo "$vapor_bin" >> "$GITHUB_PATH"
           echo "VAPOR_RELEASE_CLI=$vapor_bin/vapor" >> "$GITHUB_ENV"
 
+      - name: Prepare virtual X11 for Linux Developer setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb
+          fi
+
       - name: Prepare the Vapor Developer setup and verify system Git
         shell: bash
         run: |
@@ -207,8 +216,8 @@ jobs:
           export VAPOR_GIT="$git_provider"
           "$VAPOR_RELEASE_CLI" provider git run --version
           "$VAPOR_HOME/bin/x86_64-unknown-linux-gnu/vapor-installer" superworkspace create --path "$VAPOR_ROOT" --app-root "$VAPOR_HOME"
-          "$installer" dev-env install --dry-run
-          "$installer" dev-env install
+          xvfb-run -a "$installer" dev-env install --dry-run
+          xvfb-run -a "$installer" dev-env install
           "$VAPOR_RELEASE_CLI" --help >/dev/null
 
       - name: Resolve the exact Client revision through Vapor's system-Git provider
@@ -266,16 +275,6 @@ jobs:
           cd "$VAPOR_CI_CLIENT_SOURCE"
           "$VAPOR_RELEASE_CLI" task run release-workspace-check \
             --workspace "$VAPOR_CI_CLIENT_SOURCE"
-
-      - name: Prepare virtual X11 for Linux release tools
-        if: ${{ inputs.validation != 'workspace-check' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v xvfb-run >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y xvfb
-          fi
 
       - name: Build and stage release targets through Vapor
         if: ${{ inputs.validation != 'workspace-check' }}
