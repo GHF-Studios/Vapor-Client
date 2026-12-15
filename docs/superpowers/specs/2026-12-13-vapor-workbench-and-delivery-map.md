@@ -1009,3 +1009,26 @@ source using the existing HDD target.
 - Local checkpoints now include Vapor `ec0debf`, Vapor-CLI `84ed6e6`, and Client
   parent `d247f0e` plus this follow-up. The worktrees remain clean and the
   branches are still local, ahead of GitHub.
+
+## Update — 2026-12-15 RustRover run discovery follows the workspace graph
+
+- RustRover run configurations for Vapor workspaces now come from the selected
+  `VaporSuperworkspace` repository inventory, filtered to repositories declared
+  as Vapor Workspaces. This replaces immediate-child filesystem scanning, so
+  registered workspaces below `sources/` are included without another
+  path-specific exception.
+- Added a regression fixture with `sources/Loo-Cast/Workspace.vapor.toml`; it
+  verifies that the generated run entry invokes the selected root's stable
+  launcher and uses the root-relative workspace directory.
+- Verification: the focused regression passes; all 361 `vapor_core` tests pass
+  serially; formatting and diff checks pass. One parallel suite run had an
+  intermittent Git-version assertion, which passed when isolated and in the
+  serial suite.
+- The local deployment operation compiled the updated Client binaries, but its
+  source-authority promotion did not complete visibly in this session. The
+  existing app instance has not been verified as updated; inspect the pending
+  deployment authority before retrying. No public release or remote deployment
+  occurred.
+- Local Vapor submodule checkpoint: `92e83fa` (`fix(ide): generate runs from
+  workspace graph`). The parent Client pointer and this progress record are
+  still uncommitted; no changes were pushed.
