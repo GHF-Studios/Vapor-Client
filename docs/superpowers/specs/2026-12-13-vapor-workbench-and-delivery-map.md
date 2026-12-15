@@ -60,8 +60,8 @@ the additional versioning and access boundary.
 
 The user explicitly selects an absolute root on any supported volume. Vapor
 does not infer a root from the home directory, XDG, LocalAppData, or the system
-drive. Linux and Windows share relative names; host executable suffixes and
-OS-owned integration pointers are the only expected differences.
+drive. Linux and Windows share relative names; executable suffixes are the only
+expected filesystem difference.
 
 ```text
 <VAPOR_ROOT>/
@@ -94,20 +94,28 @@ Rules:
   access path construction delegate to it. There is no `VaporUserDataLayout`
   alias, `VAPOR_USER_DATA_ROOT` fallback, or `VAPOR_HOME`-as-root fallback;
   APIs name the selected root directly. Active releases resolve from
-  `VAPOR_ROOT`, the executable's marked root, or the registered root pointer.
-  Do not retain a parallel compatibility API during the pre-alpha path reform.
+  `VAPOR_ROOT` or the executable's marked root. A root-local launcher in
+  `<root>/bin` discovers the nearest marked root, so a verified root copy remains
+  independently launchable without a home-directory pointer. Do not retain a
+  parallel compatibility API during the pre-alpha path reform.
+- Launch context keeps root identity and installed-app identity separate:
+  `VAPOR_ROOT` selects the relocatable root; `VAPOR_INSTALL_ROOT` names the
+  active app release beneath `<root>/apps/vapor/releases/`. Shared tools reject
+  active-release paths outside that subtree and do not infer a root from the
+  user's home or a machine-wide locator. This distinction does not rename the
+  app-release marker or the internal installation model in this slice.
 - Local infrastructure credentials belong below `keys/` with restrictive
   permissions and stay out of repositories and portable setup exports.
   Platform SSH access state belongs below `platform/ssh-access/`.
-- OS integration is a small pointer/shortcut/registry entry to the selected
-  root, never a second Vapor data store. A downloaded bootstrap may run outside
-  the root only to establish it.
-- The external command must also be stable: Linux registers
-  `$HOME/.local/bin/vapor` and puts only that directory on managed shell PATH;
-  Windows registers `%USERPROFILE%\\.local\\bin\\vapor.cmd` and adds that
-  directory to the user PATH. Both shims resolve the selected root on every
-  launch. Never write a release-specific binary path into shell or user PATH
-  state. These small OS entrypoints are pointers, not a second install.
+- Setup may run from a downloaded bootstrap outside the selected root, but
+  installation writes the stable launcher inside `<root>/bin`. Vapor does not
+  add itself to shell profiles, user PATH, registry, XDG, desktop integration,
+  or home-directory locator files.
+- The root-local launcher resolves its root from its own location or an
+  explicit `VAPOR_ROOT`, exports that root to child processes, and travels with
+  a verified root copy. Steam/depot launchers are separate product-owned
+  integrations and must supply root context without restoring global Vapor
+  state.
 - Host facilities and explicitly OS-owned dependencies remain OS-owned. Git
   detection may find a compatible system Git; otherwise Vapor explains how to
   install it through the OS. Vapor does not build or silently vendor Git.
@@ -821,3 +829,24 @@ The live root already uses `data/state`, and no release-local state tree was
 present. Core (337), product layout (32), and CLI (170) tests pass, along with
 format and diff checks. The local Developer installation was refreshed from
 source using the existing HDD target.
+
+
+## Update — 2026-12-15 root-local entrypoint checkpoint
+
+- Setup/install/repair and the explicit `ensure-launcher` operation create a
+  stable launcher inside the chosen root (`bin/vapor` or `bin/vapor.cmd`). They
+  no longer write the user's shell profiles or PATH. Vapor root discovery uses explicit
+  `VAPOR_ROOT` or the running executable's marked-root ancestry; the home-root
+  locator is no longer consulted.
+- Root relocation is now copy-and-verify only. The root-local launcher travels
+  with the copy; relocation no longer writes or repoints an external home file.
+  Previously-created `.vapor-root` files are recognized only by explicit
+  erasure cleanup; they do not participate in current root discovery.
+- The standalone runtime operation is named `ensure-launcher`: it validates
+  the installed root and creates its local launcher; it does not switch a
+  global current root. The active root is whichever root-local launcher or
+  explicit `VAPOR_ROOT` launches the operation.
+- Steam-depot launch from a fresh install still needs a product-owned way to
+  supply the selected root; setup no longer creates a home locator for it. The
+  existing Steam bootstrap chooser remains available, but this integration has
+  not yet been redesigned or runtime-verified.

@@ -33,19 +33,9 @@ fn super_workspace_root() -> Result<PathBuf, String> {
 }
 
 fn canonical_superworkspace_root() -> Result<PathBuf, String> {
-    vapor_core::product_layout::vapor_root()
-        .ok_or_else(|| "Vapor root is not selected; choose a root before managing sources".to_owned())
-}
-
-fn canonical_user_home() -> Option<PathBuf> {
-    let (primary, fallback) = if cfg!(windows) {
-        ("USERPROFILE", "HOME")
-    } else {
-        ("HOME", "USERPROFILE")
-    };
-    env::var_os(primary)
-        .or_else(|| env::var_os(fallback))
-        .map(PathBuf::from)
+    vapor_core::product_layout::vapor_root().ok_or_else(|| {
+        "Vapor root is not selected; choose a root before managing sources".to_owned()
+    })
 }
 
 fn resolve_super_workspace_root(explicit: Option<&Path>) -> Result<PathBuf, String> {
@@ -66,58 +56,36 @@ fn find_upward(start: &Path, marker: &str) -> Option<PathBuf> {
     None
 }
 
-fn resolve_vapor_home(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
+fn resolve_app_root(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
     let mut candidates = Vec::<(String, PathBuf)>::new();
     if let Some(path) = explicit {
-        let path = canonical_dir(path).map_err(|error| {
-            format!("the explicit --vapor-home path is invalid: {error}")
-        })?;
-        require_vapor_home(&path).map_err(|error| {
-            format!("the explicit --vapor-home path is not a Vapor home: {error}")
+        let path = canonical_dir(path)
+            .map_err(|error| format!("the explicit --app-root path is invalid: {error}"))?;
+        require_app_root(&path).map_err(|error| {
+            format!("the explicit --app-root path is not an installed Vapor app: {error}")
         })?;
         return Ok(path);
     }
-    if let Ok(value) = env::var(VAPOR_HOME_ENV) {
-        if !value.trim().is_empty() {
-            let path = canonical_dir(PathBuf::from(value.trim())).map_err(|error| {
-                format!("{VAPOR_HOME_ENV} points to an invalid Vapor home: {error}")
-            })?;
-            require_vapor_home(&path).map_err(|error| {
-                format!("{VAPOR_HOME_ENV} does not identify a Vapor home: {error}")
-            })?;
-            return Ok(path);
-        }
+    if let Some(value) = env::var_os(VAPOR_INSTALL_ROOT_ENV).filter(|value| !value.is_empty()) {
+        let path = canonical_dir(PathBuf::from(value)).map_err(|error| {
+            format!("{VAPOR_INSTALL_ROOT_ENV} points to an invalid app root: {error}")
+        })?;
+        require_app_root(&path).map_err(|error| {
+            format!("{VAPOR_INSTALL_ROOT_ENV} does not identify an installed Vapor app: {error}")
+        })?;
+        return Ok(path);
     }
-    if let Some(anchor) = vapor_home_anchor_file() {
-        if let Ok(value) = fs::read_to_string(&anchor) {
-            if !value.trim().is_empty() {
-                candidates.push((anchor.display().to_string(), PathBuf::from(value.trim())));
-            }
-        }
-    }
-    for path in candidate_vapor_homes_from_tool_source() {
-        candidates.push(("deployed setup script".to_owned(), path));
-    }
-    if let Some(path) = candidate_vapor_home_from_exe() {
+    if let Some(path) = candidate_app_root_from_exe() {
         candidates.push(("running executable".to_owned(), path));
     }
-    if let Some(home) = canonical_user_home() {
-        candidates.push(("default Vapor home".to_owned(), home.join("Vapor")));
-    }
-    if let Ok(current) = env::current_dir() {
-        candidates.push(("current directory".to_owned(), current.clone()));
-        if let Some(path) = find_upward(&current, "Vapor-Home.toml") {
-            candidates.push((
-                "nearest Vapor home above current directory".to_owned(),
-                path,
-            ));
-        }
+    for path in candidate_app_roots_from_tool_source() {
+        candidates.push(("Vapor tool source".to_owned(), path));
     }
 
     let mut rejected = Vec::new();
     for (source, candidate) in dedupe_candidates(candidates) {
         match canonical_dir(candidate.clone()) {
-            Ok(path) => match require_vapor_home(&path) {
+            Ok(path) => match require_app_root(&path) {
                 Ok(()) => return Ok(path),
                 Err(error) => rejected.push(format!("{source}: {} ({error})", candidate.display())),
             },
@@ -125,35 +93,17 @@ fn resolve_vapor_home(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
         }
     }
     let checked = if rejected.is_empty() {
-        "(no candidates)".to_owned()
+        "no explicit app root or installed-release location".to_owned()
     } else {
         rejected.join("\n  - ")
     };
 
     Err(format!(
-        "could not resolve Vapor home\nchecked:\n  - {}\npass --vapor-home /path/to/Vapor or install Vapor",
-        checked
+        "could not resolve the active Vapor app release\nchecked:\n  - {checked}\npass --app-root <installed-release> or launch from the selected Vapor root"
     ))
 }
 
-fn resolve_install_root() -> Result<PathBuf, String> {
-    if let Ok(value) = env::var(VAPOR_INSTALL_ROOT_ENV) {
-        if !value.trim().is_empty() {
-            let path = canonical_dir(PathBuf::from(value.trim()))?;
-            if path.join("App.vapor.toml").is_file() {
-                return Ok(path);
-            }
-            return Err(format!("{VAPOR_INSTALL_ROOT_ENV} does not identify a Vapor release: {}", path.display()));
-        }
-    }
-    let executable = env::current_exe()
-        .map_err(|error| format!("failed to locate the running Vapor executable: {error}"))?;
-    let start = executable.parent().unwrap_or(&executable);
-    find_upward(start, "App.vapor.toml")
-        .ok_or_else(|| format!("could not locate the installed Vapor release above {}", executable.display()))
-}
-
-fn candidate_vapor_homes_from_tool_source() -> Vec<PathBuf> {
+fn candidate_app_roots_from_tool_source() -> Vec<PathBuf> {
     let mut candidates = Vec::new();
     for path in tool_source_path_candidates() {
         let Some(path) = existing_absolute_path(&path) else {
@@ -200,7 +150,7 @@ fn existing_absolute_path(path: &Path) -> Option<PathBuf> {
     None
 }
 
-fn candidate_vapor_home_from_exe() -> Option<PathBuf> {
+fn candidate_app_root_from_exe() -> Option<PathBuf> {
     let executable = env::current_exe().ok()?;
     let directory = executable.parent()?;
     if directory.file_name().is_some_and(|name| name == "bin") {
@@ -219,12 +169,27 @@ fn candidate_vapor_home_from_exe() -> Option<PathBuf> {
     None
 }
 
-fn require_vapor_home(path: &Path) -> Result<(), String> {
+fn require_app_root(path: &Path) -> Result<(), String> {
+    let selected_root = vapor_root()?;
+    let selected_root = fs::canonicalize(&selected_root)
+        .map_err(io("resolve selected Vapor root", &selected_root))?;
+    let releases =
+        vapor_core::product_layout::StandaloneProductLayout::from_vapor_root(selected_root.clone())
+            .releases_root();
+    let path = fs::canonicalize(path).map_err(io("resolve Vapor app release", path))?;
+    if !path.starts_with(&releases) {
+        return Err(format!(
+            "{} is outside the selected root's Vapor release directory {}",
+            path.display(),
+            releases.display()
+        ));
+    }
     let marker = path.join("Vapor-Home.toml");
     if !marker.is_file() {
         return Err("missing Vapor-Home.toml".to_owned());
     }
-    let source = fs::read_to_string(&marker).map_err(io("read Vapor home marker", &marker))?;
+    let source =
+        fs::read_to_string(&marker).map_err(io("read Vapor app release marker", &marker))?;
     let mut lines = source.lines().map(str::trim);
     if lines.next() == Some("schema = 1")
         && lines.next() == Some("")
@@ -234,7 +199,10 @@ fn require_vapor_home(path: &Path) -> Result<(), String> {
     {
         Ok(())
     } else {
-        Err(format!("{} does not identify the supported Vapor home", marker.display()))
+        Err(format!(
+            "{} does not identify the supported Vapor app release",
+            marker.display()
+        ))
     }
 }
 
@@ -262,44 +230,6 @@ fn dedupe_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
         }
     }
     deduped
-}
-
-fn write_vapor_home_anchor(vapor_home: &Path) -> Result<PathBuf, String> {
-    let anchor = vapor_home_anchor_file()
-        .ok_or_else(|| "cannot locate Vapor root for the Vapor-home anchor".to_owned())?;
-    if let Some(parent) = anchor.parent() {
-        fs::create_dir_all(parent).map_err(io("create Vapor home anchor directory", parent))?;
-    }
-    fs::write(&anchor, vapor_home.to_string_lossy().as_bytes())
-        .map_err(io("write Vapor home anchor", &anchor))?;
-    if cfg!(windows) {
-        let _ = Command::new("setx")
-            .arg(VAPOR_HOME_ENV)
-            .arg(vapor_home.to_string_lossy().as_ref())
-            .status();
-    }
-    Ok(anchor)
-}
-
-fn remove_vapor_home_anchor() -> Result<bool, String> {
-    let Some(anchor) = vapor_home_anchor_file() else {
-        return Ok(false);
-    };
-    if anchor.exists() {
-        fs::remove_file(&anchor).map_err(io("remove Vapor-home anchor", &anchor))?;
-        Ok(true)
-    } else {
-        Ok(false)
-    }
-}
-
-fn vapor_home_anchor_file() -> Option<PathBuf> {
-    vapor_core::product_layout::vapor_root()
-        .and_then(|root| {
-            vapor_core::product_layout::state_root_for(&root)
-                .ok()
-                .map(|state| state.join("home.path"))
-        })
 }
 
 fn arg_path(flag: &str) -> Option<PathBuf> {
@@ -338,7 +268,7 @@ fn positional_values() -> Vec<String> {
             if matches!(
                 arg.as_str(),
                 "--path"
-                    | "--vapor-home"
+                    | "--app-root"
                     | "--super-workspace"
                     | "--workflow"
                     | "--workdir"
@@ -382,39 +312,39 @@ fn absolute_from_current(path: PathBuf) -> Result<PathBuf, String> {
     Ok(current.join(path))
 }
 
-fn tool_command(relative: &str, vapor_home: Option<&Path>) -> String {
-    let path = find_tool_script(relative, vapor_home)
-        .unwrap_or_else(|| app_root_tool_path(vapor_home, relative));
+fn tool_command(relative: &str, app_root: Option<&Path>) -> String {
+    let path = find_tool_script(relative, app_root)
+        .unwrap_or_else(|| app_root_tool_path(app_root, relative));
     format!("rust-script --force {}", shell_arg(&path))
 }
 
-fn find_tool_script(relative: &str, vapor_home: Option<&Path>) -> Option<PathBuf> {
+fn find_tool_script(relative: &str, app_root: Option<&Path>) -> Option<PathBuf> {
     let relative = Path::new(relative);
-    tool_root_candidates(vapor_home)
+    tool_root_candidates(app_root)
         .into_iter()
         .map(|root| root.join(relative))
         .find(|path| path.is_file())
 }
 
-fn tool_root_candidates(vapor_home: Option<&Path>) -> Vec<PathBuf> {
+fn tool_root_candidates(app_root: Option<&Path>) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
     if let Ok(vapor_root) = vapor_root() {
         candidates.push(vapor_root.join("resources/vapor/tools"));
     }
-    if let Some(vapor_home) = vapor_home {
-        candidates.push(vapor_home.join("resources/vapor/tools"));
-    } else if let Some(vapor_home) = candidate_vapor_home_from_exe() {
-        candidates.push(vapor_home.join("resources/vapor/tools"));
+    if let Some(app_root) = app_root {
+        candidates.push(app_root.join("resources/vapor/tools"));
+    } else if let Some(app_root) = candidate_app_root_from_exe() {
+        candidates.push(app_root.join("resources/vapor/tools"));
     }
     dedupe_paths(candidates)
 }
 
-fn app_root_tool_path(vapor_home: Option<&Path>, relative: &str) -> PathBuf {
+fn app_root_tool_path(app_root: Option<&Path>, relative: &str) -> PathBuf {
     vapor_root()
         .or_else(|_| {
-            vapor_home
+            app_root
                 .map(Path::to_path_buf)
-                .or_else(candidate_vapor_home_from_exe)
+                .or_else(candidate_app_root_from_exe)
                 .ok_or_else(|| "cannot locate Vapor tools".to_owned())
         })
         .unwrap_or_else(|_| PathBuf::from("<vapor-user-data>"))

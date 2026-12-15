@@ -1,8 +1,8 @@
-fn setup_player(vapor_home: &Path) -> Result<(), String> {
-    require_vapor_home(vapor_home)?;
+fn setup_player(app_root: &Path) -> Result<(), String> {
+    require_app_root(app_root)?;
     println!("Setup Player");
     println!();
-    println!("Vapor home: {}", vapor_home.display());
+    println!("Vapor app release: {}", app_root.display());
     let vapor_root = vapor_root()?;
     for relative in PLAYER_DIRS {
         let path = vapor_root.join(relative);
@@ -12,37 +12,40 @@ fn setup_player(vapor_home: &Path) -> Result<(), String> {
     let installer_state = vapor_core::product_layout::state_root_for(&vapor_root)
         .map_err(|error| error.to_string())?
         .join("installer");
-    fs::create_dir_all(&installer_state)
-        .map_err(io("create Vapor installer state directory", &installer_state))?;
+    fs::create_dir_all(&installer_state).map_err(io(
+        "create Vapor installer state directory",
+        &installer_state,
+    ))?;
     println!("ensured {}", installer_state.display());
-    write_vapor_home_anchor(vapor_home)?;
-    write_receipt(vapor_home, "player", "ready")?;
+    write_receipt(app_root, "player", "ready")?;
     println!();
     println!("Status: player setup ready");
     Ok(())
 }
-/// Prepare the standalone Vapor home for Player use.
-pub fn setup_player_for(vapor_home: &Path) -> Result<(), String> {
-    setup_player(vapor_home)
+/// Prepare the standalone Vapor app release for Player use.
+pub fn setup_player_for(app_root: &Path) -> Result<(), String> {
+    setup_player(app_root)
 }
 
-fn setup_development(vapor_home: &Path) -> Result<(), String> {
-    let installer = app_control_runner(vapor_home);
+fn setup_development(app_root: &Path) -> Result<(), String> {
+    let installer = app_control_runner(app_root);
     let mut command = Command::new(installer);
-    command.args(["dev-env", "install", "--app-root"]).arg(vapor_home);
+    command
+        .args(["dev-env", "install", "--app-root"])
+        .arg(app_root);
     run(&mut command)
 }
 
-fn teardown_player(vapor_home: &Path) -> Result<(), String> {
-    require_vapor_home(vapor_home)?;
+fn teardown_player(app_root: &Path) -> Result<(), String> {
+    require_app_root(app_root)?;
     println!("Teardown Player");
     println!();
-    println!("Vapor home: {}", vapor_home.display());
+    println!("Vapor app release: {}", app_root.display());
     println!();
     println!("Player-mode state");
     for relative in PLAYER_TEARDOWN_PATHS {
-        let path = vapor_home.join(relative);
-        ensure_contained(vapor_home, &path)?;
+        let path = app_root.join(relative);
+        ensure_contained(app_root, &path)?;
         if path.exists() || fs::symlink_metadata(&path).is_ok() {
             remove_path(&path).map_err(io("remove player path", &path))?;
             println!("removed {relative}");
@@ -51,16 +54,16 @@ fn teardown_player(vapor_home: &Path) -> Result<(), String> {
         }
     }
     for relative in PLAYER_EMPTY_PARENT_DIRS {
-        let path = vapor_home.join(relative);
-        remove_empty_dir(vapor_home, &path)?;
+        let path = app_root.join(relative);
+        remove_empty_dir(app_root, &path)?;
     }
     println!();
     println!("Status: legacy app-root state removed; Vapor root retained");
     Ok(())
 }
 
-fn teardown_development(vapor_home: &Path) -> Result<(), String> {
-    require_vapor_home(vapor_home)?;
+fn teardown_development(app_root: &Path) -> Result<(), String> {
+    require_app_root(app_root)?;
     let tools_root = vapor_root()?;
     fs::create_dir_all(&tools_root).map_err(io("create Vapor developer home", &tools_root))?;
     println!("Teardown Development");
@@ -91,7 +94,8 @@ fn teardown_development(vapor_home: &Path) -> Result<(), String> {
         .join("installer/dev-env.toml");
     ensure_contained(&tools_root, &dev_env_receipt)?;
     if dev_env_receipt.exists() {
-        remove_path(&dev_env_receipt).map_err(io("remove Developer setup receipt", &dev_env_receipt))?;
+        remove_path(&dev_env_receipt)
+            .map_err(io("remove Developer setup receipt", &dev_env_receipt))?;
         println!("removed {}", dev_env_receipt.display());
     } else {
         println!("skipped absent {}", dev_env_receipt.display());
@@ -101,14 +105,21 @@ fn teardown_development(vapor_home: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn teardown_development_for(vapor_home: &Path) -> Result<(), String> {
-    teardown_development(vapor_home)
+pub fn teardown_development_for(app_root: &Path) -> Result<(), String> {
+    teardown_development(app_root)
 }
 
 fn directories_status() -> ComponentStatus {
     let vapor_root = match vapor_root() {
         Ok(root) => root,
-        Err(error) => return ComponentStatus { label: "Generated directories", ready: false, path: PathBuf::new(), missing: vec![error] },
+        Err(error) => {
+            return ComponentStatus {
+                label: "Generated directories",
+                ready: false,
+                path: PathBuf::new(),
+                missing: vec![error],
+            };
+        }
     };
     let missing = PLAYER_DIRS
         .iter()
@@ -124,7 +135,9 @@ fn directories_status() -> ComponentStatus {
 }
 
 fn rust_status(vapor_root: &Path) -> ComponentStatus {
-    let rustup = vapor_root.join("tools/rustup/bin").join(executable("rustup"));
+    let rustup = vapor_root
+        .join("tools/rustup/bin")
+        .join(executable("rustup"));
     let required = [
         "cargo",
         "rustc",

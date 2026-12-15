@@ -64,16 +64,6 @@ if [ -z "$vapor_root" ] && [ -z "${VAPOR_ROOT:-}" ]; then
         [ "$parent" = "$candidate" ] && break
         candidate=$parent
     done
-    if [ -z "$vapor_root" ] && [ -n "${HOME:-}" ]; then
-        root_pointer="$HOME/.vapor-root"
-        if [ -f "$root_pointer" ] && [ ! -L "$root_pointer" ] \
-            && [ "$(wc -l <"$root_pointer" 2>/dev/null || echo 0)" -eq 1 ]; then
-            IFS= read -r candidate <"$root_pointer" || true
-            if [ -n "$candidate" ] && valid_vapor_root "$candidate"; then
-                vapor_root=$candidate
-            fi
-        fi
-    fi
 fi
 case "$vapor_root" in
     /*) ;;
@@ -220,14 +210,14 @@ if [ "$#" -gt 0 ]; then
     shift
 fi
 
-export VAPOR_HOME="$app_root"
+export VAPOR_INSTALL_ROOT="$app_root"
 export PATH="$app_root/bin/$target:$app_root/bin:${PATH:-}"
 cd "$app_root" 2>/dev/null || true
-log "launch_target=$launch_target vapor_home=$app_root steam_root=$steam_root hold=$hold_terminal"
+log "launch_target=$launch_target app_root=$app_root steam_root=$steam_root hold=$hold_terminal"
 
 echo "Vapor launch wrapper"
 echo "  launch target: $launch_target"
-echo "  Vapor Home: $app_root"
+echo "  Vapor app release: $app_root"
 echo "  log: $launch_log"
 echo
 
@@ -269,14 +259,14 @@ fi
 case "$launch_target" in
     shell|vapor-shell)
         if [ ! -x "$vapor" ]; then
-            echo "error: the Vapor command is missing from Vapor Home: $vapor" >&2
+            echo "error: the Vapor command is missing from Vapor app release: $vapor" >&2
             exit 127
         fi
         run_command "$vapor" "$@"
         ;;
     *)
         if [ ! -x "$vapor" ]; then
-            echo "error: the Vapor command is missing from Vapor Home: $vapor" >&2
+            echo "error: the Vapor command is missing from Vapor app release: $vapor" >&2
             exit 127
         fi
         run_command "$vapor" "$launch_target" "$@"

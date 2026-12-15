@@ -343,8 +343,8 @@ jobs:
           test -x "$vapor_release_cli"
           test -f "$vapor_bin_shell/vapor-client-service.exe"
           test -f "$vapor_bin_shell/steam_api64.dll"
-          export VAPOR_HOME="$vapor_root"
-          echo "VAPOR_HOME=$vapor_root" >> "$GITHUB_ENV"
+          export VAPOR_INSTALL_ROOT="$vapor_root"
+          echo "VAPOR_INSTALL_ROOT=$vapor_root" >> "$GITHUB_ENV"
           echo "$vapor_bin_windows" >> "$GITHUB_PATH"
           export PATH="$vapor_bin_shell:$PATH"
           echo "VAPOR_RELEASE_CLI=$vapor_release_cli" >> "$GITHUB_ENV"
@@ -353,8 +353,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          role_installer="$(cygpath -u "$VAPOR_HOME")/bin/x86_64-pc-windows-gnullvm/vapor-installer.exe"
-          release_cli="$(cygpath -u "$VAPOR_HOME")/bin/x86_64-pc-windows-gnullvm/vapor.exe"
+          role_installer="$(cygpath -u "$VAPOR_INSTALL_ROOT")/bin/x86_64-pc-windows-gnullvm/vapor-installer.exe"
+          release_cli="$(cygpath -u "$VAPOR_INSTALL_ROOT")/bin/x86_64-pc-windows-gnullvm/vapor.exe"
           test -x "$role_installer"
           runner_git_windows="$(where.exe git.exe 2>/dev/null | tr -d '\r' | sed -n '1p' || true)"
           if [[ -z "$runner_git_windows" ]]; then
@@ -365,7 +365,7 @@ jobs:
           test -x "$runner_git"
           "$runner_git" --version
           export PATH="$(dirname "$runner_git"):$PATH"
-          "$role_installer" superworkspace create --app-root "$VAPOR_HOME"
+          "$role_installer" superworkspace create --app-root "$VAPOR_INSTALL_ROOT"
           "$role_installer" dev-env install --dry-run
           "$role_installer" dev-env install
           "$release_cli" --help >/dev/null

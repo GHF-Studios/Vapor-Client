@@ -21,21 +21,9 @@ goto vapor_root_missing
 call :vapor_root_marker_valid
 if not errorlevel 1 goto vapor_root_found
 for %%I in ("%VAPOR_ROOT%\..") do set "VAPOR_ROOT_PARENT=%%~fI"
-if /I "%VAPOR_ROOT_PARENT%"=="%VAPOR_ROOT%" goto try_registered_vapor_root
+if /I "%VAPOR_ROOT_PARENT%"=="%VAPOR_ROOT%" goto vapor_root_missing
 set "VAPOR_ROOT=%VAPOR_ROOT_PARENT%"
 goto resolve_vapor_root
-
-:try_registered_vapor_root
-if not defined USERPROFILE goto vapor_root_missing
-set "ROOT_POINTER=%USERPROFILE%\.vapor-root"
-powershell -NoProfile -NonInteractive -Command "$p = Join-Path $env:USERPROFILE '.vapor-root'; try { $i = Get-Item -LiteralPath $p -Force -ErrorAction Stop; if ($i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) -or [IO.File]::ReadAllLines($p).Length -ne 1) { exit 1 } } catch { exit 1 }" >nul 2>nul
-if errorlevel 1 goto vapor_root_missing
-set "VAPOR_ROOT="
-set /p "VAPOR_ROOT=" < "%ROOT_POINTER%"
-if not defined VAPOR_ROOT goto vapor_root_missing
-call :vapor_root_marker_valid
-if errorlevel 1 goto vapor_root_missing
-goto vapor_root_found
 
 :vapor_root_marker_valid
 powershell -NoProfile -NonInteractive -Command "$r = $env:VAPOR_ROOT; if (-not [IO.Path]::IsPathRooted($r)) { exit 1 }; try { $root = Get-Item -LiteralPath $r -Force -ErrorAction Stop; if (-not $root.PSIsContainer -or ($root.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; $p = Join-Path $r 'Vapor-Root.toml'; $marker = Get-Item -LiteralPath $p -Force -ErrorAction Stop; if ($marker.PSIsContainer -or ($marker.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; $t = Get-Item -LiteralPath (Join-Path $r 'tmp') -Force -ErrorAction Stop; if (-not $t.PSIsContainer -or ($t.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; $s = [IO.File]::ReadAllText($p); $expected = 'schema = 1' + [char]10 + [char]10 + '[vapor]' + [char]10 + 'id = ' + [char]34 + 'ghf-studios/vapor-root' + [char]34 + [char]10; if ([string]::Equals($s, $expected, [StringComparison]::Ordinal)) { exit 0 } } catch {}; exit 1" >nul 2>nul
@@ -113,7 +101,7 @@ if defined APP_ROOT if defined VAPOR_DATA_HOME if "%APP_ROOT_IS_SELECTED%"=="1" 
     call :vapor_root_child_chain_valid
     if errorlevel 1 goto vapor_root_release_invalid
 )
-if defined APP_ROOT set "VAPOR_HOME=%APP_ROOT%"
+if defined APP_ROOT set "VAPOR_INSTALL_ROOT=%APP_ROOT%"
 set "VAPOR=%APP_ROOT%\bin\%TARGET%\vapor.exe"
 set "INSTALLER=%APP_ROOT%\bin\%TARGET%\vapor-installer.exe"
 set "ENTRYPOINT=%APP_ROOT%\bin\%TARGET%\vapor-entrypoint.exe"
@@ -175,13 +163,13 @@ shift /1
 goto collect_args
 
 :args_done
-if defined LAUNCH_LOG >> "%LAUNCH_LOG%" echo [%DATE% %TIME%] vapor-launch: launch_target=%LAUNCH_TARGET% vapor_home="%APP_ROOT%" steam_root="%STEAM_ROOT%" hold=%HOLD_TERMINAL%
+if defined LAUNCH_LOG >> "%LAUNCH_LOG%" echo [%DATE% %TIME%] vapor-launch: launch_target=%LAUNCH_TARGET% app_root="%APP_ROOT%" steam_root="%STEAM_ROOT%" hold=%HOLD_TERMINAL%
 pushd "%APP_ROOT%" >nul 2>nul
-if errorlevel 1 if defined LAUNCH_LOG >> "%LAUNCH_LOG%" echo [%DATE% %TIME%] vapor-launch: could not change directory to Vapor Home
+if errorlevel 1 if defined LAUNCH_LOG >> "%LAUNCH_LOG%" echo [%DATE% %TIME%] vapor-launch: could not change directory to Vapor app release
 
 echo Vapor launch wrapper
 echo   launch target: %LAUNCH_TARGET%
-echo   Vapor Home: "%APP_ROOT%"
+echo   Vapor app release: "%APP_ROOT%"
 echo   log: "%LAUNCH_LOG%"
 echo.
 
@@ -240,7 +228,7 @@ set "STATUS=9009"
 goto done_no_hold_message
 
 :missing_cli
-echo error: the Vapor command is missing from Vapor Home.
+echo error: the Vapor command is missing from Vapor app release.
 echo Checked: "%VAPOR%"
 echo Repair Vapor from its installer, then try again.
 set "STATUS=9009"

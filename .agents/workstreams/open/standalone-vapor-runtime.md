@@ -1,5 +1,39 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+# Current checkpoint — Root-local release context — 2026-12-15
+
+- Shared setup/development tools now distinguish `VAPOR_ROOT` (the selected,
+  relocatable root) from `VAPOR_INSTALL_ROOT` (one active app release beneath
+  that root). The active release resolver no longer falls back to a home path,
+  current directory, home locator file, or `setx`; it verifies the release is
+  physically inside the selected root's marked `apps/vapor/releases/` tree.
+- Linux and Windows root-local launchers pass both path contexts separately;
+  generated Superworkspace metadata and current tools documentation use the
+  same names. Installer lifecycle hooks no longer create/remove a second
+  machine locator.
+- Verification: five selected-root runtime contract tests, 20 candidate-
+  publication contract tests, all five repository SDK checks on existing debug
+  targets, Rust formatting/parser checks, Linux launcher shell syntax, Windows
+  CRLF preservation, and `git diff --check` pass. The first SDK run exposed three
+  shared-tool compile errors; stale resolver calls and a duplicate parameter
+  were fixed, then the full five-workspace task passed.
+- The Client was rebuilt and locally deployed through `vapor client deploy
+  local` into the existing `0.5.0-pre-alpha-0.1.12` App Instance. Installed the
+  root-local launcher at `/mnt/storage_alpha/Vapor/bin/vapor`; it resolved the
+  release and listed Client tasks with both Vapor path variables unset and an
+  unrelated temporary `HOME`. No additional Cargo profile/target was created;
+  the HDD has about 816 GiB free.
+- Removed the obsolete `~/.local/bin/vapor`, `~/.vapor-root`, the unused
+  `<root>/data/state/home.path`, and only the marked Vapor PATH blocks from
+  `.profile`, `.bashrc`, and `.bash_profile`. The root-local launcher still
+  passes after cleanup. Existing app releases, Cargo targets, sources, and user
+  data were not moved or deleted.
+- Local submodule commits: Vapor `544cb1a`, Vapor-CLI `7b4d1de`, and
+  Vapor-Installer `b86ef7b`. The parent Client changes remain to be committed.
+- Next: consolidate and review the accumulated changes, then use the paired
+  native Linux/Windows release gates. Windows runtime behavior remains untested;
+  no public release was published.
+
 ## Current checkpoint — Source identity / Steam delivery split — 2026-12-15
 
 - Removed App-Source.vapor.toml as a source identity role. Vapor Client source
@@ -4748,3 +4782,38 @@ Core-owned portable restore follow-up on 2026-12-06:
   a Cargo rebuild. Hosted validation and publication still require the exact
   candidate assets to be attached to its draft release; browser controls in this
   session do not expose local-file attachment selection.
+
+
+### Root-local entrypoints and self-contained relocation — 2026-12-15
+
+- Installer install/repair/root selection now writes the stable launcher inside
+  the selected root at `bin/vapor` (Linux) or `bin/vapor.cmd` (Windows). Setup
+  no longer edits shell profiles or user PATH and no longer writes a home root
+  pointer. Process root discovery uses `VAPOR_ROOT` or executable ancestry.
+- Root relocation now copies and verifies the whole root only. A launcher under
+  the copied root discovers that root from its own location; it does not
+  repoint a global locator. Historical `.vapor-root` handling remains only in
+  confirmed erase cleanup for previously-created files.
+- Renamed the obsolete `select-root` operation to `ensure-launcher` across the
+  Installer CLI, UI, tests, and current documentation. It validates one
+  explicit root and writes only `<root>/bin/vapor[.cmd]`; it no longer implies
+  a machine-wide active-root setting. Updated the architecture map to prohibit
+  global PATH/profile/registry/XDG and home-locator integration.
+- Added a Windows launcher regression that rejects duplicate root-marker
+  labels. It caught an accidentally duplicated batch label during removal of
+  the old `.vapor-root` fallback; the duplicate was removed and CRLF preserved.
+- Verification on the existing HDD debug target: product layout 31/31, Core
+  root relocation 10/10, Installer 34/34. `cargo check -p vapor_installer_ui`
+  passes. Scoped rustfmt, Linux `bash -n`, and whitespace checks pass. Existing
+  dead-code warnings are in Steam uninstall cleanup. No release/profile/target
+  directory was created, no data/root moved, and no deployment or publication
+  occurred.
+- A disposable `/tmp` root-local launcher smoke passed: copied `bin/vapor`
+  found the marked root, launched its active app, and passed both `VAPOR_ROOT`
+  and `TMPDIR` from the copied root to the child process. The fixture was
+  removed afterward.
+- Remaining: fresh-root and moved-root runtime checks, native Windows setup
+  validation, and a Loo-Cast-owned Steam launch root handoff. Current depot
+  scripts still read the old locator, but new setup does not create it; absent
+  that file the existing bundled chooser is used. Do not restore global Vapor
+  state to solve this integration.

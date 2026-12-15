@@ -299,7 +299,7 @@ class WorkflowBoundaryTests(unittest.TestCase):
         workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
         self.assertIn('vapor_root="$RUNNER_TEMP/Vapor"', workflow)
         self.assertIn('install --root "$vapor_root" --channel stable', workflow)
-        self.assertIn('superworkspace create --path "$VAPOR_ROOT" --app-root "$VAPOR_HOME"', workflow)
+        self.assertIn('superworkspace create --path "$VAPOR_ROOT" --app-root "$VAPOR_INSTALL_ROOT"', workflow)
 
     def test_linux_build_uses_the_selected_vapor_root_for_staging(self):
         root = Path(__file__).resolve().parents[1]
