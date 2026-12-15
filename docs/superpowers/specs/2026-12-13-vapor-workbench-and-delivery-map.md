@@ -315,18 +315,15 @@ if either exact immutable manifest path already exists or cannot be checked.
 The paired publisher remains the atomic final guard. The focused release suite
 passes 91 tests locally; these commits are not yet pushed or hosted-validated.
 
-Live source inventory exposed a separate ownership mismatch. `source list`
-reports both the independent `sources/Loo-Cast` checkout and
-`sources/Vapor-Client` as `ghf-studios/loo-cast`; persisted state itself has
-the Client root active. The Client root's `App-Source.vapor.toml` identifies
-it as Loo Cast even though its `Standalone-App.vapor.toml` identifies Vapor
-Client, and the Client repository carries a duplicate of Loo Cast's runtime
-and depot metadata. This conflicts with the product boundary above and makes
-source discovery ambiguous. Remove the duplicate Loo Cast metadata from
-Client and give the Client root its own Vapor identity; do not preserve the
-duplicate by adding aliases or a compatibility layer. Trace the marker and
-task dependencies before editing: local development packaging currently uses
-the Client root marker as its repository anchor.
+The source/delivery ownership mismatch found during live inventory is
+resolved. The Client root is identified by `Standalone-App.vapor.toml`; the
+independent Loo-Cast checkout uses `Workspace.vapor.toml` for its source and
+workspace identity. Its `Steam-Delivery.vapor.toml` contains only Steam
+publishing policy. The shared source parser does not recognize the retired
+`App-Source.vapor.toml` filename, and the live installed CLI reported the two
+checkouts with distinct identities and ready distribution metadata. The GUI
+TOML semantic classifier now follows the same filename split. Historical
+plans retain the old filename only as migration history.
 
 The user-selected Linux root remains `/mnt/storage_alpha/Vapor`; no Cargo
 target or project files were migrated. Its existing `targets/path-reform`

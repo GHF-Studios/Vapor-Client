@@ -22,10 +22,18 @@
   0.1.12 install. Tests reused the existing Linux debug target
   targets/linux/fe96664249db5832db6aa9cb994e7019c29bb489d3ab28a2cef37179defcdff5.
   No new build target/profile or data move.
-- This slice remains local and uncommitted. Next: finish review, commit the
-  nested provider/CLI and Loo-Cast changes, update the parent gitlinks and
-  checkpoint, then push and run the paired release workflow if the repository
-  gates accept the complete source state.
+- The provider/CLI/Loo-Cast slice was pushed: Vapor `4e131a4`, Vapor-CLI
+  `a69a6a9`, Loo-Cast `cd3f03e`, and Client parent `b07eda5`.
+- Follow-up review found RustRover still classified the retired
+  `App-Source.vapor.toml` as an app-source document. It now classifies
+  `Steam-Delivery.vapor.toml` as its own IDE domain and leaves the retired
+  filename generic. The workbench map now marks the source identity mismatch
+  as resolved rather than current.
+- TDD: the new IDE-domain regression failed before the classifier change and
+  passed afterward. All 122 `vapor_ide_ui` library tests pass; scoped fmt
+  check passes. This reused the existing Linux debug target. The test build
+  surfaced pre-existing dead-code warnings in Steam uninstall helpers and one
+  unused Steam provider parameter; these are a separate cleanup candidate.
 
 
 ## Current checkpoint — Root-path authority and manifest ownership — 2026-12-15
