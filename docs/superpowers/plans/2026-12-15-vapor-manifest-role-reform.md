@@ -70,7 +70,7 @@
 - [x] Inspect generated Linux and Windows standalone archives: each carries the expected Vapor product receipt, exact target, offline docs, and curated examples; neither contains Git metadata or agent instructions.
 - [x] Run the Installer product-instance receipt regression and validate both actual archive receipts against the generated version/target values.
 - [x] Run an actual signed candidate through hosted signing and native Linux/Windows Installer install lifecycle gates (Client run #142, `49487290030`). Publish that exact candidate without rebuilding (run #143, `49497411896`); detached Windows setup smoke and temporary role-bootstrap retirement passed. The stable downloads page lists `0.5.0-pre-alpha-0.1.16` for both platforms.
-- [ ] Reconcile, commit, and push the source changes, then record hosted paired Linux/Windows results in the architecture map and foreground workstream.
+- [x] Reconcile, commit, and push the source changes; record the paired hosted Linux/Windows candidate and publication results in the architecture map and foreground workstream. Follow-up: the published `.1.16` setup exposed a separate Installer marker-validation bug; its fix is now pushed and locally verified, but still needs a new paired candidate before it reaches users.
 
 ### Follow-up — Current release marker acceptance — 2026-12-15
 
@@ -83,6 +83,9 @@
   Installer completed `dev-env install` against `.1.16` without the marker
   error; status still lists managed OpenSSH as missing, so setup readiness
   needs separate reconciliation. The stable release does not yet include this
-  fix; send it through the paired Linux/Windows candidate before closing the
-  release checkpoint.
+  fix. The fix is committed in Vapor-Installer `6abfa2e` (included in current `dev` at `5d03435`) and pinned by the
+  current Client `dev` checkout; all 37 Installer tests passed and the local
+  `.1.16` install smoke no longer reports the marker error. The published
+  `.1.16` release remains unchanged; validate the fix with the next paired
+  Linux/Windows candidate.
 

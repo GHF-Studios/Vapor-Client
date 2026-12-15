@@ -52,10 +52,11 @@
   acquired lazily by the Platform SSH operations that need it through
   `ensure_installed`, not by general Developer setup. No OpenSSH payload was
   installed by this check.
-- The stable `.1.16` release itself is unchanged; the validator fix remains an
-  uncommitted Client source change and has not been built into or deployed as a
-  new Vapor release. Next: reconcile this source change with the other pending
-  Client edits and send the fix through the paired Linux/Windows release path.
+- The stable `.1.16` release itself is unchanged. The validator fix was
+  committed as Vapor-Installer `6abfa2e`, is included in current `dev` at
+  `5d03435`, and is pinned by Client `658bede`; all affected trees are clean.
+  The published `.1.16` release remains unchanged. Send this fix through a new
+  paired Linux/Windows candidate before claiming it is in a published build.
 
 # Current checkpoint — Source/product identity split — 2026-12-15
 

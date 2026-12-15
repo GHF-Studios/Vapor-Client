@@ -609,8 +609,10 @@ Several different file families overlap or carry the same identity fields:
 workspace parsing is separate in Core/SDK, and standalone release, home, and
 instance receipt metadata have typed parsers. Discovery, docs, installer,
 candidate packaging, candidate verification, and GUI recognition now consume
-the canonical roles. Focused package and release-contract suites pass locally;
-the complete paired hosted release has not yet validated this migration.
+the canonical roles. The paired hosted candidate and publish-only runs (#142
+and #143) validated and published the `.1.16` package for both native targets.
+A separate Installer release-marker regression was found afterward and fixed
+on `dev`; that fix still needs its own paired candidate.
 
 The current cross-repository sample confirms the ownership ambiguity:
 
@@ -664,15 +666,16 @@ reform, so the following is the chosen migration contract:
    filenames and duplicate fields in the same migration. No alias filenames or
    legacy identity fallback are part of the target design.
 
-The Vapor manifest-role migration is underway under
-`docs/superpowers/plans/2026-12-15-vapor-manifest-role-reform.md`. Its new
-release and receipt roles are implemented in Core, Installer, CLI, GUI,
-candidate packaging, hosted archive verification, and user-facing docs. The
-affected Rust suites and Python release-contract tests pass. The source-built
-Linux Developer install was locally refreshed from the selected root, and its
-source listing now identifies `vapor-client` and `loo-cast` separately. An
-actual staged standalone artifact still needs receipt inspection and Installer
-validation; paired native Linux/Windows hosted validation is also outstanding.
+The core manifest-role migration is implemented across Core, Installer, CLI,
+GUI, candidate packaging, hosted archive verification, and user-facing docs.
+The affected Rust suites and Python release-contract tests pass. Generated
+Linux and Windows archives were inspected for product receipt, target, docs,
+and examples, then the signed `.1.16` candidate passed paired native
+Linux/Windows install gates and was published without rebuilding. The local
+Linux Developer source listing distinguishes `vapor-client` and `loo-cast`.
+The later Installer marker-validation fix is pushed to `dev` and passes its
+37-test suite plus a local `.1.16` install smoke, but is not in the published
+release yet; a paired candidate is still required for that fix.
 
 The first source/delivery filename split is now implemented: Loo-Cast identity
 comes only from `Workspace.vapor.toml`; `Steam-Delivery.vapor.toml` is a
