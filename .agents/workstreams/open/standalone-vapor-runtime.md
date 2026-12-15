@@ -4919,3 +4919,23 @@ Core-owned portable restore follow-up on 2026-12-06:
 
 - Candidate `05352636b265cc1495c79bf8ec1a3291008f45be6e7024b131d93ec23c703a39` from Client source commit `5600d53` passed signed verification and native Linux/Windows install lifecycle gates in run #142 (`49487290030`). Publish-only run #143 (`49497411896`) succeeded after retrying a transient GitHub API 502; the exact candidate was published, the detached Windows setup smoke passed, and the temporary role bootstrap was retired. The downloads page now lists setup `0.5.0-pre-alpha-0.1.16` on both platforms. No rebuild was performed during publication.
 - This closes the hosted paired-candidate-to-publication checkpoint for that candidate. It does not prove a clean selected-root setup/restore on both operating systems or complete the broader root and task-workbench reform.
+
+### Selected-root terminology and branch naming — 2026-12-15
+
+- Confirmed the live Client local and remote branch set is exactly `main` and
+  `dev`. Similar text elsewhere is an unrelated crate/application name, not a
+  branch reference. Steamworks dashboard branch renaming remains Leslie's
+  separate manual action.
+- Updated current CLI/Installer/Steam-entrypoint guides and user-facing
+  messages to describe one selected Vapor root instead of the obsolete “Vapor
+  User Data” split. The discovery guide now accurately says `.vapor-root` is
+  only stale-locator cleanup and not launch discovery; the separate Steam
+  depot-to-selected-root handoff remains open.
+- Installer product-root creation now obtains the selected root through
+  `StandaloneProductLayout::vapor_root()` instead of reconstructing it by
+  walking up two parents. This keeps path ownership attached to the shared
+  layout contract.
+- Validation on the existing HDD debug target: Installer 37/37 tests and CLI
+  170/170 tests pass; scoped rustfmt and all three submodule diff checks pass.
+  No new Cargo target or profile was created. Warnings are existing dead-code
+  warnings in Steam cleanup and an unrelated provider parameter.
