@@ -1050,3 +1050,7 @@ source using the existing HDD target.
   `validate` command to the supported `vapor ide sync` operation. The existing
   CLI parser regression passes. Local CLI checkpoint: `8cfd06b`; refreshed
   local Client deployment is in progress.
+
+- The follow-up local deployment completed. `vapor ide status` now reports the
+  supported `vapor ide sync` hint, and the 15-project IDE configuration remains
+  current. Both local-only changes are present in the selected app instance.
