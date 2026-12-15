@@ -996,3 +996,8 @@ source using the existing HDD target.
   Cargo target was created, and no existing target was removed.
 - This checkpoint remains local. No paired Windows release gate, public
   publication, or remote deployment was run.
+- Removed the obsolete generated `targets/path-reform` Cargo tree after
+  confirming current code resolves targets under `targets/linux/<stable
+  workspace-id>`. Its apparent size was 45 GB; the active 71 GB `targets/linux`
+  tree and current debug/release outputs were preserved. Filesystem free space
+  increased by about 1 GB.
