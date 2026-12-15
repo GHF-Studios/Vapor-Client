@@ -962,6 +962,16 @@ source using the existing HDD target.
   `vapor app versions` all route through the selected root. The current setup
   reports Developer role, 15 current RustRover Cargo projects, and the expected
   seven-workspace source tree.
+- A read-only local inventory found a stale 16 KB `~/.local/share/vapor`
+  state/log tree. Its saved source path pointed to the old `/home/leslieghf/Vapor`
+  workspace; the two saved composition entries were already present in newer
+  root-local Studio state, and current root-local logs were being updated. No
+  Vapor process was using the old tree, so it was removed. The separate old
+  `/home/leslieghf/Vapor` workspace remains untouched: it has no source
+  checkouts or Vapor root marker, but it does contain personal RustRover state
+  and run configurations, including a stale absolute app-version path and a
+  Loo-Cast configuration not present in the selected root. Reconcile those IDE
+  files deliberately before removing that workspace.
 - Local checkpoints: Client `613735c`, Vapor `efd219d`, CLI `c45139f`, and
   Installer `24ef6e0`. These repositories and their active worktrees are clean;
   their `dev` branches remain ahead of GitHub. Nothing was pushed or publicly
