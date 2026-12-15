@@ -1,5 +1,18 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Remove obsolete shell PATH writer — 2026-12-15
+
+- Removed the unreferenced `Vapor-CLI/crates/vapor_cli/scripts/register-vapor-path.sh`,
+  which edited `$HOME/.profile` and `$HOME/.bashrc` to expose Vapor outside its
+  selected root. The current Installer writes and launches through
+  `<VAPOR_ROOT>/bin`; source search found no caller or other reference to the
+  removed helper. Historical uninstall cleanup for previously created marked
+  profile entries remains intentionally separate so uninstall can remove old
+  Vapor-owned entries without altering unrelated profile content.
+- Pending verification and integration: run the existing release contract
+  suite, confirm no references remain, then commit the Vapor-CLI submodule and
+  its updated Client gitlink.
+
 ## Current checkpoint — Steam branch naming and release-marker regression — 2026-12-15
 
 - Steam development-branch configuration is `dev`. Loo Cast's
