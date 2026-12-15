@@ -964,7 +964,7 @@ source using the existing HDD target.
   seven-workspace source tree.
 - Local checkpoints: Client `613735c`, Vapor `efd219d`, CLI `c45139f`, and
   Installer `24ef6e0`. These repositories and their active worktrees are clean;
-  their `dev` branches remain ahead of GitHub (Client 8, Vapor 4, CLI 1,
-  Installer 5). Nothing was pushed or publicly published in this update.
+  their `dev` branches remain ahead of GitHub. Nothing was pushed or publicly
+  published in this update.
   Windows runtime/install behavior and the broader delivery reform remain
   open; do not treat the Linux local deploy as a paired release.
