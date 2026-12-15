@@ -1,5 +1,44 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+# Current checkpoint — Source/product identity split — 2026-12-15
+
+- Client now declares source identity in `Source.vapor.toml` and shipped Vapor
+  product identity in `Product.vapor.toml`. The provider parser has distinct
+  typed `Source` and `Product` roles; only source identity is a source-root
+  marker. Ordinary `Workspace.vapor.toml` discovery remains supported.
+- Client source discovery and Core's first-party Client lookup now use the
+  source role. `Standalone-App.vapor.toml` remains only as the current package
+  template until the next migration task replaces package receipt generation.
+- Verification on the existing HDD debug target: all 100 provider library
+  tests and all 350 Core library tests pass. Scoped `rustfmt --check` and
+  `git diff --check` pass. The tests reused the existing target; no new target
+  or profile was created. Existing dead-code/unused-variable warnings remain.
+- Task 1 of the manifest-role plan is complete locally. Task 2 will replace
+  the old package template with explicit release policy and an installed
+  `Vapor-Instance.vapor.toml` receipt before removing the old file.
+
+# Current checkpoint — Root-local release context pushed — 2026-12-15
+
+- Root-local launch context changes are now committed and pushed, not pending:
+  Vapor `544cb1a`, Vapor-CLI `7b4d1de`, Vapor-Installer `b86ef7b`, and Client
+  parent `5c9fc25` are each at `origin/dev`. The Client plus all recursive
+  submodules report clean working trees.
+- The selected-root launcher at `/mnt/storage_alpha/Vapor/bin/vapor` can list
+  the Client's four repository tasks with `VAPOR_ROOT` and
+  `VAPOR_INSTALL_ROOT` unset. Its normal log write succeeds when the HDD is
+  accessible outside Codex's default read-only mount sandbox.
+- Local SDK checks and 96 release-contract tests passed before these commits;
+  the Client was locally rebuilt and deployed to the existing `.1.12` App
+  Instance. Existing targets and the explicit root remain in use; the HDD has
+  about 816 GiB free.
+- Hosted evidence is older: Actions run #140 succeeded on Client `main` at
+  `2e560a7`, before the root-local context commits. The stable-release workflow
+  is `workflow_dispatch`-only, so the new `dev` push did not start a run. No
+  current paired hosted gate or public release validates this checkpoint.
+- Next: continue the shared selected-root/setup lifecycle work, then run the
+  appropriate hosted Linux/Windows gates against the exact candidate before
+  publishing. Windows-native runtime behavior remains unverified.
+
 # Current checkpoint — Root-local release context — 2026-12-15
 
 - Shared setup/development tools now distinguish `VAPOR_ROOT` (the selected,

@@ -1,0 +1,6 @@
+schema = 1
+
+[source]
+name = "vapor-client"
+organization = "ghf-studios"
+repository = "https://github.com/GHF-Studios/Vapor-Client"
