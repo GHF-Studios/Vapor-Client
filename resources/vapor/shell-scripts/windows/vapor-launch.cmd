@@ -182,7 +182,13 @@ if /I "%LAUNCH_TARGET%"=="shell" goto shell
 if /I "%LAUNCH_TARGET%"=="vapor-shell" goto shell
 if /I "%LAUNCH_TARGET%"=="launcher" goto gui
 if /I "%LAUNCH_TARGET%"=="studio" goto gui
-if /I "%LAUNCH_TARGET%"=="ide" goto gui
+if /I "%LAUNCH_TARGET%"=="ide" (
+    if /I "%~1"=="status" goto command
+    if /I "%~1"=="repair" goto command
+    if /I "%~1"=="sync" goto command
+    if /I "%~1"=="run" goto command
+    goto gui
+)
 if /I "%LAUNCH_TARGET%"=="chooser" goto gui
 goto command
 

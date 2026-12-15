@@ -57,20 +57,12 @@ pub fn status_main() -> Result<(), String> {
     println!();
     println!("Next");
     if !directories_status().ready {
-        println!(
-            "  {} install --app-root {}",
-            shell_arg(&app_control_runner(&app_root)),
-            shell_arg(&app_root)
-        );
+        println!("  vapor setup player");
     } else if !developer_status.is_ready() {
-        println!(
-            "  {} dev-env install --app-root {}",
-            shell_arg(&app_control_runner(&app_root)),
-            shell_arg(&app_root)
-        );
+        println!("  vapor setup developer install");
     } else {
         println!("  RustRover project settings are maintained by Developer setup");
-        println!("  vapor-installer ide repair refreshes the current SuperWorkspace settings");
+        println!("  vapor ide repair refreshes the current SuperWorkspace settings");
     }
     Ok(())
 }
@@ -170,10 +162,8 @@ pub fn create_superworkspace_at(
     println!();
     println!("Next");
     println!(
-        "  {} source clone SOURCE_NAME --super-workspace {} --app-root {}",
-        shell_arg(&app_control_runner(&app_root)),
-        shell_arg(&root),
-        shell_arg(&app_root)
+        "  vapor source clone SOURCE_NAME --super-workspace {}",
+        shell_arg(&root)
     );
     println!("  clone only the source you want to work on");
     println!("  RustRover project settings are maintained by Developer setup");

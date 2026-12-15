@@ -54,9 +54,8 @@ Vapor when it should appear independently in the Superworkspace model.
   project model when the graph changes.
 - While the Installer's Developer panel is open, it checks for drift every 15
   seconds and reconciles Vapor-owned files.
-- `vapor-installer ide status` inspects the current configuration;
-  `vapor-installer ide sync` reconciles it immediately. `ide repair` can target
-  a specific Superworkspace with `--super-workspace PATH`.
+- `vapor ide status` inspects the current configuration; `vapor ide repair`
+  reconciles it immediately. Preview writes with `vapor ide repair --dry-run`.
 
 Sync does not install tools or change global IDE preferences. If RustRover was
 open during a change, reload the project; the Installer reports when a reload

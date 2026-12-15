@@ -24,26 +24,30 @@ The selected root is also the SuperWorkspace; first-party checkouts belong in
 its `sources/` directory. From the root-local launcher environment:
 
 ```text
-vapor-installer superworkspace create --path "$VAPOR_ROOT" --app-root "$VAPOR_INSTALL_ROOT"
-vapor-installer source clone Vapor-Client --super-workspace "$VAPOR_ROOT" --app-root "$VAPOR_INSTALL_ROOT"
-vapor-installer source clone Vapor-Platform-Server --super-workspace "$VAPOR_ROOT" --app-root "$VAPOR_INSTALL_ROOT" --revision <full-commit-sha>
+vapor workspace create --path "$VAPOR_ROOT"
+vapor source clone Vapor-Client --super-workspace "$VAPOR_ROOT"
+vapor source clone Vapor-Platform-Server --super-workspace "$VAPOR_ROOT" --revision <full-commit-sha>
 ```
 
 Clone only the sources needed for the current task. `--revision` selects the
-requested full commit before initializing that revision's submodules.
+requested full commit before initializing that revision's submodules. These
+commands call the bundled workspace/source lifecycle in the active Vapor release.
 Developer setup maintains RustRover metadata for the SuperWorkspace and refreshes
 it after managed source clones.
 
 ## Setup and status
 
 ```text
-vapor-installer status --app-root "$VAPOR_INSTALL_ROOT"
-vapor-installer install --app-root "$VAPOR_INSTALL_ROOT"
-vapor-installer dev-env install --app-root "$VAPOR_INSTALL_ROOT"
+vapor setup status
+vapor setup player
+vapor setup developer install
 ```
 
-The selected `VAPOR_ROOT` owns managed Rust/Cargo, SteamCMD, caches, and setup
-state. Git is host-owned: Developer setup uses compatible system Git or reports
+Use `vapor app ...` for standalone app install, update, repair, and uninstall;
+use `vapor setup ...` for Player/Developer setup, role, toolchain, and portable
+profile lifecycle. Both commands run the bundled lifecycle implementation beside
+the active Vapor CLI. The selected `VAPOR_ROOT` owns managed Rust/Cargo, SteamCMD, caches, and
+setup state. Git is host-owned: Developer setup uses compatible system Git or reports
 the OS installation path. SteamCMD remains a required managed Developer tool;
 the Steam desktop client is not required by Vapor.
 

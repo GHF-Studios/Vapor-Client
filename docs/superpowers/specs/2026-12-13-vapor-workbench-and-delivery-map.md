@@ -930,3 +930,31 @@ source using the existing HDD target.
 - The parent Client and nested Vapor and Vapor-Installer `dev` checkouts are
   clean with these changes committed locally. They remain ahead of their
   GitHub `origin/dev` refs; nothing in this update was pushed or published.
+
+## Update — 2026-12-15 unified command and local deployment verification
+
+- The top-level `vapor` CLI now routes setup, app lifecycle, workspace creation,
+  source cloning, and RustRover operations through the bundled Installer
+  service; native inspection/export/restore operations stay in the CLI where
+  they already have a shared implementation. Linux and Windows launchers route
+  `ide status|repair|sync|run` to the CLI while bare `ide` still opens the IDE.
+- Source discovery now prioritizes the selected root's `sources/` checkout,
+  avoiding the installed app release's decoy Superworkspace marker when
+  commands are started from the root launcher. A successful local Client
+  deployment refreshes the root-local launcher from the promoted app wrapper.
+- Verification: CLI tests (177), product-layout tests (31), Windows CLI
+  cross-check with the managed LLVM-MinGW compiler, and Linux CLI build pass.
+  A local `vapor client deploy local` completed and updated the selected root's
+  existing `0.5.0-pre-alpha-0.1.18` instance. `vapor ide status` resolves the
+  expected root/source and reports current project settings; the root launcher
+  matches the installed wrapper. This is a local deploy only, not a public
+  release.
+- The deploy reused Vapor's workspace-specific target root under the selected
+  HDD root. An initial manual Windows cross-check omitted the managed C
+  compiler from `PATH`; rerunning with the provisioned LLVM-MinGW toolchain
+  passed. The interrupted first deploy was stopped before completion and was
+  then rerun successfully; no target data was deleted.
+- Parent Client, nested Vapor, CLI, and Installer changes are still spread
+  across working-tree edits and locally-ahead commits. They have not yet been
+  reconciled into reviewable commits or pushed. Windows runtime/install
+  behavior and the broader delivery reform remain open.
