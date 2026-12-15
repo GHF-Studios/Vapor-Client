@@ -1054,3 +1054,6 @@ source using the existing HDD target.
 - The follow-up local deployment completed. `vapor ide status` now reports the
   supported `vapor ide sync` hint, and the 15-project IDE configuration remains
   current. Both local-only changes are present in the selected app instance.
+- Final local Vapor checkpoint: `1c1b48a` keeps the Superworkspace type import
+  available on Windows as well as Linux. The Client parent pin is being advanced
+  to this commit; no new rebuild was needed for the import-only adjustment.
