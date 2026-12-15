@@ -108,9 +108,13 @@ Rules:
   permissions and stay out of repositories and portable setup exports.
   Platform SSH access state belongs below `platform/ssh-access/`.
 - Setup may run from a downloaded bootstrap outside the selected root, but
-  installation writes the stable launcher inside `<root>/bin`. Vapor does not
-  add itself to shell profiles, user PATH, registry, XDG, desktop integration,
-  or home-directory locator files.
+  installation writes the stable launcher inside `<root>/bin` and registers
+  that selected root for command discovery. On Linux, Vapor owns marked,
+  reversible shell-profile blocks; on Windows, it owns the selected root's user
+  PATH entry and `VAPOR_ROOT` user variable. These are launch pointers, not
+  Vapor data stores. Updating or relocating the root repoints them; uninstall
+  removes only Vapor-managed entries for that root. Vapor does not create
+  XDG/registry data stores or home-directory root locators.
 - The root-local launcher resolves its root from its own location or an
   explicit `VAPOR_ROOT`, exports that root to child processes, and travels with
   a verified root copy. Steam/depot launchers are separate product-owned
@@ -173,12 +177,30 @@ The shared service owns operation meaning, readiness, parameters, progress,
 results, cancellation, and recovery. GUI and CLI are surfaces over the same
 operations and state; neither implements a parallel workflow universe.
 
+Keep three product lifecycles distinct:
+
+- **Install Vapor:** acquire, update, repair, relocate, or uninstall the Vapor
+  application under the explicitly selected root. Own the root-local launcher
+  and the reversible command-discovery pointer. This does not choose Player or
+  Developer role or provision role-specific tools.
+- **Set up Vapor:** choose or change Player/Developer role and reconcile the
+  tools and readiness required by that role. This does not install or remove
+  the Vapor application itself.
+- **Set up a workspace:** register/open source workspaces and keep project
+  integrations such as RustRover configuration synchronized with the workspace
+  graph. This does not change application installation or setup role.
+
+These operations may be offered together in the UI when useful, but they must
+remain independently callable, inspectable, and reversible.
+
 | Lifecycle/task | Expected behavior |
 | --- | --- |
-| Install / promote to Developer | Choose root; establish managed layout; detect required host prerequisites; provision required Vapor tools; register sources; produce a readiness report |
-| Repair / update | Reconcile the same declared setup and verify/replace owned files without resetting authored source or useful incremental state |
-| Restore | Recreate a declared setup from exportable configuration and source identities; report uncommitted changes and non-transferable secrets/build state explicitly |
-| Uninstall / demote | Preview owned files and effects; remove selected owned scope while preserving authored source unless explicitly included |
+| Install / update / repair Vapor | Use the explicitly selected root, verify or replace app-owned files, maintain the root launcher and reversible command-discovery pointer; preserve setup, sources, and useful incremental state |
+| Uninstall Vapor | Remove app-owned releases, launchers, and command-discovery pointers; preserve role setup, sources, and other selected-root data unless the user chooses the separate erase operation |
+| Set up / repair Player or Developer role | Reconcile only the selected role's declared tools and readiness; do not install or remove the Vapor application |
+| Promote / demote role | Change role through the same setup service and remove only tools owned by the role being removed |
+| Set up / restore workspace | Register or restore source identities and synchronize project-local IDE settings; report uncommitted changes and non-transferable secrets/build state explicitly |
+| Erase selected root | Preview all owned files and external pointers, then erase only after explicit confirmation |
 | Build / test / check / format / package / local deploy | Run local Vapor tasks from registered source using selected root, managed tool identities, fixed profiles, and visible outputs |
 | Git work | Expose local Git concepts with Vapor context and previews; use system Git provider; remote GitHub actions require explicit online operation |
 | RustRover | Maintain project/module configuration from the workspace graph; never rewrite global IDE settings |
@@ -843,11 +865,14 @@ source using the existing HDD target.
 
 ## Update — 2026-12-15 root-local entrypoint checkpoint
 
-- Setup/install/repair and the explicit `ensure-launcher` operation create a
-  stable launcher inside the chosen root (`bin/vapor` or `bin/vapor.cmd`). They
-  no longer write the user's shell profiles or PATH. Vapor root discovery uses explicit
-  `VAPOR_ROOT` or the running executable's marked-root ancestry; the home-root
-  locator is no longer consulted.
+- Install/repair and the explicit `ensure-launcher` operation create a stable
+  launcher inside the chosen root (`bin/vapor` or `bin/vapor.cmd`) and register
+  it for command discovery. Linux uses marked shell-profile blocks; Windows
+  uses the selected root's User PATH and `VAPOR_ROOT`. Setup role changes do
+  not own this registration. Uninstall removes only the selected root's
+  managed entries. Vapor root discovery uses explicit `VAPOR_ROOT` or the
+  running executable's marked-root ancestry; the home-root locator is not
+  consulted.
 - Root relocation is now copy-and-verify only. The root-local launcher travels
   with the copy; relocation no longer writes or repoints an external home file.
   Previously-created `.vapor-root` files are recognized only by explicit
