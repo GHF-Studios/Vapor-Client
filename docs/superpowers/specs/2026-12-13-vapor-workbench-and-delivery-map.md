@@ -328,6 +328,11 @@ cleanup or migration.
   publishes a workflow artifact; it does not deploy the Platform Server. The
   `task-version 1` header remains deferred until the signed bootstrap contains
   its parser.
+- The earlier concern that the published Linux runtime omitted
+  `vapor-steam-provider` is stale: the current stable `0.5.0-pre-alpha-0.1.15`
+  manifest signature verifies, and streaming its 115.9 MB runtime archive shows
+  both `vapor-entrypoint` and `vapor-steam-provider` under the Linux bin path.
+  Archive SHA-256 matches the signed manifest (`ed135a567e6b9c6f4caf98b5891c72417743f7a43fef766d6c61a10fa819c78c`).
 - The Linux Cargo target audit now measures `targets/path-reform` at 44 GiB and
   the managed hashed target at 56 GiB. Both use the same Rust release but have
   distinct Cargo fingerprints; current managed tasks select only the hashed
