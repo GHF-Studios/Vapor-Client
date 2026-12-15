@@ -547,7 +547,7 @@ Several different file families overlap or carry the same identity fields:
 
 | Current file family | Current role | Observed overlap |
 | --- | --- | --- |
-| `App-Source.vapor.toml` | Loo-Cast root identity plus Steam app/depot selection and file allowlists | One file is both source identity and delivery policy. |
+| `App-Source.vapor.toml` → `Steam-Delivery.vapor.toml` | Loo-Cast Steam product/depot selection, file allowlists, and runtime targets | Formerly duplicated Workspace identity; migration now removes that identity and uses top-level `[steam]` / `[runtime]` policy. |
 | `Standalone-App.vapor.toml` | Vapor-Client source identity and standalone release template | Uses the same `[root]` shape as app/depot manifests, but has no depot policy. |
 | `App.vapor.toml` | Installed runtime identity/content manifest | The installer derives it from the standalone template; source and installed forms share `[root]` semantics while having different owners/lifecycles. |
 | `Workspace.vapor.toml` | Cargo/Vapor workspace identity, members, target and task-facing metadata | Repeated at repo and nested-workspace roots; may repeat project identity held by another root marker. |
@@ -570,11 +570,12 @@ The current cross-repository sample confirms the ownership ambiguity:
   `ghf-studios/vapor-client`; its `Vapor-Standalone.toml` describes the
   packaged Vapor product as `ghf-studios/vapor`, and repeats that same ID in
   both `[vapor]` and `[ecosystem]`.
-- Loo-Cast's `App-Source.vapor.toml` and `Workspace.vapor.toml` both repeat its
-  root name, organization, version, and repository. The former also owns Steam
-  app/depot inclusion policy; the latter owns workspace members, toolchain, and
-  run profiles. Those are different lifecycles attached to duplicated root
-  identity.
+- Loo-Cast formerly repeated its root name, organization, version, and
+  repository in both `App-Source.vapor.toml` and `Workspace.vapor.toml`.
+  The migration removes the former identity and renames it
+  `Steam-Delivery.vapor.toml`, which now owns only Steam app/depot policy and
+  target matrix. `Workspace.vapor.toml` remains the repository/workspace
+  identity and owns membership, toolchain, and run profiles.
 - Platform Server keeps deployment/service inventory in
   `Vapor-Platform-Server.vapor.toml` and build/workspace metadata in a separate
   `Workspace.vapor.toml`; that split is a useful distinction, but the naming
@@ -616,15 +617,21 @@ reform, so the following is the chosen migration contract:
 The first enacted reference rule is that `Vapor-Standalone.toml` declares the
 Vapor product ID once and uses `[ecosystem].reference` for the registry
 ecosystem it bootstraps. The ambiguous duplicate `[ecosystem].id` field is
-removed. This is a concrete parser and fixture pattern for later lifecycle
-references, not the final filename taxonomy.
+removed.
+
+The first source/delivery filename split is now implemented: Loo-Cast identity
+comes only from `Workspace.vapor.toml`; `Steam-Delivery.vapor.toml` is a
+strict policy-only file with top-level `[steam]` and `[runtime]`. The source
+parser no longer recognizes `App-Source.vapor.toml` as identity, and there is
+no filename alias. The old nested `[root.steam]` shape is rejected. This
+removes one concrete duplicate identity and makes discovery independent of
+Steam policy.
 
 The broader migration replaces overloaded filenames/sections and repeated
-fields with the contract above. Exact canonical role filenames and TOML keys
-must be settled against every current consumer and fixture before renaming.
-This map is the architectural authority for that plan; the old
-`manifest-schema.md` describes the implemented baseline and must not be read as
-the target contract.
+fields with the contract above. Remaining role filenames and TOML keys still
+need review against every consumer and fixture. This map is the architectural
+authority for that plan; `manifest-schema.md` describes the implemented
+baseline and must not be read as the target contract.
 
 ### Root-path authority progress — 2026-12-14
 

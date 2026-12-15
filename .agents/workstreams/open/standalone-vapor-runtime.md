@@ -1,5 +1,33 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Source identity / Steam delivery split — 2026-12-15
+
+- Removed App-Source.vapor.toml as a source identity role. Vapor Client source
+  remains Standalone-App.vapor.toml; ordinary Loo-Cast source identity comes
+  from Workspace.vapor.toml.
+- Renamed Loo-Cast's App-Source.vapor.toml to Steam-Delivery.vapor.toml.
+  Delivery policy uses top-level [steam], [steam.depots.*], and [runtime],
+  requires schema = 1 and product = "packagepack", and no longer duplicates
+  repository identity. The old nested [root.steam] shape is rejected; no
+  filename alias was added.
+- Updated source discovery/parser, Steam staging diagnostics, current CLI and
+  Vapor docs, plus the architecture map. Historical design checkpoints remain
+  historical.
+- TDD evidence: source-marker regression failed against App-Source, then passed
+  after removal. All 95 vapor_client_provider library tests pass. A first local
+  CLI smoke test found that strict parsing also needed to accept schema = 1;
+  after correcting it, the deployed CLI reports Loo-Cast workspace and Steam
+  distribution ready with no diagnostics.
+- The Client was rebuilt incrementally and locally deployed to the existing
+  0.1.12 install. Tests reused the existing Linux debug target
+  targets/linux/fe96664249db5832db6aa9cb994e7019c29bb489d3ab28a2cef37179defcdff5.
+  No new build target/profile or data move.
+- This slice remains local and uncommitted. Next: finish review, commit the
+  nested provider/CLI and Loo-Cast changes, update the parent gitlinks and
+  checkpoint, then push and run the paired release workflow if the repository
+  gates accept the complete source state.
+
+
 ## Current checkpoint — Root-path authority and manifest ownership — 2026-12-15
 
 - Centralized selected-root paths for SteamCMD, Zig, LLVM-MinGW, cross-tool
