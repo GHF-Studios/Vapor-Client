@@ -1,5 +1,4 @@
-static SOURCE_CLONE_SEQUENCE: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);
+static SOURCE_CLONE_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub(crate) fn sources_directory(super_root: &Path) -> PathBuf {
     super_root.join(SOURCES_DIR)
@@ -34,24 +33,27 @@ fn validate_commit_revision(revision: &str) -> Result<(), String> {
     }
 }
 
-fn require_success(status: std::process::ExitStatus, operation: &str, source: &str) -> Result<(), String> {
+fn require_success(
+    status: std::process::ExitStatus,
+    operation: &str,
+    source: &str,
+) -> Result<(), String> {
     if status.success() {
         Ok(())
     } else {
-        Err(format!("Vapor Git provider {operation} for {source} failed with {status}"))
+        Err(format!(
+            "Vapor Git provider {operation} for {source} failed with {status}"
+        ))
     }
 }
 
-fn vapor_git_command<I, S>(vapor_home: &Path, args: I) -> Result<Command, String>
+fn vapor_git_command<I, S>(app_root: &Path, args: I) -> Result<Command, String>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<std::ffi::OsStr>,
 {
     let target = host_runtime_target()?;
-    let command = vapor_home
-        .join("bin")
-        .join(target)
-        .join(executable("vapor"));
+    let command = app_root.join("bin").join(target).join(executable("vapor"));
     if !command.is_file() {
         return Err(format!(
             "installed Vapor CLI is missing: {}",
@@ -63,25 +65,28 @@ where
     Ok(process)
 }
 
-fn run_git(vapor_home: &Path, root: &Path, args: &[&str]) -> Result<(), String> {
+fn run_git(app_root: &Path, root: &Path, args: &[&str]) -> Result<(), String> {
     let mut command_args = vec![
         std::ffi::OsString::from("-C"),
         git_worktree_path(root).into_os_string(),
     ];
     command_args.extend(args.iter().map(|arg| std::ffi::OsString::from(*arg)));
-    let status = vapor_git_command(vapor_home, &command_args)?
+    let status = vapor_git_command(app_root, &command_args)?
         .status()
         .map_err(|error| format!("Vapor Git provider could not start: {error}"))?;
     if status.success() {
         Ok(())
     } else {
-        Err(format!("Vapor Git provider {:?} failed with {status}", args))
+        Err(format!(
+            "Vapor Git provider {:?} failed with {status}",
+            args
+        ))
     }
 }
 
-fn checkout_revision(vapor_home: &Path, root: &Path, revision: &str) -> Result<(), String> {
+fn checkout_revision(app_root: &Path, root: &Path, revision: &str) -> Result<(), String> {
     let status = vapor_git_command(
-        vapor_home,
+        app_root,
         [
             std::ffi::OsString::from("-C"),
             git_worktree_path(root).into_os_string(),
@@ -90,14 +95,14 @@ fn checkout_revision(vapor_home: &Path, root: &Path, revision: &str) -> Result<(
             revision.into(),
         ],
     )?
-        .status()
-        .map_err(|error| format!("Vapor Git provider could not start: {error}"))?;
+    .status()
+    .map_err(|error| format!("Vapor Git provider could not start: {error}"))?;
     require_success(status, "checkout", revision)
 }
 
-fn fetch_revision(vapor_home: &Path, root: &Path, revision: &str) -> Result<(), String> {
+fn fetch_revision(app_root: &Path, root: &Path, revision: &str) -> Result<(), String> {
     let status = vapor_git_command(
-        vapor_home,
+        app_root,
         [
             std::ffi::OsString::from("-C"),
             git_worktree_path(root).into_os_string(),
@@ -108,8 +113,8 @@ fn fetch_revision(vapor_home: &Path, root: &Path, revision: &str) -> Result<(), 
             revision.into(),
         ],
     )?
-        .status()
-        .map_err(|error| format!("Vapor Git provider could not start: {error}"))?;
+    .status()
+    .map_err(|error| format!("Vapor Git provider could not start: {error}"))?;
     require_success(status, "fetch", revision)
 }
 
@@ -124,7 +129,7 @@ impl Drop for RemoveDirectoryOnDrop {
 }
 
 fn clone_source(
-    vapor_home: &Path,
+    app_root: &Path,
     sources_root: &Path,
     source: SourcePreset,
     revision: Option<&str>,
@@ -160,18 +165,23 @@ fn clone_source(
         source.remote.into(),
         git_worktree_path(&stage).into_os_string(),
     ]);
-    let status = vapor_git_command(vapor_home, &clone_args)?
+    let status = vapor_git_command(app_root, &clone_args)?
         .status()
         .map_err(|error| format!("failed to run Vapor Git provider for source clone: {error}"))?;
     require_success(status, "clone", source.name)?;
 
     if let Some(revision) = revision {
-        fetch_revision(vapor_home, &stage, revision)
-            .map_err(|error| format!("could not fetch pinned source revision {revision}: {error}"))?;
-        checkout_revision(vapor_home, &stage, revision)
+        fetch_revision(app_root, &stage, revision).map_err(|error| {
+            format!("could not fetch pinned source revision {revision}: {error}")
+        })?;
+        checkout_revision(app_root, &stage, revision)
             .map_err(|error| format!("could not select source revision {revision}: {error}"))?;
-        run_git(vapor_home, &stage, &["submodule", "update", "--init", "--recursive"])
-            .map_err(|error| format!("could not initialize pinned source submodules: {error}"))?;
+        run_git(
+            app_root,
+            &stage,
+            &["submodule", "update", "--init", "--recursive"],
+        )
+        .map_err(|error| format!("could not initialize pinned source submodules: {error}"))?;
     }
 
     fs::rename(&stage, &target).map_err(io("commit source checkout", &target))?;
@@ -185,10 +195,17 @@ fn reserve_clone_stage(sources_root: &Path, name: &str) -> Result<PathBuf, Strin
         match fs::create_dir(&stage) {
             Ok(()) => return Ok(stage),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(format!("could not reserve temporary source checkout {}: {error}", stage.display())),
+            Err(error) => {
+                return Err(format!(
+                    "could not reserve temporary source checkout {}: {error}",
+                    stage.display()
+                ));
+            }
         }
     }
-    Err(format!("could not reserve a unique temporary checkout for {name}"))
+    Err(format!(
+        "could not reserve a unique temporary checkout for {name}"
+    ))
 }
 
 fn git_worktree_path(path: &Path) -> PathBuf {
@@ -214,7 +231,7 @@ fn git_worktree_path(path: &Path) -> PathBuf {
 
 fn record_source_clone(
     super_root: &Path,
-    vapor_home: &Path,
+    app_root: &Path,
     source: SourcePreset,
 ) -> Result<(), String> {
     let manifest = super_root.join(SUPER_MANIFEST);
@@ -227,7 +244,7 @@ fn record_source_clone(
         &manifest,
         &superworkspace_manifest(
             &superworkspace_name(super_root),
-            vapor_home,
+            app_root,
             &mounted
                 .iter()
                 .map(|name| source_preset(name))
@@ -270,8 +287,8 @@ fn superworkspace_name(root: &Path) -> String {
         .unwrap_or_else(|| "vapor-superworkspace".to_owned())
 }
 
-fn superworkspace_manifest(name: &str, vapor_home: &Path, mounted: &[SourcePreset]) -> String {
-    let release = vapor_home
+fn superworkspace_manifest(name: &str, app_root: &Path, mounted: &[SourcePreset]) -> String {
+    let release = app_root
         .file_name()
         .map(|name| name.to_string_lossy())
         .filter(|name| !name.trim().is_empty())
@@ -284,8 +301,8 @@ fn superworkspace_manifest(name: &str, vapor_home: &Path, mounted: &[SourcePrese
     source.push_str("sources-directory = \"sources\"\n");
     source.push_str("tools = \"tools\"\n\n");
     source.push_str("[app-root]\n");
-    source.push_str("name = \"Vapor Home\"\n");
-    source.push_str(&format!("env-var = \"{}\"\n", VAPOR_HOME_ENV));
+    source.push_str("name = \"Vapor app release\"\n");
+    source.push_str(&format!("env-var = \"{}\"\n", VAPOR_INSTALL_ROOT_ENV));
     source.push_str(&format!("path = \"{active_app}\"\n\n"));
     source.push_str("[tooling]\n");
     source.push_str(&format!(
@@ -317,7 +334,7 @@ fn toml_escape(value: &str) -> String {
 
 #[cfg(test)]
 mod root_layout_tests {
-    use super::{source_checkout_path, sources_directory, superworkspace_manifest, SourcePreset};
+    use super::{SourcePreset, source_checkout_path, sources_directory, superworkspace_manifest};
     use std::path::Path;
 
     #[test]
@@ -358,9 +375,18 @@ mod root_layout_tests {
             .next()
             .expect("generated manifest declares its checkout");
         let manifest_resolved_path = selected_root.join(declared_checkout);
-        assert_eq!(manifest_resolved_path, selected_root.join("sources/Vapor-Client"));
-        assert_eq!(source_checkout_path(selected_root, "Vapor-Client"), manifest_resolved_path);
+        assert_eq!(
+            manifest_resolved_path,
+            selected_root.join("sources/Vapor-Client")
+        );
+        assert_eq!(
+            source_checkout_path(selected_root, "Vapor-Client"),
+            manifest_resolved_path
+        );
         assert_eq!(declared_sources, "sources");
-        assert_eq!(sources_directory(selected_root), selected_root.join("sources"));
+        assert_eq!(
+            sources_directory(selected_root),
+            selected_root.join("sources")
+        );
     }
 }

@@ -1,5 +1,317 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+# Current checkpoint — Source/product identity split — 2026-12-15
+
+- Client now declares source identity in `Source.vapor.toml` and shipped Vapor
+  product identity in `Product.vapor.toml`. The provider parser has distinct
+  typed `Source` and `Product` roles; only source identity is a source-root
+  marker. Ordinary `Workspace.vapor.toml` discovery remains supported.
+- Client source discovery and Core's first-party Client lookup now use the
+  source role. `Standalone-App.vapor.toml` remains only as the current package
+  template until the next migration task replaces package receipt generation.
+- Verification on the existing HDD debug target: all 100 provider library
+  tests and all 350 Core library tests pass. Scoped `rustfmt --check` and
+  `git diff --check` pass. The tests reused the existing target; no new target
+  or profile was created. Existing dead-code/unused-variable warnings remain.
+- Task 1 of the manifest-role plan is complete locally. Task 2 will replace
+  the old package template with explicit release policy and an installed
+  `Vapor-Instance.vapor.toml` receipt before removing the old file.
+
+# Current checkpoint — Root-local release context pushed — 2026-12-15
+
+- Root-local launch context changes are now committed and pushed, not pending:
+  Vapor `544cb1a`, Vapor-CLI `7b4d1de`, Vapor-Installer `b86ef7b`, and Client
+  parent `5c9fc25` are each at `origin/dev`. The Client plus all recursive
+  submodules report clean working trees.
+- The selected-root launcher at `/mnt/storage_alpha/Vapor/bin/vapor` can list
+  the Client's four repository tasks with `VAPOR_ROOT` and
+  `VAPOR_INSTALL_ROOT` unset. Its normal log write succeeds when the HDD is
+  accessible outside Codex's default read-only mount sandbox.
+- Local SDK checks and 96 release-contract tests passed before these commits;
+  the Client was locally rebuilt and deployed to the existing `.1.12` App
+  Instance. Existing targets and the explicit root remain in use; the HDD has
+  about 816 GiB free.
+- Hosted evidence is older: Actions run #140 succeeded on Client `main` at
+  `2e560a7`, before the root-local context commits. The stable-release workflow
+  is `workflow_dispatch`-only, so the new `dev` push did not start a run. No
+  current paired hosted gate or public release validates this checkpoint.
+- Next: continue the shared selected-root/setup lifecycle work, then run the
+  appropriate hosted Linux/Windows gates against the exact candidate before
+  publishing. Windows-native runtime behavior remains unverified.
+
+# Current checkpoint — Root-local release context — 2026-12-15
+
+- Shared setup/development tools now distinguish `VAPOR_ROOT` (the selected,
+  relocatable root) from `VAPOR_INSTALL_ROOT` (one active app release beneath
+  that root). The active release resolver no longer falls back to a home path,
+  current directory, home locator file, or `setx`; it verifies the release is
+  physically inside the selected root's marked `apps/vapor/releases/` tree.
+- Linux and Windows root-local launchers pass both path contexts separately;
+  generated Superworkspace metadata and current tools documentation use the
+  same names. Installer lifecycle hooks no longer create/remove a second
+  machine locator.
+- Verification: five selected-root runtime contract tests, 20 candidate-
+  publication contract tests, all five repository SDK checks on existing debug
+  targets, Rust formatting/parser checks, Linux launcher shell syntax, Windows
+  CRLF preservation, and `git diff --check` pass. The first SDK run exposed three
+  shared-tool compile errors; stale resolver calls and a duplicate parameter
+  were fixed, then the full five-workspace task passed.
+- The Client was rebuilt and locally deployed through `vapor client deploy
+  local` into the existing `0.5.0-pre-alpha-0.1.12` App Instance. Installed the
+  root-local launcher at `/mnt/storage_alpha/Vapor/bin/vapor`; it resolved the
+  release and listed Client tasks with both Vapor path variables unset and an
+  unrelated temporary `HOME`. No additional Cargo profile/target was created;
+  the HDD has about 816 GiB free.
+- Removed the obsolete `~/.local/bin/vapor`, `~/.vapor-root`, the unused
+  `<root>/data/state/home.path`, and only the marked Vapor PATH blocks from
+  `.profile`, `.bashrc`, and `.bash_profile`. The root-local launcher still
+  passes after cleanup. Existing app releases, Cargo targets, sources, and user
+  data were not moved or deleted.
+- Local submodule commits: Vapor `544cb1a`, Vapor-CLI `7b4d1de`, and
+  Vapor-Installer `b86ef7b`. The parent Client changes remain to be committed.
+- Next: consolidate and review the accumulated changes, then use the paired
+  native Linux/Windows release gates. Windows runtime behavior remains untested;
+  no public release was published.
+
+## Current checkpoint — Source identity / Steam delivery split — 2026-12-15
+
+- Removed App-Source.vapor.toml as a source identity role. Vapor Client source
+  remains Standalone-App.vapor.toml; ordinary Loo-Cast source identity comes
+  from Workspace.vapor.toml.
+- Renamed Loo-Cast's App-Source.vapor.toml to Steam-Delivery.vapor.toml.
+  Delivery policy uses top-level [steam], [steam.depots.*], and [runtime],
+  requires schema = 1 and product = "packagepack", and no longer duplicates
+  repository identity. The old nested [root.steam] shape is rejected; no
+  filename alias was added.
+- Updated source discovery/parser, Steam staging diagnostics, current CLI and
+  Vapor docs, plus the architecture map. Historical design checkpoints remain
+  historical.
+- TDD evidence: source-marker regression failed against App-Source, then passed
+  after removal. All 95 vapor_client_provider library tests pass. A first local
+  CLI smoke test found that strict parsing also needed to accept schema = 1;
+  after correcting it, the deployed CLI reports Loo-Cast workspace and Steam
+  distribution ready with no diagnostics.
+- Platform Server's task recipe was briefly given `task-version 1`; CI run
+  #362 showed the signed stable Vapor 0.1.15 bootstrap does not parse the new
+  header yet. Windows recovery and all 232 Linux helper tests passed, then the
+  Linux task step failed at parsing. Commit `0375bec` removes the header for
+  now; run #363 is validating the correction. Re-enable task-file versioning
+  after publishing a bootstrap with the task parser.
+- The Client was rebuilt incrementally and locally deployed to the existing
+  0.1.12 install. Tests reused the existing Linux debug target
+  targets/linux/fe96664249db5832db6aa9cb994e7019c29bb489d3ab28a2cef37179defcdff5.
+  No new build target/profile or data move.
+- The provider/CLI/Loo-Cast slice was pushed: Vapor `4e131a4`, Vapor-CLI
+  `a69a6a9`, Loo-Cast `cd3f03e`, and Client parent `b07eda5`.
+- Follow-up review found RustRover still classified the retired
+  `App-Source.vapor.toml` as an app-source document. It now classifies
+  `Steam-Delivery.vapor.toml` as its own IDE domain and leaves the retired
+  filename generic. The workbench map now marks the source identity mismatch
+  as resolved rather than current.
+- TDD: the new IDE-domain regression failed before the classifier change and
+  passed afterward. All 122 `vapor_ide_ui` library tests pass; scoped fmt
+  check passes. This reused the existing Linux debug target. The test build
+  surfaced pre-existing dead-code warnings in Steam uninstall helpers and one
+  unused Steam provider parameter; these are a separate cleanup candidate.
+
+
+## Current checkpoint — Root-path authority and manifest ownership — 2026-12-15
+
+- Centralized selected-root paths for SteamCMD, Zig, LLVM-MinGW, cross-tool
+  wrappers, Steam state, staging, installed Vapor scripts, content, and output.
+  Core/Client linker providers, SteamCMD discovery and environment reporting,
+  CLI readiness/candidate output, content storage, and Installer staging now
+  use `VaporRootLayout`. Source-controlled scripts remain repository-relative.
+- Commits: Vapor `025c242`, `d61e9fd`, formatting-only `0fb1ff5`, and `0734bb1`
+  for development-session paths; Vapor-CLI `76950e5`, Vapor-Installer
+  `2adc99d`, Client parent `701bea0` (newer parent checkpoint pending). These
+  are local, unpushed changes.
+- Verification on the existing HDD target: root-layout regression passed;
+  Core's nine cross-toolchain tests passed; `cargo check` passed for Core,
+  Client Provider, SDK, CLI, and Installer. Development-session paths now use
+  `VaporRootLayout`. The full shared Vapor workspace format check passes after
+  a formatting-only import reorder in Core's `uninstall.rs`; changed Rust files
+  also pass scoped rustfmt.
+- `vapor client deploy local` then built and locally deployed the current Client
+  source into `/mnt/storage_alpha/Vapor/apps/vapor/releases/0.5.0-pre-alpha-0.1.12`.
+  The deployed CLI's `source list` smoke check succeeded and showed the Client,
+  shared Vapor, Loo-Cast, and Platform Server source roots. This was a local
+  deployment only; no release was published.
+- Manifest taxonomy was open because the user found the current
+  `App.vapor.toml`, `App-Source.vapor.toml`, and related `*.vapor.toml` files
+  confusing, conflated, and redundant. The target contract is now recorded in
+  the architecture map: declare each entity identity once; lifecycle documents
+  reference their source, workspace, product, or service; model non-one-to-one
+  relationships directly; preserve typed content and registry identities; and
+  remove old aliases during migration. The existing manifest-schema document
+  now labels itself as implementation baseline, not target design. No parser or
+  manifest filename was renamed this turn. First concrete reference migration:
+  `Vapor-Standalone.toml` keeps one Vapor product ID and now uses
+  `[ecosystem].reference` for the registry ecosystem; the parser rejects the
+  ambiguous former `[ecosystem].id`. A full Vapor workspace test was observed
+  red against the new fixture and green after the parser/manifest update using
+  the existing HDD debug target; no new target/profile was created. Exact
+  canonical filenames and the remaining references still need to be selected
+  from the complete consumer/fixture map.
+- Managed Cargo application PATH now derives tool paths from
+  `VaporRootLayout` instead of duplicating relative joins. Updated its path
+  regression fixtures to model toolchain and inherited tool entries under the
+  same selected Vapor root. The full Vapor SDK workspace test passed through a
+  temporary Vapor task using the existing Linux debug target
+  `targets/linux/fe96664249db5832db6aa9cb994e7019c29bb489d3ab28a2cef37179defcdff5`;
+  its initial test-profile compile took 2m26s, and reruns reused the target.
+  Scoped pinned-rustfmt and diff checks pass. The temporary task recipe was
+  removed. No release or data move occurred.
+- Continued selected-root centralization in shared Vapor: `VaporRootLayout`
+  now owns the build-snapshot candidate base; snapshot candidate resolution,
+  managed-tool installation roots, and source-migration staging use its
+  accessors instead of repeating `cache/...`, `tools/...`, and `tmp` joins.
+  The full Vapor SDK workspace test passed after the new layout assertions
+  first failed on the missing accessors. Scoped rustfmt and `git diff --check`
+  pass. Verification reused the existing Linux debug target
+  `targets/linux/fe96664249db5832db6aa9cb994e7019c29bb489d3ab28a2cef37179defcdff5`;
+  no target/profile was added. The HDD currently reports 821 GiB free.
+- The tested Client workspace was then locally deployed into the existing
+  `0.5.0-pre-alpha-0.1.12` App Instance. `vapor installation` resolves that
+  instance, and `vapor task list --workspace .../Vapor-Client` lists all four
+  release tasks. No public version was created and no hosted workflow started.
+- Windows self-deploy handoff state now derives from the selected root: its
+  PowerShell coordinator is staged in `tmp/deployment-handoff/`, and its log is
+  stored in root-level `logs/`, rather than beneath a versioned App Instance.
+  The deployment authority now carries the selected Vapor root explicitly.
+  A regression first failed because the path helper was absent; the full Vapor
+  SDK workspace test then passed through the existing debug target. The build
+  was locally deployed again into `0.1.12`, and installed-root/task-list smoke
+  checks passed. This Linux run does not execute the Windows PowerShell path;
+  paired native Windows validation remains required. HDD free space is 819
+  GiB; no new target/profile was created.
+- User clarified the selected HDD is mounted read/write. Codex’s normal
+  workspace-write scope excluded the mount, but an elevated access request was
+  approved and a create/delete probe succeeded; no mount or host permission
+  changes were made.
+- Next: settle canonical role filenames and TOML reference keys against every
+  parser, release task, discovery path, packaging rule, docs index, and fixture;
+  then migrate all first-party manifests and consumers together without a
+  compatibility alias layer.
+
+## Current checkpoint — Stable candidate version collision preflight — 2026-12-14
+
+- The live downloads page reports stable Linux and Windows at
+  `0.5.0-pre-alpha-0.1.15`. Run #140's verified candidate was also `.1.15`
+  (source `d5cf83d`), but carried different bytes; run #141 therefore correctly
+  stopped at the server's immutable-release guard. No release was published.
+- Candidate validation now computes the next version from both signed stable
+  feeds and rejects a stale or skipped version before artifact upload, signing,
+  or either native installation gate. Its verification scratch files stay in
+  the job's explicit `$RUNNER_TEMP/Vapor/tmp`. The publisher's immutable check
+  remains the final race-safe guard.
+- Added version-selection and collision regressions, plus workflow-order
+  coverage. All 85 `release/test_*.py` tests pass; Python syntax and diff checks
+  pass. Two stale recipe assertions were updated to include the already-required
+  `task-version 1` header.
+- This change is local on Client `dev`; the branch still has its prior seven
+  unpushed commits. It has not been merged to `main`, run through hosted gates,
+  or used to publish anything.
+
+## Current checkpoint — Selected-root relocation cancellation — 2026-12-14
+
+- Root relocation now checks cancellation before scanning, during directory
+  traversal, between every content-hash chunk, during copy, and through staged
+  verification. A cancellation removes only its staging directory; it cannot
+  activate a partial destination or repoint the external launcher locator.
+- Added regressions for cancellation before staging and between hash chunks.
+  The hash regression was observed failing with chunk polling removed, then
+  passed with polling restored.
+- Verification on the existing HDD Cargo target: Vapor Core 347/347 tests;
+  Installer CLI 36/36; Installer GUI 9/9. Windows cross-target test checks for
+  Core and Installer/GUI pass. This is compile-time validation, not native
+  Windows runtime proof. The new relocation module passes scoped rustfmt and
+  `git diff --check`.
+- Commits: Vapor `777e193`, Vapor-Installer `e38b6ca`, and Client integration
+  `fd1c64e`. The Client pins both committed submodule revisions and its working
+  tree is clean; these commits are local and are not pushed yet.
+- Vapor's source-authoritative Linux local deployment completed into the
+  existing `0.5.0-pre-alpha-0.1.12` App Instance. The installed Installer CLI
+  help exposes `app relocate-root`; the Installer GUI binary was also replaced
+  by the deployment. This is local testing only, not a signed publication.
+- No root was migrated and no data was moved. No extra Cargo target or profile
+  was created. Build axes remain `debug`/`release` and Linux/Windows; the
+  legacy `path-reform` directory was not selected or touched. Existing Linux
+  root and Cargo target remain selected.
+- Next: push through the user's browser-based GitHub workflow, run the paired
+  Linux/Windows gates, and get native Windows runtime evidence before deciding
+  whether to publish a testable release. Keep the broader Workbench and
+  Delivery Reform active.
+
+## Current checkpoint — GUI and CLI share repository-task execution — 2026-12-14
+
+- Verified the task flow in current source: both GUI and CLI list recipes through
+  `vapor_client_application::list_workspace_tasks` and dispatch the same
+  `WorkspaceAction::RunTask` through the local Vapor Client service. The
+  service parses the recipe, previews it or calls the shared cancellable
+  `run_workspace_task_with_context` executor, and owns operation progress and
+  history. GUI cancellation and operation snapshots use that same service
+  state; CLI waits for the operation result and renders it in the console.
+- Therefore the earlier note below saying GUI task files were only directly
+  runnable through CLI is stale and superseded. No duplicate GUI task engine or
+  new UI is needed for this capability. Any later UI work should improve task
+  discovery/presentation while continuing to dispatch through the shared
+  service operation.
+- No code change or new build was needed for this audit.
+
+## Current checkpoint — Cargo root dimensions — 2026-12-14
+
+- Reconciled the target map with the actual managed path: one Cargo root per
+  build host and workspace, while Cargo owns profile and explicit runtime
+  target-triple directories beneath it. Added a regression assertion that a
+  cross-target build reuses the same Vapor workspace root; no target or profile
+  directory was created or moved.
+- Updated `VaporRootLayout` map wording and the shared Cargo path comments to
+  say the two selection axes directly: Cargo profile (`debug`/`release`) and
+  runtime target (Linux/Windows). The legacy `targets/path-reform` cache remains
+  untouched and is not a build dimension.
+- Verification: the focused Cargo-root test and `cargo fmt --check` pass using
+  the existing HDD target. No build, deploy, publish, or filesystem migration
+  occurred.
+- Next: commit this correction locally, then continue reconciling the selected
+  root's setup and delivery operations. The workstream remains active.
+
+## Current checkpoint — Candidate publish collision — 2026-12-14
+
+- Browser review of Client run #140 (`49351750735`) confirms exact draft
+  candidate validation succeeded, including native Linux and Windows signed
+  candidate lifecycle gates. Run #141 (`49352563939`) was a publish-only
+  dispatch; those gates were intentionally skipped because publication reused
+  the validated artifact.
+- #141 stopped at the server's immutable-release check:
+  `existing immutable release differs from the signed candidate`. No new
+  release was published. Do not overwrite that version. The next publication
+  needs an unused version, and the workflow should detect a version collision
+  before handing the bundle to the remote publisher.
+- Candidate publish remains distinct from task-schema work below. Current local
+  commits are not pushed; use the browser-preferred GitHub path.
+
+## Current checkpoint — Versioned repository task recipes — 2026-12-14
+
+- Repository task recipes now require `task-version 1` as their first
+  non-comment line. Vapor stores the version in the parsed task and includes it
+  in the preview; missing, unsupported, duplicate, or misplaced declarations
+  fail validation. Client and Platform Server recipes and CLI documentation
+  were updated.
+- Local commits: Vapor `fbe6dd9`, Vapor-CLI `836be7f`, and Platform Server
+  `dcb3af1`. Formatting and all 10 task parser/catalog tests pass using the
+  existing Linux Cargo target at
+  `/mnt/storage_alpha/Vapor/targets/linux/b1cab842520c8ccf708123990f5adce15464e7dbe9360fc2dce95aaac91531b8`.
+  No new Cargo profile or target was created.
+- Build axes remain Cargo profile `debug`/`release` and runtime target
+  Linux/Windows. The legacy `targets/path-reform` directory is only a target
+  cache location; it is not a profile or selected build target, and it was not
+  modified.
+- Next: commit the Client task recipes, submodule pointers, and this checkpoint;
+  then refresh the paired candidate's hosted status through the browser before
+  deciding whether its release gate can proceed. The larger root, setup,
+  workbench, GUI, and delivery reform remains active.
+
 ## Current checkpoint — Candidate draft identity — 2026-12-14
 
 - The local paired candidate from Client commit `69db125` is still blocked before
@@ -4496,3 +4808,51 @@ Core-owned portable restore follow-up on 2026-12-06:
   post-publication and expiry tasks remain as cleanup for already-created
   temporary bootstrap releases/tags. Hosted Windows execution remains the
   integration gate.
+
+
+### Build-axis clarification — 2026-12-14
+
+- Build selection has only the `debug`/`release` Cargo profile and Linux/Windows
+  runtime target axes. `targets/path-reform` is a legacy manual target-directory
+  cache name, not a build profile or target; current managed tasks do not select
+  it. Its existing files remain untouched while the cache ownership decision is
+  made. No extra profile, target, or cache was created.
+- The `.1.16` paired candidate was packaged from existing staged outputs without
+  a Cargo rebuild. Hosted validation and publication still require the exact
+  candidate assets to be attached to its draft release; browser controls in this
+  session do not expose local-file attachment selection.
+
+
+### Root-local entrypoints and self-contained relocation — 2026-12-15
+
+- Installer install/repair/root selection now writes the stable launcher inside
+  the selected root at `bin/vapor` (Linux) or `bin/vapor.cmd` (Windows). Setup
+  no longer edits shell profiles or user PATH and no longer writes a home root
+  pointer. Process root discovery uses `VAPOR_ROOT` or executable ancestry.
+- Root relocation now copies and verifies the whole root only. A launcher under
+  the copied root discovers that root from its own location; it does not
+  repoint a global locator. Historical `.vapor-root` handling remains only in
+  confirmed erase cleanup for previously-created files.
+- Renamed the obsolete `select-root` operation to `ensure-launcher` across the
+  Installer CLI, UI, tests, and current documentation. It validates one
+  explicit root and writes only `<root>/bin/vapor[.cmd]`; it no longer implies
+  a machine-wide active-root setting. Updated the architecture map to prohibit
+  global PATH/profile/registry/XDG and home-locator integration.
+- Added a Windows launcher regression that rejects duplicate root-marker
+  labels. It caught an accidentally duplicated batch label during removal of
+  the old `.vapor-root` fallback; the duplicate was removed and CRLF preserved.
+- Verification on the existing HDD debug target: product layout 31/31, Core
+  root relocation 10/10, Installer 34/34. `cargo check -p vapor_installer_ui`
+  passes. Scoped rustfmt, Linux `bash -n`, and whitespace checks pass. Existing
+  dead-code warnings are in Steam uninstall cleanup. No release/profile/target
+  directory was created, no data/root moved, and no deployment or publication
+  occurred.
+- A disposable `/tmp` root-local launcher smoke passed: copied `bin/vapor`
+  found the marked root, launched its active app, and passed both `VAPOR_ROOT`
+  and `TMPDIR` from the copied root to the child process. The fixture was
+  removed afterward.
+- Remaining: fresh-root and moved-root runtime checks, native Windows setup
+  validation, and a Loo-Cast-owned Steam launch root handoff. Current depot
+  scripts still read the old locator, but new setup does not create it; absent
+  that file the existing bundled chooser is used. Do not restore global Vapor
+  state to solve this integration.

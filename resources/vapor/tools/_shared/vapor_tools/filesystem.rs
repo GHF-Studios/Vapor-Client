@@ -1,5 +1,5 @@
-fn reset_dir(vapor_home: &Path, path: &Path) -> Result<(), String> {
-    ensure_contained(vapor_home, path)?;
+fn reset_dir(app_root: &Path, path: &Path) -> Result<(), String> {
+    ensure_contained(app_root, path)?;
     reset_plain_dir(path)
 }
 
@@ -104,17 +104,17 @@ fn executable(name: &str) -> String {
     format!("{name}{}", env::consts::EXE_SUFFIX)
 }
 
-fn app_control_runner(vapor_home: &Path) -> PathBuf {
+fn app_control_runner(app_root: &Path) -> PathBuf {
     let host_target = host_runtime_target().unwrap_or("x86_64-unknown-linux-gnu");
-    vapor_home
+    app_root
         .join("bin")
         .join(host_target)
         .join(executable("vapor-installer"))
 }
 
-fn app_control_cli(vapor_home: &Path) -> Result<PathBuf, String> {
+fn app_control_cli(app_root: &Path) -> Result<PathBuf, String> {
     let host_target = host_runtime_target()?;
-    Ok(vapor_home
+    Ok(app_root
         .join("bin")
         .join(host_target)
         .join(executable("vapor")))
@@ -214,7 +214,10 @@ fn normalize_windows_namespace(path: &Path) -> Option<PathBuf> {
     }
     match ordinary.components().next() {
         Some(std::path::Component::Prefix(prefix))
-            if matches!(prefix.kind(), std::path::Prefix::Disk(_) | std::path::Prefix::UNC(_, _)) =>
+            if matches!(
+                prefix.kind(),
+                std::path::Prefix::Disk(_) | std::path::Prefix::UNC(_, _)
+            ) =>
         {
             Some(ordinary)
         }
@@ -249,11 +252,17 @@ fn canonicalize_allow_missing(path: &Path) -> Result<PathBuf, String> {
                     ));
                 }
                 let component = ancestor.file_name().ok_or_else(|| {
-                    format!("cannot find an existing parent for '{}': {error}", path.display())
+                    format!(
+                        "cannot find an existing parent for '{}': {error}",
+                        path.display()
+                    )
                 })?;
                 missing.push(component.to_os_string());
                 ancestor = ancestor.parent().ok_or_else(|| {
-                    format!("cannot find an existing parent for '{}': {error}", path.display())
+                    format!(
+                        "cannot find an existing parent for '{}': {error}",
+                        path.display()
+                    )
                 })?;
             }
             Err(error) => {

@@ -172,6 +172,7 @@ class WorkflowBoundaryTests(unittest.TestCase):
         self.assertEqual(
             task.read_text().splitlines(),
             [
+                "task-version 1",
                 "# Check every release Cargo workspace through Vapor's pinned SDK.",
                 "sdk --workspace Vapor check",
                 "sdk --workspace Vapor-GUI check",
@@ -258,16 +259,19 @@ class WorkflowBoundaryTests(unittest.TestCase):
         scripts = root / "tasks"
         expected = {
             "release-build-linux.vapor": [
+                "task-version 1",
                 "# Build and stage the Linux Vapor release target.",
                 "root build --release --target x86_64-unknown-linux-gnu",
                 "root stage-standalone --target x86_64-unknown-linux-gnu",
             ],
             "release-build-windows.vapor": [
+                "task-version 1",
                 "# Build and stage the Windows Vapor release target.",
                 "root build --release --target x86_64-pc-windows-gnullvm",
                 "root stage-standalone --target x86_64-pc-windows-gnullvm",
             ],
             "release-build-both.vapor": [
+                "task-version 1",
                 "# Build and stage both Vapor release targets.",
                 "root build --release --release-targets",
                 "root stage-standalone --release-targets",
@@ -295,7 +299,7 @@ class WorkflowBoundaryTests(unittest.TestCase):
         workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
         self.assertIn('vapor_root="$RUNNER_TEMP/Vapor"', workflow)
         self.assertIn('install --root "$vapor_root" --channel stable', workflow)
-        self.assertIn('superworkspace create --path "$VAPOR_ROOT" --app-root "$VAPOR_HOME"', workflow)
+        self.assertIn('superworkspace create --path "$VAPOR_ROOT" --app-root "$VAPOR_INSTALL_ROOT"', workflow)
 
     def test_linux_build_uses_the_selected_vapor_root_for_staging(self):
         root = Path(__file__).resolve().parents[1]
@@ -335,6 +339,18 @@ class WorkflowBoundaryTests(unittest.TestCase):
         self.assertIn("validation == 'publish-candidate'", publish_job)
         self.assertIn("publish stable-pair", publish_job)
         self.assertNotRegex(publish_job, re.compile(r"cargo\s+(build|test)|sign-candidate"))
+
+    def test_candidate_validation_rejects_reused_stable_version_before_signing(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/vapor-stable-release.yml").read_text()
+        validation = workflow[workflow.index("  verify-candidate:"):workflow.index("  build-stage:")]
+        version_check = validation.index("- name: Require the next stable release version")
+        candidate_verify = validation.index("- name: Verify committed recursive gitlinks and pinned toolchain")
+        candidate_upload = validation.index("- name: Upload the verified unsigned pair once")
+        self.assertLess(candidate_verify, version_check)
+        self.assertLess(version_check, candidate_upload)
+        self.assertIn("choose-next-stable-version.py", validation)
+        self.assertIn("--require-candidate", validation)
 
 
 if __name__ == "__main__":

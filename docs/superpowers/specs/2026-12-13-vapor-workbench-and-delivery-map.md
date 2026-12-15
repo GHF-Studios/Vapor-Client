@@ -60,8 +60,8 @@ the additional versioning and access boundary.
 
 The user explicitly selects an absolute root on any supported volume. Vapor
 does not infer a root from the home directory, XDG, LocalAppData, or the system
-drive. Linux and Windows share relative names; host executable suffixes and
-OS-owned integration pointers are the only expected differences.
+drive. Linux and Windows share relative names; executable suffixes are the only
+expected filesystem difference.
 
 ```text
 <VAPOR_ROOT>/
@@ -71,13 +71,15 @@ OS-owned integration pointers are the only expected differences.
 ├── config/               Vapor configuration and selected-root metadata
 ├── data/                 setup, source inventory, registrations, task state
 ├── diagnostics/          bounded local operation diagnostic records
+├── development/          local development-session history and telemetry
 ├── docs/                 generated local Vapor documentation site
 ├── keys/                 local Vapor infrastructure keys; excluded from exports
 ├── logs/                 Vapor operation logs
 ├── output/               named build/package/deploy outputs
 ├── platform/             Platform integration state, including SSH access
 ├── sources/              registered first-party Superworkspace checkouts
-├── targets/              Cargo target trees, isolated by workspace/target/profile
+├── steam/                SteamCMD-owned login and runtime state
+├── targets/              Cargo roots, partitioned by build host/workspace
 ├── tmp/                  bounded task and transaction temp space
 └── tools/                managed Rust/Cargo, SteamCMD, and related tools/state
 ```
@@ -92,20 +94,28 @@ Rules:
   access path construction delegate to it. There is no `VaporUserDataLayout`
   alias, `VAPOR_USER_DATA_ROOT` fallback, or `VAPOR_HOME`-as-root fallback;
   APIs name the selected root directly. Active releases resolve from
-  `VAPOR_ROOT`, the executable's marked root, or the registered root pointer.
-  Do not retain a parallel compatibility API during the pre-alpha path reform.
+  `VAPOR_ROOT` or the executable's marked root. A root-local launcher in
+  `<root>/bin` discovers the nearest marked root, so a verified root copy remains
+  independently launchable without a home-directory pointer. Do not retain a
+  parallel compatibility API during the pre-alpha path reform.
+- Launch context keeps root identity and installed-app identity separate:
+  `VAPOR_ROOT` selects the relocatable root; `VAPOR_INSTALL_ROOT` names the
+  active app release beneath `<root>/apps/vapor/releases/`. Shared tools reject
+  active-release paths outside that subtree and do not infer a root from the
+  user's home or a machine-wide locator. This distinction does not rename the
+  app-release marker or the internal installation model in this slice.
 - Local infrastructure credentials belong below `keys/` with restrictive
   permissions and stay out of repositories and portable setup exports.
   Platform SSH access state belongs below `platform/ssh-access/`.
-- OS integration is a small pointer/shortcut/registry entry to the selected
-  root, never a second Vapor data store. A downloaded bootstrap may run outside
-  the root only to establish it.
-- The external command must also be stable: Linux registers
-  `$HOME/.local/bin/vapor` and puts only that directory on managed shell PATH;
-  Windows registers `%USERPROFILE%\\.local\\bin\\vapor.cmd` and adds that
-  directory to the user PATH. Both shims resolve the selected root on every
-  launch. Never write a release-specific binary path into shell or user PATH
-  state. These small OS entrypoints are pointers, not a second install.
+- Setup may run from a downloaded bootstrap outside the selected root, but
+  installation writes the stable launcher inside `<root>/bin`. Vapor does not
+  add itself to shell profiles, user PATH, registry, XDG, desktop integration,
+  or home-directory locator files.
+- The root-local launcher resolves its root from its own location or an
+  explicit `VAPOR_ROOT`, exports that root to child processes, and travels with
+  a verified root copy. Steam/depot launchers are separate product-owned
+  integrations and must supply root context without restoring global Vapor
+  state.
 - Host facilities and explicitly OS-owned dependencies remain OS-owned. Git
   detection may find a compatible system Git; otherwise Vapor explains how to
   install it through the OS. Vapor does not build or silently vendor Git.
@@ -113,12 +123,19 @@ Rules:
   prerequisite for ordinary Vapor setup or development.
 - First-party sources managed by Vapor live in `sources/`. An explicitly
   opened external project remains user-owned; Vapor must not silently move it.
-- Cargo target roots are persistent and managed beneath `targets/`, scoped by
-  build host and workspace. Cargo owns the `debug` and `release` profile
-  directories (and target-triple subdirectories where used) beneath each
-  root; profiles are not separate Vapor root names. Target cleanup is an
-  explicit Vapor operation. Avoid ad-hoc target overrides that create duplicate
-  copies of the same workspace build state.
+- Build selection has two user-facing axes: Cargo profile (`debug` or
+  `release`) and runtime target (Linux or Windows). Vapor's Cargo roots are
+  `<root>/targets/<build-host>/<workspace-id>` (Core uses `core` instead of a
+  workspace ID). Cargo owns its profile and explicit target-triple layout
+  beneath each root; Vapor does not add another target or profile directory.
+  A storage-directory name is never a build profile or target selection.
+  Target cleanup is an explicit Vapor operation. Avoid ad-hoc target overrides
+  that create duplicate copies of the same workspace build state.
+- `targets/path-reform` is a legacy manual `CARGO_TARGET_DIR` cache, not a
+  supported profile, runtime target, or canonical managed target root. Current
+  managed tasks must not select it or create a new build dimension for it. Keep
+  its existing files intact until the cache ownership/migration decision is
+  explicit; do not copy it or seed another target from it.
 - Managed staged Cargo artifacts use exactly one profile component:
   `output/<debug|release>/<project>/<runtime-target>/`. The Vapor development
   build action maps to Cargo's `debug` profile; do not append Cargo's profile
@@ -291,6 +308,80 @@ directory is a manual build target override, not a profile name or canonical
 Vapor target layout. Existing Cargo fingerprints can embed the target path, so
 renaming or copying that tree can force rebuilds; reconcile its use before any
 cleanup or migration.
+
+### Latest evidence — 2026-12-15
+
+- Manifest ownership split is pushed across Vapor `4e131a4`, Vapor-CLI
+  `a69a6a9`, Loo-Cast `cd3f03e`, and Client `c393155`. Loo-Cast identity now
+  comes from its Workspace; Steam publication policy lives in
+  `Steam-Delivery.vapor.toml`. The GUI classifies that file separately and no
+  longer treats retired `App-Source.vapor.toml` as a Vapor manifest. The
+  `vapor_ide_ui` library suite passes (122 tests).
+- The Client’s explicit-root relocation command and UI are pushed through
+  Vapor-Installer `2adc99d`; its library suite passes (36 tests). No live root
+  copy or data migration occurred.
+- Platform Server CI exposed two setup requirements after the task-parser
+  header was removed. Run #363 accepted the current task syntax and passed 232
+  helper tests, then failed because CI installed Rust without promoting Vapor
+  to Developer role. Commit `c45c663` changed both native setup lanes to run the
+  full Developer setup. Run #364 then completed Windows recovery and all 233
+  Linux helper tests, but Linux task execution still lacked Tracy's required
+  X11/Wayland display. Commit `451f0e9` wraps Linux setup, task tests, and release
+  packaging in Xvfb and adds a workflow regression test. Platform run #365
+  (`49441516429`, commit `451f0e9`) passed Developer setup on both hosts, Windows
+  recovery, all 234 Linux helper tests, the full Vapor-managed Platform Cargo
+  test task, Linux release packaging, and artifact upload. It produced
+  `vapor-node-agent-linux-x86_64` (2.66 MB, SHA-256
+  `a3d75f243c8d766d5b289fc19594553697ebb503d84ef693f745c13150350d14`). This CI
+  publishes a workflow artifact; it does not deploy the Platform Server. The
+  `task-version 1` header remains deferred until the signed bootstrap contains
+  its parser.
+- The earlier concern that the published Linux runtime omitted
+  `vapor-steam-provider` is stale: the current stable `0.5.0-pre-alpha-0.1.15`
+  manifest signature verifies, and streaming its 115.9 MB runtime archive shows
+  both `vapor-entrypoint` and `vapor-steam-provider` under the Linux bin path.
+  Archive SHA-256 matches the signed manifest (`ed135a567e6b9c6f4caf98b5891c72417743f7a43fef766d6c61a10fa819c78c`).
+- The Linux Cargo target audit now measures `targets/path-reform` at 44 GiB and
+  the managed hashed target at 56 GiB. Both use the same Rust release but have
+  distinct Cargo fingerprints; current managed tasks select only the hashed
+  root. Keep both intact pending a deliberate cache-ownership decision. The
+  `path-reform` name is neither a Cargo profile nor a runtime target.
+- Client pushes do not automatically start an Actions run: both Client build
+  workflows currently expose manual dispatch. The manifest/GUI tests above
+  were run locally against the existing HDD debug target; no paired release,
+  deployment, or Client binary build was started by this slice.
+
+### Release evidence — 2026-12-14
+
+Release version collision: Client run #140 (`49351750735`) validated signed
+candidate version `0.5.0-pre-alpha-0.1.15` and passed both native install
+gates. Publish-only run #141 (`49352563939`) correctly refused to overwrite
+the different immutable release already stored under that version. This was a
+version allocation failure, not a signature failure. Client commits
+`b8d05b6`, `54878aa`, and `ba095d9` add an early preflight before native gates:
+verify both signed active manifests, read each platform's complete immutable
+version index, require the candidate to be the next version, and fail closed
+if either exact immutable manifest path already exists or cannot be checked.
+The paired publisher remains the atomic final guard. The focused release suite
+passes 91 tests locally. All three commits are present on `dev`; a complete
+paired signed release has not yet validated this preflight.
+
+The source/delivery ownership mismatch found during live inventory is
+resolved. Vapor-Client uses `Source.vapor.toml` for checkout identity and
+`Product.vapor.toml` for the shipped Vapor identity. Loo-Cast uses
+`Workspace.vapor.toml` for source/workspace identity and
+`Steam-Delivery.vapor.toml` for Steam policy. Steam beta upload configuration
+uses the `dev` branch name to match GitHub. Historical plans retain retired
+filenames only as migration history.
+
+The user-selected Linux root remains `/mnt/storage_alpha/Vapor`; no Cargo
+target or project files were migrated. Its existing `targets/path-reform`
+directory is still only a historical cache name, never a build profile. The
+home-side `/home/leslieghf/Vapor` directory is not a second source checkout;
+its RustRover files and superworkspace marker remain untouched. One expired
+Nov 24 two-hour host-inspection SSH key was removed after confirming it was
+distinct from the current root-managed Platform key and had no active source
+or state references. Windows root/install behavior remains unverified.
 
 The run #109 packaging failure and `478741f` correction below are historical
 baseline evidence. Subsequent packaging work has now been merged to `dev`:
@@ -495,6 +586,137 @@ publication, deployment, or remote Actions run was created.
 
 ## Open design questions
 
+### Manifest ownership and names — target contract (2026-12-15)
+
+The root configuration surface is not one coherent manifest system today.
+Several different file families overlap or carry the same identity fields:
+
+| Current file family | Current role | Observed overlap |
+| --- | --- | --- |
+| `App-Source.vapor.toml` → `Steam-Delivery.vapor.toml` | Loo-Cast Steam product/depot selection, file allowlists, and runtime targets | Formerly duplicated Workspace identity; migration now removes that identity and uses top-level `[steam]` / `[runtime]` policy. |
+| `Source.vapor.toml` | Vapor-Client source checkout identity | Identifies the repository and is a source-root marker; it does not declare the shipped product. |
+| `Product.vapor.toml` | Shipped Vapor product identity | The single identity source for release and installation lifecycle references. |
+| `Standalone-Release.vapor.toml` | Standalone payload, bootstrap, and target policy | References Product; owns release policy, not source identity or installation state. |
+| `Vapor-Home.toml` and `Vapor-Instance.vapor.toml` | Selected Vapor home marker and generated versioned package receipt | Reference Product; the instance receipt also records version and runtime target. |
+| `App.vapor.toml` | Application/depot-root manifest | Retains the app/depot role and is not used as Vapor's runtime receipt. |
+| `Workspace.vapor.toml` | Cargo/Vapor workspace identity, members, target and task-facing metadata | Repeated at repo and nested-workspace roots; may repeat project identity held by another root marker. |
+| `Registry.vapor.toml` and content-specific `*.vapor.toml` | Registry identity and typed content identity | These are distinct entity descriptions, not app or workspace configuration. |
+| `Standalone-Release.vapor.toml`, `Vapor-Instance.vapor.toml`, `Vapor-Build-Snapshot.toml`, `Vapor-Root.toml`, `Superworkspace.vapor.toml`, `release/*.toml`, `tasks/*.vapor` | Standalone release policy and generated package receipt, cache recipe, selected-root/superworkspace, target policy, and task definitions | Release policy references `Product.vapor.toml`; the instance receipt records product, version, and target. Other operational contracts still need a systematic schema/discovery review. |
+
+`vapor_client_provider::manifest` chooses a typed identity role from filenames;
+workspace parsing is separate in Core/SDK, and standalone release, home, and
+instance receipt metadata have typed parsers. Discovery, docs, installer,
+candidate packaging, candidate verification, and GUI recognition now consume
+the canonical roles. Focused package and release-contract suites pass locally;
+the complete paired hosted release has not yet validated this migration.
+
+The current cross-repository sample confirms the ownership ambiguity:
+
+- Vapor-Client's `Source.vapor.toml` identifies the source checkout as
+  `ghf-studios/vapor-client`; `Product.vapor.toml` identifies the shipped
+  product as `ghf-studios/vapor`. `Standalone-Release.vapor.toml` references
+  that product, while `Vapor-Home.toml` and generated
+  `Vapor-Instance.vapor.toml` carry lifecycle references rather than duplicate
+  identity declarations.
+- Loo-Cast formerly repeated its root name, organization, version, and
+  repository in both `App-Source.vapor.toml` and `Workspace.vapor.toml`.
+  The migration removes the former identity and renames it
+  `Steam-Delivery.vapor.toml`, which now owns only Steam app/depot policy and
+  target matrix. `Workspace.vapor.toml` remains the repository/workspace
+  identity and owns membership, toolchain, and run profiles.
+- Platform Server keeps deployment/service inventory in
+  `Vapor-Platform-Server.vapor.toml` and build/workspace metadata in a separate
+  `Workspace.vapor.toml`; that split is a useful distinction, but the naming
+  and schema conventions do not make the ownership obvious.
+
+This evidence supports making identity ownership explicit and referencing it
+from lifecycle-specific declarations. The user asked to proceed with the
+reform, so the following is the chosen migration contract:
+
+1. **Declare each identity once.** A source checkout, a workspace, an
+   installable product, a registry, and a content artifact are separate
+   entities where their lifecycles or ownership actually differ. Each entity
+   has one authoritative identity declaration. Repeated identity strings are
+   references, not additional declarations.
+2. **Make lifecycle manifests name their subject.** Build/workspace settings,
+   runtime installation metadata, release payload policy, Steam delivery, and
+   server deployment are distinct lifecycle concerns. Each lifecycle document
+   refers to the source, workspace, product, or service it operates on. It
+   does not redefine that entity's name, organization, repository, or product
+   ID.
+3. **Keep one clear file role per manifest.** Source identity is not depot
+   policy; product identity is not a release payload; workspace membership is
+   not installation state. Prefer short, consistent role names over historical
+   product-specific names. Generated installation metadata is a receipt of a
+   particular product/version/target, not another identity authority.
+4. **Do not force a one-to-one relationship.** One source repository may
+   contain multiple Vapor workspaces, and one workspace may build one or more
+   products. The declarations must represent those relationships directly;
+   do not infer them from matching display names or repository paths.
+5. **Keep typed content identity.** Registry and content manifests continue to
+   describe their own entities. A workspace references registered content
+   projects; Steam or other delivery metadata belongs to the product/delivery
+   lifecycle that owns it.
+6. **No prolonged compatibility layer.** Migrate parsers, discovery,
+   templates, docs, tests, and all in-tree manifests together. Remove obsolete
+   filenames and duplicate fields in the same migration. No alias filenames or
+   legacy identity fallback are part of the target design.
+
+The Vapor manifest-role migration is underway under
+`docs/superpowers/plans/2026-12-15-vapor-manifest-role-reform.md`. Its new
+release and receipt roles are implemented in Core, Installer, CLI, GUI,
+candidate packaging, hosted archive verification, and user-facing docs. The
+affected Rust suites and Python release-contract tests pass. The source-built
+Linux Developer install was locally refreshed from the selected root, and its
+source listing now identifies `vapor-client` and `loo-cast` separately. An
+actual staged standalone artifact still needs receipt inspection and Installer
+validation; paired native Linux/Windows hosted validation is also outstanding.
+
+The first source/delivery filename split is now implemented: Loo-Cast identity
+comes only from `Workspace.vapor.toml`; `Steam-Delivery.vapor.toml` is a
+strict policy-only file with top-level `[steam]` and `[runtime]`. The source
+parser no longer recognizes `App-Source.vapor.toml` as identity, and there is
+no filename alias. The old nested `[root.steam]` shape is rejected. This
+removes one concrete duplicate identity and makes discovery independent of
+Steam policy.
+
+The broader migration replaces overloaded filenames/sections and repeated
+fields with the contract above. Remaining role filenames and TOML keys still
+need review against every consumer and fixture. This map is the architectural
+authority for that plan; `manifest-schema.md` describes the implemented
+baseline and must not be read as the target contract.
+
+### Root-path authority progress — 2026-12-14
+
+`VaporRootLayout` now exposes `resources`, `cache/downloads`, and `cache/extract`
+in addition to the existing root locations, and root initialization creates
+`resources/`. Rustup temp paths, Cargo build-lock error paths, snapshot
+activation paths, Workshop staging, and service fixture-temp checks now derive
+their root-owned directories through `VaporRootLayout`. More direct path
+construction remains elsewhere and must be audited by distinguishing selected
+Vapor-root paths from app-instance, source-workspace, and test-fixture paths.
+Recent path passes add canonical accessors for managed SteamCMD, cross-compilers,
+SteamCMD runtime state, development-session state, staging, installed Vapor
+scripts, content, and output. SteamCMD discovery, environment reporting,
+linker selection, content state, development sessions, cross-toolchain
+readiness/install paths, candidate output, installer staging, and installed-
+script lookup now use those accessors. Source-controlled scripts and workspace
+content remain source-relative by design.
+
+Do not rename files or merge schemas piecemeal. The reform needs explicit
+ownership for source/repository identity, workspace composition,
+installable-product identity, runtime installation, product delivery,
+target/cache recipes, and content identity. The working direction to evaluate
+is one authoritative identity declaration per entity, with explicit references
+between related entities. Do not collapse a source repository, a workspace, and
+a shipped product into one identity just to reduce file count; do not copy the
+same entity identity into multiple lifecycle files. Keep delivery, cache,
+tasks, runtime installation, and content metadata separate when they have
+distinct owners or lifecycles. Generated install metadata must not become a
+second source of identity. No compatibility alias layer is intended. Once the
+boundary is settled, migrate code, examples, docs, templates, and tests
+together.
+
 These are intentionally bounded; do not let them reopen settled principles:
 
 - Repository tasks use the deliberately small `tasks/NAME.vapor` format with
@@ -612,3 +834,44 @@ The live root already uses `data/state`, and no release-local state tree was
 present. Core (337), product layout (32), and CLI (170) tests pass, along with
 format and diff checks. The local Developer installation was refreshed from
 source using the existing HDD target.
+
+
+## Update — 2026-12-15 root-local entrypoint checkpoint
+
+- Setup/install/repair and the explicit `ensure-launcher` operation create a
+  stable launcher inside the chosen root (`bin/vapor` or `bin/vapor.cmd`). They
+  no longer write the user's shell profiles or PATH. Vapor root discovery uses explicit
+  `VAPOR_ROOT` or the running executable's marked-root ancestry; the home-root
+  locator is no longer consulted.
+- Root relocation is now copy-and-verify only. The root-local launcher travels
+  with the copy; relocation no longer writes or repoints an external home file.
+  Previously-created `.vapor-root` files are recognized only by explicit
+  erasure cleanup; they do not participate in current root discovery.
+- The standalone runtime operation is named `ensure-launcher`: it validates
+  the installed root and creates its local launcher; it does not switch a
+  global current root. The active root is whichever root-local launcher or
+  explicit `VAPOR_ROOT` launches the operation.
+- Steam-depot launch from a fresh install still needs a product-owned way to
+  supply the selected root; setup no longer creates a home locator for it. The
+  existing Steam bootstrap chooser remains available, but this integration has
+  not yet been redesigned or runtime-verified.
+
+## Update — 2026-12-15 standalone package validation
+
+- Standalone staging now includes the curated offline documentation site and
+  Vapor-Examples source content required by `Standalone-Release.vapor.toml`.
+  The examples payload is limited to its README, Cargo manifest/lockfile,
+  workspace manifest, and content tree; Git internals and agent instructions
+  are omitted.
+- Locally generated Linux and Windows candidates were inspected under
+  `/mnt/storage_alpha/Vapor/output/candidates/local-manifest-validation-pair/`.
+  Both receipts identify `ghf-studios/vapor`, share version
+  `0.5.0-pre-alpha-0.1.17+local.manifest-check.2`, and name their expected
+  target. Both contain docs and examples and only their target runtime.
+- The provider/core suites pass (452 tests combined); Installer's focused
+  product-instance receipt regression, Rust formatting, and diff checks pass.
+  These local candidates are unsigned, so actual Installer activation remains
+  gated on hosted signing and paired native Linux/Windows validation.
+- The source changes remain uncommitted and unpublished. The prior successful
+  Client stable run #140 and following failed run #141 predate this package fix;
+  neither validates it.

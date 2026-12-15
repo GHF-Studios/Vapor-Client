@@ -1,10 +1,10 @@
 schema = 1
 
-[vapor]
-id = "ghf-studios/vapor"
+[release]
+product = "ghf-studios/vapor"
 
 [ecosystem]
-id = "ghf-studios/vapor"
+reference = "ghf-studios/vapor"
 
 [registry]
 endpoint = "https://vapor.ghf-studios.site/api/registry"
