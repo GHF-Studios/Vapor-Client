@@ -9,9 +9,11 @@
   removed helper. Historical uninstall cleanup for previously created marked
   profile entries remains intentionally separate so uninstall can remove old
   Vapor-owned entries without altering unrelated profile content.
-- Pending verification and integration: run the existing release contract
-  suite, confirm no references remain, then commit the Vapor-CLI submodule and
-  its updated Client gitlink.
+- Verification: the release contract suite passed 20/20; source search found no
+  remaining helper references; `git diff --check` passed. Pushed Vapor-CLI
+  `c9ca2bc` and Client gitlink/workstream update `0eee0f9` to their existing
+  `dev` branches. No binary rebuild or release was needed for deleting an
+  unreferenced helper.
 
 ## Current checkpoint — Steam branch naming and release-marker regression — 2026-12-15
 
