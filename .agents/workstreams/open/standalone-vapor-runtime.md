@@ -1,5 +1,18 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — RustRover guide follows root ownership — 2026-12-15
+
+- Rewrote `docs/rustrover-setup.md` to match the current selected-root
+  implementation: toolchain paths derive from `<VAPOR_ROOT>`, Cargo manifests
+  are reconciled in `.idea/workspace.xml`, repository roots in `.idea/vcs.xml`,
+  and Vapor task run configurations under `.run/Vapor/`. Clarified that Vapor
+  does not generate `modules.xml` or a Vapor module per crate, and described
+  the actual ongoing source/setup/Installer reconciliation triggers.
+- Source evidence: `Vapor/crates/vapor_core/src/ide.rs`, Installer RustRover
+  status/sync operations, and CLI source registration hooks. The old guide's
+  `~/Vapor`, XDG/User Data location, and one-time-only framing were stale.
+- `git diff --check` passes. No runtime code changed; pending commit/push.
+
 ## Current checkpoint — Remove obsolete shell PATH writer — 2026-12-15
 
 - Removed the unreferenced `Vapor-CLI/crates/vapor_cli/scripts/register-vapor-path.sh`,
