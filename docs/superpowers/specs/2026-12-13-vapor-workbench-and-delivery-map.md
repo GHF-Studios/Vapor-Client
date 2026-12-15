@@ -301,7 +301,35 @@ Vapor target layout. Existing Cargo fingerprints can embed the target path, so
 renaming or copying that tree can force rebuilds; reconcile its use before any
 cleanup or migration.
 
-### Latest evidence — 2026-12-14
+### Latest evidence — 2026-12-15
+
+- Manifest ownership split is pushed across Vapor `4e131a4`, Vapor-CLI
+  `a69a6a9`, Loo-Cast `cd3f03e`, and Client `c393155`. Loo-Cast identity now
+  comes from its Workspace; Steam publication policy lives in
+  `Steam-Delivery.vapor.toml`. The GUI classifies that file separately and no
+  longer treats retired `App-Source.vapor.toml` as a Vapor manifest. The
+  `vapor_ide_ui` library suite passes (122 tests).
+- The Client’s explicit-root relocation command and UI are pushed through
+  Vapor-Installer `2adc99d`; its library suite passes (36 tests). No live root
+  copy or data migration occurred.
+- Platform Server CI clarified the task-parser rollout dependency. Run #362
+  passed the Windows recovery lane and all 232 Linux helper tests, then Linux
+  failed when stable Vapor 0.1.15 rejected the new `task-version 1` header.
+  Commit `0375bec` removes the header until a bootstrap containing the task
+  parser is published; run #363 is validating that correction. The versioned
+  task format remains the target contract, but is not yet usable by the current
+  Platform CI bootstrap.
+- The Linux Cargo target audit now measures `targets/path-reform` at 44 GiB and
+  the managed hashed target at 56 GiB. Both use the same Rust release but have
+  distinct Cargo fingerprints; current managed tasks select only the hashed
+  root. Keep both intact pending a deliberate cache-ownership decision. The
+  `path-reform` name is neither a Cargo profile nor a runtime target.
+- Client pushes do not automatically start an Actions run: both Client build
+  workflows currently expose manual dispatch. The manifest/GUI tests above
+  were run locally against the existing HDD debug target; no paired release,
+  deployment, or Client binary build was started by this slice.
+
+### Release evidence — 2026-12-14
 
 Release version collision: Client run #140 (`49351750735`) validated signed
 candidate version `0.5.0-pre-alpha-0.1.15` and passed both native install
@@ -313,7 +341,8 @@ verify both signed active manifests, read each platform's complete immutable
 version index, require the candidate to be the next version, and fail closed
 if either exact immutable manifest path already exists or cannot be checked.
 The paired publisher remains the atomic final guard. The focused release suite
-passes 91 tests locally; these commits are not yet pushed or hosted-validated.
+passes 91 tests locally. All three commits are present on `dev`; a complete
+paired signed release has not yet validated this preflight.
 
 The source/delivery ownership mismatch found during live inventory is
 resolved. The Client root is identified by `Standalone-App.vapor.toml`; the

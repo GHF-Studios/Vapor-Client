@@ -18,6 +18,12 @@
   CLI smoke test found that strict parsing also needed to accept schema = 1;
   after correcting it, the deployed CLI reports Loo-Cast workspace and Steam
   distribution ready with no diagnostics.
+- Platform Server's task recipe was briefly given `task-version 1`; CI run
+  #362 showed the signed stable Vapor 0.1.15 bootstrap does not parse the new
+  header yet. Windows recovery and all 232 Linux helper tests passed, then the
+  Linux task step failed at parsing. Commit `0375bec` removes the header for
+  now; run #363 is validating the correction. Re-enable task-file versioning
+  after publishing a bootstrap with the task parser.
 - The Client was rebuilt incrementally and locally deployed to the existing
   0.1.12 install. Tests reused the existing Linux debug target
   targets/linux/fe96664249db5832db6aa9cb994e7019c29bb489d3ab28a2cef37179defcdff5.
