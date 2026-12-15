@@ -1045,3 +1045,8 @@ source using the existing HDD target.
   root-local launcher and relative workspace paths.
 - This is a local Linux deployment only. No public release, push, Windows gate,
   or remote deployment occurred.
+
+- During the final IDE check, corrected the status hint from the unsupported
+  `validate` command to the supported `vapor ide sync` operation. The existing
+  CLI parser regression passes. Local CLI checkpoint: `8cfd06b`; refreshed
+  local Client deployment is in progress.
