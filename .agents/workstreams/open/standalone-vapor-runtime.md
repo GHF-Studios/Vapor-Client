@@ -45,6 +45,10 @@
   pass. Verification reused the existing Linux debug target
   `targets/linux/fe96664249db5832db6aa9cb994e7019c29bb489d3ab28a2cef37179defcdff5`;
   no target/profile was added. The HDD currently reports 821 GiB free.
+- The tested Client workspace was then locally deployed into the existing
+  `0.5.0-pre-alpha-0.1.12` App Instance. `vapor installation` resolves that
+  instance, and `vapor task list --workspace .../Vapor-Client` lists all four
+  release tasks. No public version was created and no hosted workflow started.
 - User clarified the selected HDD is mounted read/write. Codex’s normal
   workspace-write scope excluded the mount, but an elevated access request was
   approved and a create/delete probe succeeded; no mount or host permission
