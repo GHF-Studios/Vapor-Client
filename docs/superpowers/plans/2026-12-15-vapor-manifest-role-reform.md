@@ -69,6 +69,20 @@
 - [x] Verify the installed source listing distinguishes Vapor-Client and Loo-Cast. Package receipt generation and Installer receipt-validation regression tests pass.
 - [x] Inspect generated Linux and Windows standalone archives: each carries the expected Vapor product receipt, exact target, offline docs, and curated examples; neither contains Git metadata or agent instructions.
 - [x] Run the Installer product-instance receipt regression and validate both actual archive receipts against the generated version/target values.
-- [ ] Run an actual signed release through Installer install/activation. Local candidates are intentionally unsigned; hosted signing and paired native validation remain required first.
+- [x] Run an actual signed candidate through hosted signing and native Linux/Windows Installer install lifecycle gates (Client run #142, `49487290030`). Publish that exact candidate without rebuilding (run #143, `49497411896`); detached Windows setup smoke and temporary role-bootstrap retirement passed. The stable downloads page lists `0.5.0-pre-alpha-0.1.16` for both platforms.
 - [ ] Reconcile, commit, and push the source changes, then record hosted paired Linux/Windows results in the architecture map and foreground workstream.
+
+### Follow-up — Current release marker acceptance — 2026-12-15
+
+- The installed `0.1.16` Developer setup hit a stale exact-text check in
+  `resources/vapor/tools/_shared/vapor_tools/discovery_paths.rs`. The release
+  correctly carries `[home].product`; the checker expected the retired
+  `[vapor].id` shape. A schema/product TOML check now matches the canonical
+  contract. Regression coverage reproduced the failure, then all 37 Installer
+  tests passed on the existing Linux debug target. A locally built debug
+  Installer completed `dev-env install` against `.1.16` without the marker
+  error; status still lists managed OpenSSH as missing, so setup readiness
+  needs separate reconciliation. The stable release does not yet include this
+  fix; send it through the paired Linux/Windows candidate before closing the
+  release checkpoint.
 

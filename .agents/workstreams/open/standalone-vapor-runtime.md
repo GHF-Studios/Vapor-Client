@@ -1,5 +1,34 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — Steam branch naming and release-marker regression — 2026-12-15
+
+- Steam development-branch configuration is `dev`. Loo Cast's
+  `Steam-Delivery.vapor.toml` declares `development-branch = "dev"`; its local
+  and remote branch refs are only `main` and `dev`. A boundary-aware search of
+  the source checkouts found no stale Steam development-branch label. Leslie is
+  changing the Steamworks dashboard branch separately.
+- The published `0.5.0-pre-alpha-0.1.16` release exposed a stale duplicate
+  validator in shared Installer tools: it accepted the retired `[vapor] id`
+  release marker and rejected the canonical `[home] product` marker. Added a
+  semantic TOML identity check and regression tests (canonical accepted,
+  retired shape rejected). The new test first reproduced the published-release
+  failure, then the complete Installer suite passed 37/37 on the existing
+  `targets/linux/f5a9ad66645cce1da80a600de9ea3291ab0da4e865b2ed4fa8f4f7dd7ae13309`
+  debug target. A fresh rerun with the managed Rust 1.97 toolchain reused that
+  target, fetched the missing lockfile-pinned crates into the selected-root
+  Cargo cache, and again passed all 37 tests. No target/profile was added.
+- Built a debug Installer from the changed source and ran `dev-env install`
+  against the existing `.1.16` release. A fresh run completed without the
+  manifest error and reported Player setup ready plus Developer environment
+  already ready. Status reports managed OpenSSH missing; source shows it is
+  acquired lazily by the Platform SSH operations that need it through
+  `ensure_installed`, not by general Developer setup. No OpenSSH payload was
+  installed by this check.
+- The stable `.1.16` release itself is unchanged; the validator fix remains an
+  uncommitted Client source change and has not been built into or deployed as a
+  new Vapor release. Next: reconcile this source change with the other pending
+  Client edits and send the fix through the paired Linux/Windows release path.
+
 # Current checkpoint — Source/product identity split — 2026-12-15
 
 - Client now declares source identity in `Source.vapor.toml` and shipped Vapor
@@ -4856,3 +4885,9 @@ Core-owned portable restore follow-up on 2026-12-06:
   scripts still read the old locator, but new setup does not create it; absent
   that file the existing bundled chooser is used. Do not restore global Vapor
   state to solve this integration.
+
+
+## Update — 2026-12-15 paired candidate publication
+
+- Candidate `05352636b265cc1495c79bf8ec1a3291008f45be6e7024b131d93ec23c703a39` from Client source commit `5600d53` passed signed verification and native Linux/Windows install lifecycle gates in run #142 (`49487290030`). Publish-only run #143 (`49497411896`) succeeded after retrying a transient GitHub API 502; the exact candidate was published, the detached Windows setup smoke passed, and the temporary role bootstrap was retired. The downloads page now lists setup `0.5.0-pre-alpha-0.1.16` on both platforms. No rebuild was performed during publication.
+- This closes the hosted paired-candidate-to-publication checkpoint for that candidate. It does not prove a clean selected-root setup/restore on both operating systems or complete the broader root and task-workbench reform.

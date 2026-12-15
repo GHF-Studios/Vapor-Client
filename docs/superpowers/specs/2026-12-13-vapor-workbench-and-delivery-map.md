@@ -311,6 +311,8 @@ cleanup or migration.
 
 ### Latest evidence — 2026-12-15
 
+- Client candidate `05352636b265cc1495c79bf8ec1a3291008f45be6e7024b131d93ec23c703a39`, built from source commit `5600d53`, passed signed candidate verification and both native Linux/Windows install lifecycle gates in run #142 (`49487290030`). Publish-only run #143 (`49497411896`) initially hit GitHub API HTTP 502 while verifying the prior run; retrying only failed jobs succeeded. Publication then passed its detached Windows setup smoke and retired the temporary role bootstrap. The live downloads page now advertises `0.5.0-pre-alpha-0.1.16` on both Linux and Windows. No rebuild occurred during publication. Setup archive SHA-256 values on the live page: Linux `2e9e5a3fd71765435b78c24254c5fa0b1af77ba8f3a94d2e1547c663b34ada7b`; Windows `ad5b3948091890e58c956ca05fcd603d75de089880a1e81980459142ccb95ec3`.
+
 - Manifest ownership split is pushed across Vapor `4e131a4`, Vapor-CLI
   `a69a6a9`, Loo-Cast `cd3f03e`, and Client `c393155`. Loo-Cast identity now
   comes from its Workspace; Steam publication policy lives in
