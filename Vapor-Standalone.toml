@@ -4,7 +4,7 @@ schema = 1
 id = "ghf-studios/vapor"
 
 [ecosystem]
-id = "ghf-studios/vapor"
+reference = "ghf-studios/vapor"
 
 [registry]
 endpoint = "https://vapor.ghf-studios.site/api/registry"

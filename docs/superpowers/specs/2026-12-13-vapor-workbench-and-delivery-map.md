@@ -540,7 +540,7 @@ publication, deployment, or remote Actions run was created.
 
 ## Open design questions
 
-### Manifest ownership and names — audit finding (2026-12-14)
+### Manifest ownership and names — target contract (2026-12-15)
 
 The root configuration surface is not one coherent manifest system today.
 Several different file families overlap or carry the same identity fields:
@@ -581,13 +581,50 @@ The current cross-repository sample confirms the ownership ambiguity:
   and schema conventions do not make the ownership obvious.
 
 This evidence supports making identity ownership explicit and referencing it
-from lifecycle-specific declarations. It does not yet settle the canonical
-identity file or whether some declarations should be folded together.
-The user reaffirmed that the current `App.vapor.toml`,
-`App-Source.vapor.toml`, and other `*.vapor.toml` surface is confusing,
-conflated, and redundant. Treat this as a first-class schema/design problem;
-do not continue adding manifest families until ownership and references are
-clear. Resolve the open identity-ownership question before any migration.
+from lifecycle-specific declarations. The user asked to proceed with the
+reform, so the following is the chosen migration contract:
+
+1. **Declare each identity once.** A source checkout, a workspace, an
+   installable product, a registry, and a content artifact are separate
+   entities where their lifecycles or ownership actually differ. Each entity
+   has one authoritative identity declaration. Repeated identity strings are
+   references, not additional declarations.
+2. **Make lifecycle manifests name their subject.** Build/workspace settings,
+   runtime installation metadata, release payload policy, Steam delivery, and
+   server deployment are distinct lifecycle concerns. Each lifecycle document
+   refers to the source, workspace, product, or service it operates on. It
+   does not redefine that entity's name, organization, repository, or product
+   ID.
+3. **Keep one clear file role per manifest.** Source identity is not depot
+   policy; product identity is not a release payload; workspace membership is
+   not installation state. Prefer short, consistent role names over historical
+   product-specific names. Generated installation metadata is a receipt of a
+   particular product/version/target, not another identity authority.
+4. **Do not force a one-to-one relationship.** One source repository may
+   contain multiple Vapor workspaces, and one workspace may build one or more
+   products. The declarations must represent those relationships directly;
+   do not infer them from matching display names or repository paths.
+5. **Keep typed content identity.** Registry and content manifests continue to
+   describe their own entities. A workspace references registered content
+   projects; Steam or other delivery metadata belongs to the product/delivery
+   lifecycle that owns it.
+6. **No prolonged compatibility layer.** Migrate parsers, discovery,
+   templates, docs, tests, and all in-tree manifests together. Remove obsolete
+   filenames and duplicate fields in the same migration. No alias filenames or
+   legacy identity fallback are part of the target design.
+
+The first enacted reference rule is that `Vapor-Standalone.toml` declares the
+Vapor product ID once and uses `[ecosystem].reference` for the registry
+ecosystem it bootstraps. The ambiguous duplicate `[ecosystem].id` field is
+removed. This is a concrete parser and fixture pattern for later lifecycle
+references, not the final filename taxonomy.
+
+The broader migration replaces overloaded filenames/sections and repeated
+fields with the contract above. Exact canonical role filenames and TOML keys
+must be settled against every current consumer and fixture before renaming.
+This map is the architectural authority for that plan; the old
+`manifest-schema.md` describes the implemented baseline and must not be read as
+the target contract.
 
 ### Root-path authority progress — 2026-12-14
 

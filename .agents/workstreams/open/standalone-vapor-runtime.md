@@ -1,6 +1,6 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
-## Current checkpoint — Root-path authority and manifest ownership — 2026-12-14
+## Current checkpoint — Root-path authority and manifest ownership — 2026-12-15
 
 - Centralized selected-root paths for SteamCMD, Zig, LLVM-MinGW, cross-tool
   wrappers, Steam state, staging, installed Vapor scripts, content, and output.
@@ -22,11 +22,22 @@
   The deployed CLI's `source list` smoke check succeeded and showed the Client,
   shared Vapor, Loo-Cast, and Platform Server source roots. This was a local
   deployment only; no release was published.
-- Manifest taxonomy remains an open design issue. The user reaffirmed that the
+- Manifest taxonomy was open because the user found the current
   `App.vapor.toml`, `App-Source.vapor.toml`, and related `*.vapor.toml` files
-  are confusing, conflated, and redundant. No schema or manifest migration was
-  made. Resolve identity ownership and explicit lifecycle references before
-  changing the schema.
+  confusing, conflated, and redundant. The target contract is now recorded in
+  the architecture map: declare each entity identity once; lifecycle documents
+  reference their source, workspace, product, or service; model non-one-to-one
+  relationships directly; preserve typed content and registry identities; and
+  remove old aliases during migration. The existing manifest-schema document
+  now labels itself as implementation baseline, not target design. No parser or
+  manifest filename was renamed this turn. First concrete reference migration:
+  `Vapor-Standalone.toml` keeps one Vapor product ID and now uses
+  `[ecosystem].reference` for the registry ecosystem; the parser rejects the
+  ambiguous former `[ecosystem].id`. A full Vapor workspace test was observed
+  red against the new fixture and green after the parser/manifest update using
+  the existing HDD debug target; no new target/profile was created. Exact
+  canonical filenames and the remaining references still need to be selected
+  from the complete consumer/fixture map.
 - Managed Cargo application PATH now derives tool paths from
   `VaporRootLayout` instead of duplicating relative joins. Updated its path
   regression fixtures to model toolchain and inherited tool entries under the
@@ -63,17 +74,10 @@
   workspace-write scope excluded the mount, but an elevated access request was
   approved and a create/delete probe succeeded; no mount or host permission
   changes were made.
-- Manifest recommendation for review: declare identity once per real entity
-  (source/repository, workspace, shipped product); files describing install,
-  build, or delivery lifecycles refer to those identities rather than repeating
-  or conflating them. Example: Vapor-Client is a source repo; Vapor is the
-  shipped product. Loo-Cast source/workspace identity is distinct from its
-  Steam product/depot delivery policy. No schema migration yet.
-- Next: update the parent submodule pointer/checkpoint, continue the bounded
-  audit of production joins while distinguishing selected-root, source,
-  workspace, and app-instance paths, then turn the agreed per-entity identity
-  recommendation into a concrete manifest reference contract before schema
-  migration.
+- Next: settle canonical role filenames and TOML reference keys against every
+  parser, release task, discovery path, packaging rule, docs index, and fixture;
+  then migrate all first-party manifests and consumers together without a
+  compatibility alias layer.
 
 ## Current checkpoint — Stable candidate version collision preflight — 2026-12-14
 
