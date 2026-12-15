@@ -1057,3 +1057,17 @@ source using the existing HDD target.
 - Final local Vapor checkpoint: `1c1b48a` keeps the Superworkspace type import
   available on Windows as well as Linux. The Client parent pin is being advanced
   to this commit; no new rebuild was needed for the import-only adjustment.
+
+## Update — 2026-12-15 live setup lifecycle check
+
+- The selected-root app is installed and reports `0.5.0-pre-alpha-0.1.18` as
+  active. `vapor setup status` independently reports Developer role, the same
+  app/root pair, current RustRover state, and 15 Cargo projects. The app-version
+  listing and setup inspection are distinct operations in the live CLI.
+- Current Developer readiness: managed Rust, both cross-targets/linkers,
+  SteamCMD, and Tracy report ready; managed OpenSSH is missing. No setup repair
+  or provisioning mutation was run.
+- Two UX gaps are now evidenced: linker readiness appears twice in the status
+  summary, and `setup developer install --dry-run` prints only a generic
+  precompiled-maintenance message rather than the concrete planned changes.
+  Improve those before treating the setup flow as reviewable/recoverable.
