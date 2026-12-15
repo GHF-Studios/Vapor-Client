@@ -49,6 +49,16 @@
   `0.5.0-pre-alpha-0.1.12` App Instance. `vapor installation` resolves that
   instance, and `vapor task list --workspace .../Vapor-Client` lists all four
   release tasks. No public version was created and no hosted workflow started.
+- Windows self-deploy handoff state now derives from the selected root: its
+  PowerShell coordinator is staged in `tmp/deployment-handoff/`, and its log is
+  stored in root-level `logs/`, rather than beneath a versioned App Instance.
+  The deployment authority now carries the selected Vapor root explicitly.
+  A regression first failed because the path helper was absent; the full Vapor
+  SDK workspace test then passed through the existing debug target. The build
+  was locally deployed again into `0.1.12`, and installed-root/task-list smoke
+  checks passed. This Linux run does not execute the Windows PowerShell path;
+  paired native Windows validation remains required. HDD free space is 819
+  GiB; no new target/profile was created.
 - User clarified the selected HDD is mounted read/write. Codex’s normal
   workspace-write scope excluded the mount, but an elevated access request was
   approved and a create/delete probe succeeded; no mount or host permission
