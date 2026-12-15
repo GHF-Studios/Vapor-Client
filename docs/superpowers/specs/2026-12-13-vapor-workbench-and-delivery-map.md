@@ -942,8 +942,10 @@ source using the existing HDD target.
   avoiding the installed app release's decoy Superworkspace marker when
   commands are started from the root launcher. A successful local Client
   deployment refreshes the root-local launcher from the promoted app wrapper.
-- Verification: CLI tests (177), product-layout tests (31), Windows CLI
-  cross-check with the managed LLVM-MinGW compiler, and Linux CLI build pass.
+- Verification: `vapor_core` (358 tests), Installer core (38), Installer UI
+  (9), Vapor CLI (177), product-layout (31), scoped formatting checks, Windows
+  CLI cross-check with the managed LLVM-MinGW compiler, and Linux CLI build
+  pass.
   A local `vapor client deploy local` completed and updated the selected root's
   existing `0.5.0-pre-alpha-0.1.18` instance. `vapor ide status` resolves the
   expected root/source and reports current project settings; the root launcher
@@ -954,7 +956,15 @@ source using the existing HDD target.
   compiler from `PATH`; rerunning with the provisioned LLVM-MinGW toolchain
   passed. The interrupted first deploy was stopped before completion and was
   then rerun successfully; no target data was deleted.
-- Parent Client, nested Vapor, CLI, and Installer changes are still spread
-  across working-tree edits and locally-ahead commits. They have not yet been
-  reconciled into reviewable commits or pushed. Windows runtime/install
-  behavior and the broader delivery reform remain open.
+- The installed root-local `vapor` command is discoverable in a fresh
+  interactive shell. Live `vapor --help`, `vapor setup status`,
+  `vapor setup developer install --dry-run`, `vapor source status`, and
+  `vapor app versions` all route through the selected root. The current setup
+  reports Developer role, 15 current RustRover Cargo projects, and the expected
+  seven-workspace source tree.
+- Local checkpoints: Client `613735c`, Vapor `efd219d`, CLI `c45139f`, and
+  Installer `24ef6e0`. These repositories and their active worktrees are clean;
+  their `dev` branches remain ahead of GitHub (Client 8, Vapor 4, CLI 1,
+  Installer 5). Nothing was pushed or publicly published in this update.
+  Windows runtime/install behavior and the broader delivery reform remain
+  open; do not treat the Linux local deploy as a paired release.
