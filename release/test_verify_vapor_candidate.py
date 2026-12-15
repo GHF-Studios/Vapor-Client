@@ -57,7 +57,19 @@ class CandidateVerificationTests(unittest.TestCase):
             archive = self.directory / name
             suffix = '.exe' if platform == 'windows' else ''
             files = {
-                'App.vapor.toml': f'[root]\nname="vapor-client"\norganization="ghf-studios"\nversion="{VERSION}"\n'.encode(),
+                'Product.vapor.toml': b'schema=1\n[product]\nname="vapor"\norganization="ghf-studios"\n',
+                'Standalone-Release.vapor.toml': (
+                    'schema=1\n[release]\nproduct="ghf-studios/vapor"\n'
+                    '[ecosystem]\nreference="ghf-studios/vapor"\n'
+                    '[registry]\nendpoint="https://vapor.ghf-studios.site/api/registry"\n'
+                    '[payload]\ntargets=["x86_64-unknown-linux-gnu","x86_64-pc-windows-gnullvm"]\n'
+                    'directories=["bin","docs","examples","metadata","resources"]\n'
+                ).encode(),
+                'Vapor-Home.toml': b'schema=1\n[home]\nproduct="ghf-studios/vapor"\n',
+                'Vapor-Instance.vapor.toml': (
+                    f'schema=1\n[instance]\nproduct="ghf-studios/vapor"\n'
+                    f'version="{VERSION}"\ntarget="{target}"\n'
+                ).encode(),
                 'metadata/toolchain.toml': b'schema=1\nchannel="stable"\nversion="1.97.0"\ndate="2026-07-09"\n',
                 **{f'bin/{target}/{binary}{suffix}': b'fixture executable' for binary in (
                     'vapor-entrypoint', 'vapor', 'vapor-installer', 'vapor-setup', 'vapor-gui',
@@ -118,6 +130,19 @@ class CandidateVerificationTests(unittest.TestCase):
         result = self.run_verifier()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)['version'], VERSION)
+
+    def test_rejects_app_manifest_as_vapor_instance_receipt(self):
+        path = self.directory / 'vapor-linux.tar.gz'
+        with tarfile.open(path, 'r:gz') as archive:
+            files = {member.name: archive.extractfile(member).read()
+                     for member in archive if member.isfile()}
+        files.pop('Vapor-Instance.vapor.toml')
+        files['App.vapor.toml'] = f'[root]\nname="vapor"\nversion="{VERSION}"\n'.encode()
+        self.write_archive(path, files)
+        self.manifest['archives']['linux'].update(size=path.stat().st_size,
+            sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        self.save()
+        self.reject('instance receipt')
 
     def test_rejects_wrong_dispatch_tag(self):
         self.reject('tag', '--candidate-tag', 'vapor-candidate-' + '0' * 64)

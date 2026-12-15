@@ -1,7 +1,7 @@
 schema = 1
 
-[vapor]
-id = "ghf-studios/vapor"
+[release]
+product = "ghf-studios/vapor"
 
 [ecosystem]
 reference = "ghf-studios/vapor"

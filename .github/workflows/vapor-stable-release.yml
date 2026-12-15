@@ -516,7 +516,8 @@ jobs:
             "$stage_root/bin/x86_64-pc-windows-gnullvm/vapor-setup.exe"
           mkdir -p "$context/staged-app" "$context/repo/release" "$context/platform/deploy/scripts"
           cp -R "$stage_root/." "$context/staged-app/"
-          cp "$client/Standalone-App.vapor.toml" "$context/repo/Standalone-App.vapor.toml"
+          cp "$client/Product.vapor.toml" "$context/repo/Product.vapor.toml"
+          cp "$client/Standalone-Release.vapor.toml" "$context/repo/Standalone-Release.vapor.toml"
           cp "$client/release/"* "$context/repo/release/"
           cp "$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Platform-Server/deploy/scripts/prepare-vapor-release-bundle.sh" \
             "$context/platform/deploy/scripts/prepare-vapor-release-bundle.sh"

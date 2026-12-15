@@ -33,7 +33,7 @@
 **Files:**
 - Create: Client-root `Source.vapor.toml` and `Product.vapor.toml`.
 - Modify: `Vapor/crates/vapor_client_provider/src/manifest.rs`, source discovery and focused tests.
-- Keep: `Standalone-App.vapor.toml` only as a temporary release-packaging input until Task 2 replaces the package receipt generation; it is not a source marker or identity fallback.
+- Retire: `Standalone-App.vapor.toml` entirely; the generated Vapor instance receipt now comes from the typed product and release inputs.
 
 **Interfaces:** `Source.vapor.toml` declares `[source] name`, `organization`, and `repository`; `Product.vapor.toml` declares `[product] name` and `organization`. Both infer IDs from those local declaration fields. The new source role is a root marker; the product role is identity-bearing but never a source-root marker.
 
@@ -48,24 +48,27 @@
 
 **Interfaces:** `Standalone-Release.vapor.toml` contains a product reference, ecosystem reference, registry endpoint, and payload target/directory policy. `Vapor-Instance.vapor.toml` contains a product reference and generated release version. `Vapor-Home.toml` references the product and carries only installation-root marker data.
 
-- [ ] Add failing package and install-verification tests asserting the receipt references the Vapor product and has the candidate version, and rejecting source-identity or app/depot manifests as receipts.
-- [ ] Generate the instance receipt from the typed product/release inputs; stop copying source identity into the standalone archive.
-- [ ] Remove redundant Vapor product identity from release/home policy and consume the canonical Product declaration.
-- [ ] Remove the temporary `Standalone-App.vapor.toml` package input and old `Vapor-Standalone.toml` filename in the same migration.
-- [ ] Run package/core/Installer tests and focused formatting/diff checks on existing targets.
+- [x] Add failing package and install-verification tests asserting the receipt references the Vapor product and has the candidate version, and rejecting source-identity or app/depot manifests as receipts.
+- [x] Generate the instance receipt from the typed product/release inputs; stop copying source identity into the standalone archive.
+- [x] Remove redundant Vapor product identity from release/home policy and consume the canonical Product declaration.
+- [x] Remove the temporary `Standalone-App.vapor.toml` package input and old `Vapor-Standalone.toml` runtime filename. Historical plans and explicit rejection tests may retain retired names as history/regressions.
+- [x] Run package/core/Installer tests and focused formatting/diff checks on existing targets.
 
 ### Task 3: Migrate callers, manifests, and documentation together
 
 **Files:** Client task/candidate/release code, hosted workflow contract tests, docs index/schema docs, Client and current first-party source manifests.
 
-- [ ] Update every parser, source-discovery path, release task, candidate verifier, GUI manifest classifier, docs bundle, test fixture, and operation recipe to the canonical filenames and reference keys.
-- [ ] Keep Loo-Cast `Workspace.vapor.toml` as its source/workspace identity and `Steam-Delivery.vapor.toml` as policy-only; keep Platform deployment inventory referenced to its workspace rather than redefining it.
-- [ ] Remove retired standalone manifest names and fields in the same migration; add regressions that reject them.
-- [ ] Run all affected Rust suites, Python release-contract tests, manifest/source inventories, scoped format checks, and `git diff --check`.
+- [x] Update current parsers, source-discovery paths, release task, candidate verifier, GUI classifier, workflow inputs, docs bundle, test fixtures, and operation guidance to canonical filenames and reference keys.
+- [x] Keep Loo-Cast `Workspace.vapor.toml` as its source/workspace identity and `Steam-Delivery.vapor.toml` as policy-only; keep Platform deployment inventory referenced to its workspace rather than redefining it. Update Steam beta configuration to `dev`; the Steamworks dashboard rename is user-owned.
+- [x] Remove retired standalone manifest names and fields from current runtime code and user docs; add regressions that reject the old receipt/source-marker roles.
+- [x] Run affected Rust suites, Python release-contract tests, manifest/branch inventories, scoped format checks, and `git diff --check`.
 
 ### Task 4: Local deployed smoke and checkpoint
 
-- [ ] Rebuild and locally deploy through the existing root and debug targets only.
-- [ ] Verify source listing distinguishes Vapor-Client and Loo-Cast; inspect the packaged Vapor instance receipt and run Installer validation against it.
-- [ ] Update the architecture map and foreground workstream with exact changed files, commits, verification, and remaining hosted/native-platform gates.
+- [x] Rebuild and locally deploy through the existing root and debug targets only.
+- [x] Verify the installed source listing distinguishes Vapor-Client and Loo-Cast. Package receipt generation and Installer receipt-validation regression tests pass.
+- [x] Inspect generated Linux and Windows standalone archives: each carries the expected Vapor product receipt, exact target, offline docs, and curated examples; neither contains Git metadata or agent instructions.
+- [x] Run the Installer product-instance receipt regression and validate both actual archive receipts against the generated version/target values.
+- [ ] Run an actual signed release through Installer install/activation. Local candidates are intentionally unsigned; hosted signing and paired native validation remain required first.
+- [ ] Reconcile, commit, and push the source changes, then record hosted paired Linux/Windows results in the architecture map and foreground workstream.
 

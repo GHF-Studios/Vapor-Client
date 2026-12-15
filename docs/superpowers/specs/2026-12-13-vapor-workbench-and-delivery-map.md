@@ -367,14 +367,12 @@ passes 91 tests locally. All three commits are present on `dev`; a complete
 paired signed release has not yet validated this preflight.
 
 The source/delivery ownership mismatch found during live inventory is
-resolved. The Client root is identified by `Standalone-App.vapor.toml`; the
-independent Loo-Cast checkout uses `Workspace.vapor.toml` for its source and
-workspace identity. Its `Steam-Delivery.vapor.toml` contains only Steam
-publishing policy. The shared source parser does not recognize the retired
-`App-Source.vapor.toml` filename, and the live installed CLI reported the two
-checkouts with distinct identities and ready distribution metadata. The GUI
-TOML semantic classifier now follows the same filename split. Historical
-plans retain the old filename only as migration history.
+resolved. Vapor-Client uses `Source.vapor.toml` for checkout identity and
+`Product.vapor.toml` for the shipped Vapor identity. Loo-Cast uses
+`Workspace.vapor.toml` for source/workspace identity and
+`Steam-Delivery.vapor.toml` for Steam policy. Steam beta upload configuration
+uses the `dev` branch name to match GitHub. Historical plans retain retired
+filenames only as migration history.
 
 The user-selected Linux root remains `/mnt/storage_alpha/Vapor`; no Cargo
 target or project files were migrated. Its existing `targets/path-reform`
@@ -596,28 +594,30 @@ Several different file families overlap or carry the same identity fields:
 | Current file family | Current role | Observed overlap |
 | --- | --- | --- |
 | `App-Source.vapor.toml` → `Steam-Delivery.vapor.toml` | Loo-Cast Steam product/depot selection, file allowlists, and runtime targets | Formerly duplicated Workspace identity; migration now removes that identity and uses top-level `[steam]` / `[runtime]` policy. |
-| `Standalone-App.vapor.toml` | Vapor-Client source identity and standalone release template | Uses the same `[root]` shape as app/depot manifests, but has no depot policy. |
-| `App.vapor.toml` | Installed runtime identity/content manifest | The installer derives it from the standalone template; source and installed forms share `[root]` semantics while having different owners/lifecycles. |
+| `Source.vapor.toml` | Vapor-Client source checkout identity | Identifies the repository and is a source-root marker; it does not declare the shipped product. |
+| `Product.vapor.toml` | Shipped Vapor product identity | The single identity source for release and installation lifecycle references. |
+| `Standalone-Release.vapor.toml` | Standalone payload, bootstrap, and target policy | References Product; owns release policy, not source identity or installation state. |
+| `Vapor-Home.toml` and `Vapor-Instance.vapor.toml` | Selected Vapor home marker and generated versioned package receipt | Reference Product; the instance receipt also records version and runtime target. |
+| `App.vapor.toml` | Application/depot-root manifest | Retains the app/depot role and is not used as Vapor's runtime receipt. |
 | `Workspace.vapor.toml` | Cargo/Vapor workspace identity, members, target and task-facing metadata | Repeated at repo and nested-workspace roots; may repeat project identity held by another root marker. |
 | `Registry.vapor.toml` and content-specific `*.vapor.toml` | Registry identity and typed content identity | These are distinct entity descriptions, not app or workspace configuration. |
-| `Vapor-Standalone.toml`, `Vapor-Build-Snapshot.toml`, `Vapor-Root.toml`, `Superworkspace.vapor.toml`, `release/*.toml`, `tasks/*.vapor` | Standalone payload/release, cache recipe, selected-root/superworkspace, target policy, and task definitions | Separate operational contracts, but not all use the same schema, discovery, or naming conventions; `Vapor-Standalone.toml` repeats its product ID in two sections. |
+| `Standalone-Release.vapor.toml`, `Vapor-Instance.vapor.toml`, `Vapor-Build-Snapshot.toml`, `Vapor-Root.toml`, `Superworkspace.vapor.toml`, `release/*.toml`, `tasks/*.vapor` | Standalone release policy and generated package receipt, cache recipe, selected-root/superworkspace, target policy, and task definitions | Release policy references `Product.vapor.toml`; the instance receipt records product, version, and target. Other operational contracts still need a systematic schema/discovery review. |
 
 `vapor_client_provider::manifest` chooses a typed identity role from filenames;
-workspace parsing is separate in Core/SDK, and standalone payload/installation
-metadata has additional parsers. Source discovery, Client development
-recognition, docs bundling, installer packaging, and CLI release code also have
-filename-specific logic. The Client source regression found in this pass came
-from `discovery.rs` maintaining its own partial source-marker list; it now
-consumes the parser's canonical candidate list. The live installed CLI
-consequently lists Client and Loo-Cast with their separate identities. This
-closes that defect, not the taxonomy problem.
+workspace parsing is separate in Core/SDK, and standalone release, home, and
+instance receipt metadata have typed parsers. Discovery, docs, installer,
+candidate packaging, candidate verification, and GUI recognition now consume
+the canonical roles. Focused package and release-contract suites pass locally;
+the complete paired hosted release has not yet validated this migration.
 
 The current cross-repository sample confirms the ownership ambiguity:
 
-- Vapor-Client's `Standalone-App.vapor.toml` identifies the source checkout as
-  `ghf-studios/vapor-client`; its `Vapor-Standalone.toml` describes the
-  packaged Vapor product as `ghf-studios/vapor`, and repeats that same ID in
-  both `[vapor]` and `[ecosystem]`.
+- Vapor-Client's `Source.vapor.toml` identifies the source checkout as
+  `ghf-studios/vapor-client`; `Product.vapor.toml` identifies the shipped
+  product as `ghf-studios/vapor`. `Standalone-Release.vapor.toml` references
+  that product, while `Vapor-Home.toml` and generated
+  `Vapor-Instance.vapor.toml` carry lifecycle references rather than duplicate
+  identity declarations.
 - Loo-Cast formerly repeated its root name, organization, version, and
   repository in both `App-Source.vapor.toml` and `Workspace.vapor.toml`.
   The migration removes the former identity and renames it
@@ -662,10 +662,15 @@ reform, so the following is the chosen migration contract:
    filenames and duplicate fields in the same migration. No alias filenames or
    legacy identity fallback are part of the target design.
 
-The first enacted reference rule is that `Vapor-Standalone.toml` declares the
-Vapor product ID once and uses `[ecosystem].reference` for the registry
-ecosystem it bootstraps. The ambiguous duplicate `[ecosystem].id` field is
-removed.
+The Vapor manifest-role migration is underway under
+`docs/superpowers/plans/2026-12-15-vapor-manifest-role-reform.md`. Its new
+release and receipt roles are implemented in Core, Installer, CLI, GUI,
+candidate packaging, hosted archive verification, and user-facing docs. The
+affected Rust suites and Python release-contract tests pass. The source-built
+Linux Developer install was locally refreshed from the selected root, and its
+source listing now identifies `vapor-client` and `loo-cast` separately. An
+actual staged standalone artifact still needs receipt inspection and Installer
+validation; paired native Linux/Windows hosted validation is also outstanding.
 
 The first source/delivery filename split is now implemented: Loo-Cast identity
 comes only from `Workspace.vapor.toml`; `Steam-Delivery.vapor.toml` is a
@@ -850,3 +855,23 @@ source using the existing HDD target.
   supply the selected root; setup no longer creates a home locator for it. The
   existing Steam bootstrap chooser remains available, but this integration has
   not yet been redesigned or runtime-verified.
+
+## Update — 2026-12-15 standalone package validation
+
+- Standalone staging now includes the curated offline documentation site and
+  Vapor-Examples source content required by `Standalone-Release.vapor.toml`.
+  The examples payload is limited to its README, Cargo manifest/lockfile,
+  workspace manifest, and content tree; Git internals and agent instructions
+  are omitted.
+- Locally generated Linux and Windows candidates were inspected under
+  `/mnt/storage_alpha/Vapor/output/candidates/local-manifest-validation-pair/`.
+  Both receipts identify `ghf-studios/vapor`, share version
+  `0.5.0-pre-alpha-0.1.17+local.manifest-check.2`, and name their expected
+  target. Both contain docs and examples and only their target runtime.
+- The provider/core suites pass (452 tests combined); Installer's focused
+  product-instance receipt regression, Rust formatting, and diff checks pass.
+  These local candidates are unsigned, so actual Installer activation remains
+  gated on hosted signing and paired native Linux/Windows validation.
+- The source changes remain uncommitted and unpublished. The prior successful
+  Client stable run #140 and following failed run #141 predate this package fix;
+  neither validates it.

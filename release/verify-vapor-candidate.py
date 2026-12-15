@@ -216,7 +216,9 @@ def verify_archive_structure(path, platform, manifest):
             require(0 <= member.size and expanded <= MAX_ARCHIVE_BYTES, 'archive exceeds expanded size limit')
             if normalized.startswith('bin/x86_64-'):
                 require(normalized == f'bin/{target}' or normalized.startswith(f'bin/{target}/'), 'archive contains wrong platform target')
-            if normalized in ('App.vapor.toml', 'metadata/toolchain.toml'):
+            if normalized in ('Product.vapor.toml', 'Standalone-Release.vapor.toml',
+                              'Vapor-Home.toml', 'Vapor-Instance.vapor.toml',
+                              'metadata/toolchain.toml'):
                 require(member.isfile() and member.size <= 64 * 1024, 'archive metadata must be bounded regular files')
                 stream = archive.extractfile(member)
                 require(stream is not None, 'archive metadata is unreadable')
@@ -225,9 +227,29 @@ def verify_archive_structure(path, platform, manifest):
     require(type(pin.get('schema')) is int and pin['schema'] == 1
             and {field: pin.get(field) for field in ('channel', 'version', 'date')} == manifest['toolchain'],
             'archive toolchain metadata mismatch')
-    app = metadata.get('App.vapor.toml', {}).get('root', {})
-    require(app.get('version') == manifest['version'] and app.get('name') == 'vapor-client'
-            and app.get('organization') == 'ghf-studios', 'archive application identity/version mismatch')
+    product = metadata.get('Product.vapor.toml', {})
+    identity = product.get('product', {})
+    require(type(product.get('schema')) is int and product['schema'] == 1
+            and identity.get('name') == 'vapor' and identity.get('organization') == 'ghf-studios',
+            'archive product identity mismatch')
+    product_id = 'ghf-studios/vapor'
+    release = metadata.get('Standalone-Release.vapor.toml', {})
+    require(type(release.get('schema')) is int and release['schema'] == 1
+            and release.get('release', {}).get('product') == product_id,
+            'archive standalone release policy mismatch')
+    home = metadata.get('Vapor-Home.toml', {})
+    require(type(home.get('schema')) is int and home['schema'] == 1
+            and home.get('home', {}).get('product') == product_id,
+            'archive Vapor home marker mismatch')
+    instance = metadata.get('Vapor-Instance.vapor.toml', {})
+    receipt = instance.get('instance', {})
+    require(type(instance.get('schema')) is int and instance['schema'] == 1
+            and receipt.get('product') == product_id
+            and receipt.get('version') == manifest['version']
+            and receipt.get('target') == target,
+            'archive Vapor instance receipt identity/version/target mismatch')
+    require('app.vapor.toml' not in seen,
+            'archive includes App.vapor.toml instead of keeping app/depot metadata separate')
     suffix = '.exe' if platform == 'windows' else ''
     for binary in ('vapor', 'vapor-entrypoint', 'vapor-installer', 'vapor-setup', 'vapor-gui',
                    'vapor-client-service', 'vapor-ide-host', 'vapor-steam-provider'):

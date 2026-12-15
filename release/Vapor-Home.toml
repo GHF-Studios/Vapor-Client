@@ -1,4 +1,4 @@
 schema = 1
 
-[vapor]
-id = "ghf-studios/vapor"
+[home]
+product = "ghf-studios/vapor"
