@@ -36,6 +36,15 @@
   its initial test-profile compile took 2m26s, and reruns reused the target.
   Scoped pinned-rustfmt and diff checks pass. The temporary task recipe was
   removed. No release or data move occurred.
+- Continued selected-root centralization in shared Vapor: `VaporRootLayout`
+  now owns the build-snapshot candidate base; snapshot candidate resolution,
+  managed-tool installation roots, and source-migration staging use its
+  accessors instead of repeating `cache/...`, `tools/...`, and `tmp` joins.
+  The full Vapor SDK workspace test passed after the new layout assertions
+  first failed on the missing accessors. Scoped rustfmt and `git diff --check`
+  pass. Verification reused the existing Linux debug target
+  `targets/linux/fe96664249db5832db6aa9cb994e7019c29bb489d3ab28a2cef37179defcdff5`;
+  no target/profile was added. The HDD currently reports 821 GiB free.
 - User clarified the selected HDD is mounted read/write. Codex’s normal
   workspace-write scope excluded the mount, but an elevated access request was
   approved and a create/delete probe succeeded; no mount or host permission
@@ -46,10 +55,11 @@
   or conflating them. Example: Vapor-Client is a source repo; Vapor is the
   shipped product. Loo-Cast source/workspace identity is distinct from its
   Steam product/depot delivery policy. No schema migration yet.
-- Next: update the parent submodule pointer/checkpoint, continue auditing
-  direct joins against the selected-root map while distinguishing source,
-  workspace, and app-instance paths, and use the identity recommendation to
-  resolve the manifest boundary before schema migration.
+- Next: update the parent submodule pointer/checkpoint, continue the bounded
+  audit of production joins while distinguishing selected-root, source,
+  workspace, and app-instance paths, then turn the agreed per-entity identity
+  recommendation into a concrete manifest reference contract before schema
+  migration.
 
 ## Current checkpoint — Stable candidate version collision preflight — 2026-12-14
 
