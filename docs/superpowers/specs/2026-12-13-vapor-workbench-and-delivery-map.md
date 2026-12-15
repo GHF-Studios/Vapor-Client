@@ -1032,3 +1032,16 @@ source using the existing HDD target.
 - Local Vapor submodule checkpoint: `92e83fa` (`fix(ide): generate runs from
   workspace graph`). The parent Client pointer and this progress record are
   still uncommitted; no changes were pushed.
+
+## Update — 2026-12-15 local deployment completed
+
+- Retried `vapor client deploy local`; the source-built authority completed and
+  promoted the Linux Client binaries into the existing app instance
+  `0.5.0-pre-alpha-0.1.18`. The temporary authority from the interrupted first
+  attempt was verified unused and removed before retrying.
+- `vapor ide sync` and `vapor ide status` now report current settings with 15
+  Cargo projects. RustRover generated run configurations for Loo-Cast and
+  Vapor Examples from their registered `sources/` workspace entries, using the
+  root-local launcher and relative workspace paths.
+- This is a local Linux deployment only. No public release, push, Windows gate,
+  or remote deployment occurred.
