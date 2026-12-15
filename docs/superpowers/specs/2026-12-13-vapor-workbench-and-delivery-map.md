@@ -319,9 +319,11 @@ cleanup or migration.
   full Developer setup. Run #364 then completed Windows recovery and all 233
   Linux helper tests, but Linux task execution still lacked Tracy's required
   X11/Wayland display. Commit `451f0e9` wraps Linux setup, task tests, and release
-  packaging in Xvfb and adds a workflow regression test. Run #365 is validating
-  the paired flow. The `task-version 1` header remains deferred until the signed
-  bootstrap contains its parser.
+  packaging in Xvfb and adds a workflow regression test. Run #365 has passed
+  Developer setup on both hosts, Windows recovery, all 234 Linux helper tests,
+  and the full Vapor-managed Platform Cargo test task; the Linux release package
+  build is still running. The `task-version 1` header remains deferred until the
+  signed bootstrap contains its parser.
 - The Linux Cargo target audit now measures `targets/path-reform` at 44 GiB and
   the managed hashed target at 56 GiB. Both use the same Rust release but have
   distinct Cargo fingerprints; current managed tasks select only the hashed
