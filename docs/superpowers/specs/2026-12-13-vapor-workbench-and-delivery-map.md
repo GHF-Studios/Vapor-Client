@@ -997,8 +997,15 @@ source using the existing HDD target.
 - This checkpoint remains local. No paired Windows release gate, public
   publication, or remote deployment was run.
 - Removed the obsolete generated `targets/path-reform` Cargo tree after
-  confirming current code resolves targets under `targets/linux/<stable
-  workspace-id>`. Its apparent size was 45 GB; the active 71 GB `targets/linux`
-  tree and current debug/release outputs were preserved. Filesystem free space
-  increased by 45 GB after the filesystem finished reclaiming the removed
-  tree's blocks.
+  confirming current code resolves targets under
+  `targets/linux/<stable-workspace-id>`. Its apparent size was 45 GB; the active
+  71 GB `targets/linux` tree and current debug/release outputs were preserved.
+  Filesystem free space increased by 45 GB after it finished reclaiming the
+  removed tree's blocks.
+- CLI setup documentation now calls Player and Developer **setup roles** and
+  states that `vapor app ...` manages installation while `vapor setup ...`
+  configures the installed instance. `git diff --check` passes; no app build was
+  needed for this documentation-only correction.
+- Local checkpoints now include Vapor `ec0debf`, Vapor-CLI `84ed6e6`, and Client
+  parent `d247f0e` plus this follow-up. The worktrees remain clean and the
+  branches are still local, ahead of GitHub.
