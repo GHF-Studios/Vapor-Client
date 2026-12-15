@@ -1,5 +1,22 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — protect Windows SSH authorization state — 2026-12-15
+
+- Vapor now creates the selected-root SSH access directory with a protected
+  Windows DACL for the current user and SYSTEM from the first instant, so key
+  and status-proof files inherit that boundary. Existing key/proof files are
+  secured before reading, and symlinked state paths are rejected by the path
+  validator. Linux retains its 0700/0600 protections.
+- Regression coverage: the policy test asserts protected Windows ACL entries; a
+  Linux test verifies a symlinked bearer proof is rejected. `vapor_client_application`
+  library tests pass 30/30, selected-root tests 5/5, typed manifest tests 15/15,
+  and package-receipt tests 8/8. Windows cross-target `cargo check` passes
+  using the already-installed managed target/compiler. No Windows-native runtime
+  test or release was run, so the ACL application still needs execution on
+  Windows before claiming cross-platform completion.
+- All checks reused the selected `/mnt/storage_alpha/Vapor` debug target.
+  No root, target, profile, or live installation was moved.
+
 ## Current checkpoint — RustRover guide follows root ownership — 2026-12-15
 
 - Rewrote `docs/rustrover-setup.md` to match the current selected-root

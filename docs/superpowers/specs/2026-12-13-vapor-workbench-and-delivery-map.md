@@ -1071,3 +1071,14 @@ source using the existing HDD target.
   summary, and `setup developer install --dry-run` prints only a generic
   precompiled-maintenance message rather than the concrete planned changes.
   Improve those before treating the setup flow as reviewable/recoverable.
+
+## Security update — selected-root SSH authorization state — 2026-12-15
+
+- Requester SSH keys, pinned host keys, and local status bearer proofs remain
+  under `<root>/platform/ssh-access/`. Linux uses owner-only directory/file
+  modes. Windows creates that directory with a protected DACL granting access
+  only to the current user and SYSTEM; new secret files inherit that boundary.
+  Existing state is secured before reads, and callers reject symlinked files.
+- This closes the source-level platform permission gap. Linux regression tests
+  and Windows cross-compilation pass; native Windows ACL behavior remains to be
+  exercised before calling the auth portion fully verified on both platforms.
