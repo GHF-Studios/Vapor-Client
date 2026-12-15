@@ -978,3 +978,21 @@ source using the existing HDD target.
   published in this update.
   Windows runtime/install behavior and the broader delivery reform remain
   open; do not treat the Linux local deploy as a paired release.
+
+## Update — 2026-12-15 RustRover run-config update stability
+
+- Generated run configurations for the selected Vapor root now invoke its
+  root-local `$PROJECT_DIR$/bin/vapor` launcher, so an app version update does
+  not leave those configurations pinned to an obsolete versioned executable.
+  External workspaces continue to use the selected installation's executable.
+- Added focused regression coverage for both selected-root and external
+  workspace paths. The complete `vapor_core` suite passes (360 tests), and the
+  scoped formatting check passes.
+- `vapor client deploy local` completed against the existing debug target and
+  deployed into the selected root's existing `0.5.0-pre-alpha-0.1.18` app
+  instance. `vapor ide sync` and `vapor ide status` both report the 15-project
+  selected-root configuration as current; the generated Client Build run
+  configuration uses `$PROJECT_DIR$/bin/vapor`. No second build profile or
+  Cargo target was created, and no existing target was removed.
+- This checkpoint remains local. No paired Windows release gate, public
+  publication, or remote deployment was run.
