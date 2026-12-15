@@ -312,13 +312,16 @@ cleanup or migration.
 - The Client’s explicit-root relocation command and UI are pushed through
   Vapor-Installer `2adc99d`; its library suite passes (36 tests). No live root
   copy or data migration occurred.
-- Platform Server CI clarified the task-parser rollout dependency. Run #362
-  passed the Windows recovery lane and all 232 Linux helper tests, then Linux
-  failed when stable Vapor 0.1.15 rejected the new `task-version 1` header.
-  Commit `0375bec` removes the header until a bootstrap containing the task
-  parser is published; run #363 is validating that correction. The versioned
-  task format remains the target contract, but is not yet usable by the current
-  Platform CI bootstrap.
+- Platform Server CI exposed two setup requirements after the task-parser
+  header was removed. Run #363 accepted the current task syntax and passed 232
+  helper tests, then failed because CI installed Rust without promoting Vapor
+  to Developer role. Commit `c45c663` changed both native setup lanes to run the
+  full Developer setup. Run #364 then completed Windows recovery and all 233
+  Linux helper tests, but Linux task execution still lacked Tracy's required
+  X11/Wayland display. Commit `451f0e9` wraps Linux setup, task tests, and release
+  packaging in Xvfb and adds a workflow regression test. Run #365 is validating
+  the paired flow. The `task-version 1` header remains deferred until the signed
+  bootstrap contains its parser.
 - The Linux Cargo target audit now measures `targets/path-reform` at 44 GiB and
   the managed hashed target at 56 GiB. Both use the same Rust release but have
   distinct Cargo fingerprints; current managed tasks select only the hashed
