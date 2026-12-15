@@ -17,6 +17,15 @@
 - All checks reused the selected `/mnt/storage_alpha/Vapor` debug target.
   No root, target, profile, or live installation was moved.
 
+## Current checkpoint — remove repository-local Rustup scratch script — 2026-12-15
+
+- The selected-root audit found a tracked, unreferenced `Vapor/aaaaaaaaaa.sh`
+  diagnostic that ran `sudo rm -rf .vapor` and created repository-local Cargo
+  and Rustup homes. No active caller or matching scratch directory exists; the
+  script is removed so this one-off path cannot be mistaken for Vapor's
+  supported toolchain setup. Existing root-managed Rust/Cargo homes and targets
+  were untouched.
+
 ## Current checkpoint — RustRover guide follows root ownership — 2026-12-15
 
 - Rewrote `docs/rustrover-setup.md` to match the current selected-root

@@ -1082,3 +1082,11 @@ source using the existing HDD target.
 - This closes the source-level platform permission gap. Linux regression tests
   and Windows cross-compilation pass; native Windows ACL behavior remains to be
   exercised before calling the auth portion fully verified on both platforms.
+
+## Path audit — remove repository-local toolchain scratch — 2026-12-15
+
+Removed the unreferenced `Vapor/aaaaaaaaaa.sh` diagnostic, which created
+`.vapor/{cargo-home,rustup-home}` inside a source checkout and started by
+running `sudo rm -rf .vapor`. No callers or current scratch directory existed.
+Vapor's supported toolchain and Cargo state remain under the explicitly selected
+root; no existing cache or target was moved or deleted.
