@@ -905,3 +905,28 @@ source using the existing HDD target.
 - The source changes remain uncommitted and unpublished. The prior successful
   Client stable run #140 and following failed run #141 predate this package fix;
   neither validates it.
+
+## Update — 2026-12-15 installation and setup boundary
+
+- Vapor Core now names the Player workspace operation `prepare_player_setup`;
+  the Installer service exposes the same `prepare_player_setup` name to both
+  CLI and GUI. It prepares the Player workspace receipt and canonical
+  Superworkspace; app acquisition, root launcher registration, and app removal
+  remain owned by the independent installation lifecycle. Installer copy now
+  calls command discovery “Vapor command registration,” not legacy integration.
+- Linux command registration rejects a non-UTF-8 selected root instead of
+  silently writing a lossy path into shell profiles. The regression test
+  verifies the typed error and preserves the exact path.
+- Focused local verification passed: Vapor Core (358 tests), Installer (37),
+  and Installer UI (9). Installer and UI were rerun offline with the canonical
+  Cargo home. All used existing root-managed debug target trees; no new profile
+  or target root was created.
+- The preinstalled CLI initially could not discover the current nested Vapor
+  source layout. Rebuilding the source CLI on the existing debug target allowed
+  `vapor client deploy local` to complete. Its Linux binaries were refreshed in
+  the selected root's existing `0.5.0-pre-alpha-0.1.18` app instance; this is a
+  local deployment, not a public release. Windows registration/runtime and a
+  Windows local deployment remain unverified.
+- The parent Client and nested Vapor and Vapor-Installer `dev` checkouts are
+  clean with these changes committed locally. They remain ahead of their
+  GitHub `origin/dev` refs; nothing in this update was pushed or published.
