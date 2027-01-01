@@ -108,13 +108,14 @@ Rules:
   permissions and stay out of repositories and portable setup exports.
   Platform SSH access state belongs below `platform/ssh-access/`.
 - Setup may run from a downloaded bootstrap outside the selected root, but
-  installation writes the stable launcher inside `<root>/bin` and registers
-  that selected root for command discovery. On Linux, Vapor owns marked,
-  reversible shell-profile blocks; on Windows, it owns the selected root's user
-  PATH entry and `VAPOR_ROOT` user variable. These are launch pointers, not
-  Vapor data stores. Updating or relocating the root repoints them; uninstall
-  removes only Vapor-managed entries for that root. Vapor does not create
-  XDG/registry data stores or home-directory root locators.
+  installation writes the stable launcher inside `<root>/bin`. The launcher
+  discovers its marked root from its own location; invoke it by its explicit
+  path or through a user-created shell alias. Vapor does not edit shell
+  profiles, global PATH, the Windows registry, user environment variables, or
+  home-directory root locators. Updating replaces app-owned release files;
+  uninstall removes the root-local launcher and app releases while preserving
+  the rest of the selected root unless the user chooses the separate erase
+  operation.
 - The root-local launcher resolves its root from its own location or an
   explicit `VAPOR_ROOT`, exports that root to child processes, and travels with
   a verified root copy. Steam/depot launchers are separate product-owned
@@ -195,8 +196,8 @@ remain independently callable, inspectable, and reversible.
 
 | Lifecycle/task | Expected behavior |
 | --- | --- |
-| Install / update / repair Vapor | Use the explicitly selected root, verify or replace app-owned files, maintain the root launcher and reversible command-discovery pointer; preserve setup, sources, and useful incremental state |
-| Uninstall Vapor | Remove app-owned releases, launchers, and command-discovery pointers; preserve role setup, sources, and other selected-root data unless the user chooses the separate erase operation |
+| Install / update / repair Vapor | Use the explicitly selected root, verify or replace app-owned files, maintain the root-local launcher; preserve setup, sources, and useful incremental state |
+| Uninstall Vapor | Remove app-owned releases and root-local launchers; preserve role setup, sources, and other selected-root data unless the user chooses the separate erase operation |
 | Set up / repair Player or Developer role | Reconcile only the selected role's declared tools and readiness; do not install or remove the Vapor application |
 | Promote / demote role | Change role through the same setup service and remove only tools owned by the role being removed |
 | Set up / restore workspace | Register or restore source identities and synchronize project-local IDE settings; report uncommitted changes and non-transferable secrets/build state explicitly |
@@ -1090,3 +1091,17 @@ Removed the unreferenced `Vapor/aaaaaaaaaa.sh` diagnostic, which created
 running `sudo rm -rf .vapor`. No callers or current scratch directory existed.
 Vapor's supported toolchain and Cargo state remain under the explicitly selected
 root; no existing cache or target was moved or deleted.
+
+## Runtime root identity — 2026-12-15
+
+- `VAPOR_ROOT` is the movable selected root; `VAPOR_INSTALL_ROOT` identifies
+  the active app release. Managed Rust/Cargo and Steam provider child processes
+  receive both explicitly, and stale inherited `VAPOR_HOME` is removed.
+- SteamCMD state belongs under `<VAPOR_ROOT>/steam`, never under a versioned
+  app release. SDK status reports the app installation root and selected root
+  separately. Root-local launchers require no global shell/PATH/registry
+  mutation, and the lifecycle table above now reflects that policy.
+- Existing HDD debug-target verification: Core 361/361, SDK Core 13/13, Steam
+  provider 7/7, CLI formatting and `cargo check -p vapor_sdk_cli` pass. The
+  Steam provider test asserts both root values and rejects ambient `VAPOR_HOME`.
+  Native Windows runtime setup and root relocation remain unverified.

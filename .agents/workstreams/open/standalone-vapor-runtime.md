@@ -4966,3 +4966,28 @@ Core-owned portable restore follow-up on 2026-12-06:
   170/170 tests pass; scoped rustfmt and all three submodule diff checks pass.
   No new Cargo target or profile was created. Warnings are existing dead-code
   warnings in Steam cleanup and an unrelated provider parameter.
+
+### Root-local command discovery and runtime identity correction — 2026-12-15
+
+- This checkpoint supersedes earlier notes in this workstream that said setup
+  writes shell-profile blocks, global/user PATH entries, or a home-root pointer.
+  Current policy is root-local launch only: install/repair writes
+  `<root>/bin/vapor[.cmd]`; Vapor does not edit shell profiles, global PATH,
+  registry, or user environment variables. Root relocation is copy, verify,
+  and invoke the copied root-local launcher.
+- Runtime identity now has two separate environment values: `VAPOR_ROOT` is
+  the explicitly selected, relocatable data/toolchain root; `VAPOR_INSTALL_ROOT`
+  identifies the active app release. Core Cargo processes, SDK status, generated
+  activation scripts, and Steam provider invocation use that distinction.
+  Inherited `VAPOR_HOME` is removed from managed Rust and Steam child processes;
+  it remains only in uninstall/migration cleanup for older installs.
+- SteamCMD persistent/login state now resolves beneath `<VAPOR_ROOT>/steam`,
+  independent of which versioned app release is active. The architecture map
+  and SDK workspace help text were corrected to match root-local command
+  discovery and the two-root contract.
+- Verification: Core 361/361 and SDK Core 13/13 passed in the existing HDD
+  debug target in the preceding work slice; the CLI workspace check passed
+  after formatting; Steam provider tests pass 7/7, including a regression for
+  distinct install/root environment values. No additional target/profile was
+  created. Native Windows runtime behavior and live install/relocation remain
+  unverified. No commit, push, publication, or deployment was performed.

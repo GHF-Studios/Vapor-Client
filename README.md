@@ -40,6 +40,11 @@ Steam app is still untouched and remains in its old layout. The implementation
 is tracked in
 [`docs/superpowers/plans/2026-11-03-vapor-standalone-runtime-and-products.md`](docs/superpowers/plans/2026-11-03-vapor-standalone-runtime-and-products.md).
 
+## Release Versioning
+
+Standalone Vapor's pre-alpha version form and immutable release rules are
+defined in [`release/VERSIONING.md`](release/VERSIONING.md).
+
 ## Repository Ownership
 
 - **Vapor Client** owns the standalone runtime, its independent installer and

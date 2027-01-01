@@ -344,13 +344,15 @@ class WorkflowBoundaryTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         workflow = (root / ".github/workflows/vapor-stable-release.yml").read_text()
         validation = workflow[workflow.index("  verify-candidate:"):workflow.index("  build-stage:")]
-        version_check = validation.index("- name: Require the next stable release version")
+        version_check = validation.index("- name: Require a newer stable SemVer release version")
         candidate_verify = validation.index("- name: Verify committed recursive gitlinks and pinned toolchain")
         candidate_upload = validation.index("- name: Upload the verified unsigned pair once")
         self.assertLess(candidate_verify, version_check)
         self.assertLess(version_check, candidate_upload)
         self.assertIn("choose-next-stable-version.py", validation)
         self.assertIn("--require-candidate", validation)
+        self.assertIn("release_version", workflow)
+        self.assertIn("newer stable SemVer release version", validation)
 
 
 if __name__ == "__main__":

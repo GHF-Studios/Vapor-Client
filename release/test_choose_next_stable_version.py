@@ -22,15 +22,23 @@ class NextStableVersionTests(unittest.TestCase):
         ])
         self.assertEqual(version, "0.5.0-pre-alpha-0.1.16")
 
-    def test_accepts_only_the_next_stable_version(self):
+    def test_accepts_a_newer_semver_release_version(self):
         VERSION_TOOL.require_candidate_version(
-            "0.5.0-pre-alpha-0.1.16", "0.5.0-pre-alpha-0.1.16"
+            "0.5.0-pre-alpha-0.19.0",
+            [((0, 1, 18), "0.5.0-pre-alpha-0.1.18")],
         )
 
-    def test_rejects_candidate_reusing_a_published_stable_version(self):
-        with self.assertRaisesRegex(ValueError, "next stable release version is 0.5.0-pre-alpha-0.1.16"):
+    def test_rejects_candidate_not_newer_than_a_published_stable_version(self):
+        with self.assertRaisesRegex(ValueError, "latest verified stable version 0.5.0-pre-alpha-0.19.0"):
             VERSION_TOOL.require_candidate_version(
-                "0.5.0-pre-alpha-0.1.15", "0.5.0-pre-alpha-0.1.16"
+                "0.5.0-pre-alpha-0.1.18",
+                [((0, 19, 0), "0.5.0-pre-alpha-0.19.0")],
+            )
+
+    def test_rejects_malformed_candidate_release_version(self):
+        with self.assertRaisesRegex(ValueError, "pinned pre-alpha SemVer policy"):
+            VERSION_TOOL.require_candidate_version(
+                "0.5.0-pre-alpha-0.19", [((0, 1, 18), "0.5.0-pre-alpha-0.1.18")]
             )
 
     def test_parses_complete_release_history_for_the_expected_platform(self):

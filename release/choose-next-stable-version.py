@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select the next stable pre-alpha release after verifying each platform feed."""
+"""Select or validate a stable pre-alpha SemVer release against both feeds."""
 
 import argparse
 import json
@@ -126,11 +126,21 @@ def next_stable_version(verified: list[tuple[tuple[int, int, int], str]]) -> str
     return f"0.5.0-pre-alpha-{major}.{minor}.{patch + 1}"
 
 
-def require_candidate_version(candidate: str, expected: str) -> None:
-    if candidate != expected:
+def require_candidate_version(
+    candidate: str,
+    latest_verified: list[tuple[tuple[int, int, int], str]],
+) -> None:
+    match = VERSION_PATTERN.fullmatch(candidate)
+    if match is None:
+        raise ValueError(f"candidate version {candidate} violates the pinned pre-alpha SemVer policy")
+    if not latest_verified:
+        raise ValueError("at least one verified stable platform version is required")
+    candidate_parts = tuple(map(int, match.groups()))
+    latest_parts, latest_version = max(latest_verified)
+    if candidate_parts <= latest_parts:
         raise ValueError(
-            f"candidate version {candidate} is stale or out of sequence; "
-            f"the next stable release version is {expected}. Repackage and revalidate the candidate"
+            f"candidate version {candidate} is not newer than the latest verified stable version "
+            f"{latest_version}. Repackage and revalidate the candidate"
         )
 
 
@@ -155,10 +165,9 @@ def main() -> None:
         (tuple(map(int, VERSION_PATTERN.fullmatch(version).groups())), version)
         for version in published
     )
-    expected = next_stable_version(verified)
     if args.require_candidate is not None:
         try:
-            require_candidate_version(args.require_candidate, expected)
+            require_candidate_version(args.require_candidate, verified)
         except ValueError as error:
             raise SystemExit(f"stable candidate version check failed: {error}") from None
         try:
@@ -167,9 +176,9 @@ def main() -> None:
             raise SystemExit(f"stable candidate version check failed: {error}") from None
         for platform in PLATFORMS:
             require_immutable_release_absent(args.require_candidate, platform)
-        print(f"Candidate version {expected} is the next stable release version.")
+        print(f"Candidate version {args.require_candidate} is newer than all verified stable releases.")
     else:
-        print(expected)
+        print(next_stable_version(verified))
 
 
 if __name__ == "__main__":

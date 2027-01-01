@@ -20,6 +20,10 @@ on:
         description: Successful validation workflow run whose signed artifact is published
         type: string
         required: false
+      release_version:
+        description: Explicit pre-alpha SemVer version for candidate packaging; omit to use the next patch
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -44,6 +48,7 @@ jobs:
           VALIDATION: ${{ inputs.validation }}
           CANDIDATE_TAG: ${{ inputs.candidate_tag }}
           VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -euo pipefail
           if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' ]]; then
@@ -52,6 +57,14 @@ jobs:
           fi
           if [[ "$VALIDATION" =~ ^(validate-candidate|publish-candidate)$ && "$REF" != 'refs/heads/main' ]]; then
             echo 'Candidate signing, validation, and publication can only be dispatched from main.' >&2
+            exit 1
+          fi
+          if [[ -n "$RELEASE_VERSION" && "$VALIDATION" != 'candidate' ]]; then
+            echo 'release_version is only supported when packaging a candidate.' >&2
+            exit 1
+          fi
+          if [[ -n "$RELEASE_VERSION" && ! "$RELEASE_VERSION" =~ ^0\.5\.0-pre-alpha-(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo 'release_version must follow the pinned 0.5.0-pre-alpha-N.N.N SemVer policy.' >&2
             exit 1
           fi
           if [[ "$VALIDATION" =~ ^(validate-candidate|publish-candidate)$ && ! "$CANDIDATE_TAG" =~ ^vapor-candidate-[0-9a-f]{64}$ ]]; then
@@ -143,7 +156,7 @@ jobs:
             --source-root "$GITHUB_WORKSPACE/candidate-source" \
             --github-output "$GITHUB_OUTPUT"
 
-      - name: Require the next stable release version
+      - name: Require a newer stable SemVer release version
         shell: bash
         env:
           CANDIDATE_VERSION: ${{ steps.verified.outputs.version }}
@@ -672,6 +685,7 @@ jobs:
         env:
           WINDOWS_BOOTSTRAP_VERSION: ${{ needs.build-stage.outputs.version }}
           LINUX_BOOTSTRAP_VERSION: ${{ needs.linux-native-build.outputs.version }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -euo pipefail
           context="$RUNNER_TEMP/vapor-package-context"
@@ -690,6 +704,10 @@ jobs:
           chmod a+x "$linux_vapor"
           test -x "$linux_vapor"
           candidate="$RUNNER_TEMP/vapor-release-candidate"
+          release_args=()
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            release_args+=(--release-version "$RELEASE_VERSION")
+          fi
           task_output="$("$linux_vapor" root package-release-candidate \
             --source-root "$client" \
             --linux-stage-root "$linux_stage" \
@@ -698,7 +716,8 @@ jobs:
             --openssh-root "$openssh" \
             --output-dir "$candidate" \
             --bootstrap-version "$WINDOWS_BOOTSTRAP_VERSION" \
-            --bootstrap-version "$LINUX_BOOTSTRAP_VERSION" 2>&1)" || {
+            --bootstrap-version "$LINUX_BOOTSTRAP_VERSION" \
+            "${release_args[@]}" 2>&1)" || {
               printf '%s\n' "$task_output" >&2
               exit 1
             }
