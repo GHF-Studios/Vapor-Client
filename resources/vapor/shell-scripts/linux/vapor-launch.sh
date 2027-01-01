@@ -237,7 +237,21 @@ case "$launch_target" in
         fi
         run_command "$installer" "$@"
         ;;
-    play|launcher|studio|ide|chooser)
+    ide)
+        case "${1:-}" in
+            status|repair|sync|run)
+                run_command "$vapor" "$launch_target" "$@"
+                ;;
+            *)
+                if [ ! -x "$entrypoint" ]; then
+                    echo "error: the Vapor launch helper is missing: $entrypoint" >&2
+                    exit 127
+                fi
+                run_command "$entrypoint" "$launch_target" "$@"
+                ;;
+        esac
+        ;;
+    play|launcher|studio|chooser)
         if [ ! -x "$entrypoint" ]; then
             echo "error: the Vapor launch helper is missing: $entrypoint" >&2
             exit 127

@@ -108,9 +108,14 @@ Rules:
   permissions and stay out of repositories and portable setup exports.
   Platform SSH access state belongs below `platform/ssh-access/`.
 - Setup may run from a downloaded bootstrap outside the selected root, but
-  installation writes the stable launcher inside `<root>/bin`. Vapor does not
-  add itself to shell profiles, user PATH, registry, XDG, desktop integration,
-  or home-directory locator files.
+  installation writes the stable launcher inside `<root>/bin`. The launcher
+  discovers its marked root from its own location; invoke it by its explicit
+  path or through a user-created shell alias. Vapor does not edit shell
+  profiles, global PATH, the Windows registry, user environment variables, or
+  home-directory root locators. Updating replaces app-owned release files;
+  uninstall removes the root-local launcher and app releases while preserving
+  the rest of the selected root unless the user chooses the separate erase
+  operation.
 - The root-local launcher resolves its root from its own location or an
   explicit `VAPOR_ROOT`, exports that root to child processes, and travels with
   a verified root copy. Steam/depot launchers are separate product-owned
@@ -173,12 +178,30 @@ The shared service owns operation meaning, readiness, parameters, progress,
 results, cancellation, and recovery. GUI and CLI are surfaces over the same
 operations and state; neither implements a parallel workflow universe.
 
+Keep three product lifecycles distinct:
+
+- **Install Vapor:** acquire, update, repair, relocate, or uninstall the Vapor
+  application under the explicitly selected root. Own the root-local launcher
+  and the reversible command-discovery pointer. This does not choose Player or
+  Developer role or provision role-specific tools.
+- **Set up Vapor:** choose or change Player/Developer role and reconcile the
+  tools and readiness required by that role. This does not install or remove
+  the Vapor application itself.
+- **Set up a workspace:** register/open source workspaces and keep project
+  integrations such as RustRover configuration synchronized with the workspace
+  graph. This does not change application installation or setup role.
+
+These operations may be offered together in the UI when useful, but they must
+remain independently callable, inspectable, and reversible.
+
 | Lifecycle/task | Expected behavior |
 | --- | --- |
-| Install / promote to Developer | Choose root; establish managed layout; detect required host prerequisites; provision required Vapor tools; register sources; produce a readiness report |
-| Repair / update | Reconcile the same declared setup and verify/replace owned files without resetting authored source or useful incremental state |
-| Restore | Recreate a declared setup from exportable configuration and source identities; report uncommitted changes and non-transferable secrets/build state explicitly |
-| Uninstall / demote | Preview owned files and effects; remove selected owned scope while preserving authored source unless explicitly included |
+| Install / update / repair Vapor | Use the explicitly selected root, verify or replace app-owned files, maintain the root-local launcher; preserve setup, sources, and useful incremental state |
+| Uninstall Vapor | Remove app-owned releases and root-local launchers; preserve role setup, sources, and other selected-root data unless the user chooses the separate erase operation |
+| Set up / repair Player or Developer role | Reconcile only the selected role's declared tools and readiness; do not install or remove the Vapor application |
+| Promote / demote role | Change role through the same setup service and remove only tools owned by the role being removed |
+| Set up / restore workspace | Register or restore source identities and synchronize project-local IDE settings; report uncommitted changes and non-transferable secrets/build state explicitly |
+| Erase selected root | Preview all owned files and external pointers, then erase only after explicit confirmation |
 | Build / test / check / format / package / local deploy | Run local Vapor tasks from registered source using selected root, managed tool identities, fixed profiles, and visible outputs |
 | Git work | Expose local Git concepts with Vapor context and previews; use system Git provider; remote GitHub actions require explicit online operation |
 | RustRover | Maintain project/module configuration from the workspace graph; never rewrite global IDE settings |
@@ -310,6 +333,8 @@ renaming or copying that tree can force rebuilds; reconcile its use before any
 cleanup or migration.
 
 ### Latest evidence — 2026-12-15
+
+- Client candidate `05352636b265cc1495c79bf8ec1a3291008f45be6e7024b131d93ec23c703a39`, built from source commit `5600d53`, passed signed candidate verification and both native Linux/Windows install lifecycle gates in run #142 (`49487290030`). Publish-only run #143 (`49497411896`) initially hit GitHub API HTTP 502 while verifying the prior run; retrying only failed jobs succeeded. Publication then passed its detached Windows setup smoke and retired the temporary role bootstrap. The live downloads page now advertises `0.5.0-pre-alpha-0.1.16` on both Linux and Windows. No rebuild occurred during publication. Setup archive SHA-256 values on the live page: Linux `2e9e5a3fd71765435b78c24254c5fa0b1af77ba8f3a94d2e1547c663b34ada7b`; Windows `ad5b3948091890e58c956ca05fcd603d75de089880a1e81980459142ccb95ec3`.
 
 - Manifest ownership split is pushed across Vapor `4e131a4`, Vapor-CLI
   `a69a6a9`, Loo-Cast `cd3f03e`, and Client `c393155`. Loo-Cast identity now
@@ -607,8 +632,10 @@ Several different file families overlap or carry the same identity fields:
 workspace parsing is separate in Core/SDK, and standalone release, home, and
 instance receipt metadata have typed parsers. Discovery, docs, installer,
 candidate packaging, candidate verification, and GUI recognition now consume
-the canonical roles. Focused package and release-contract suites pass locally;
-the complete paired hosted release has not yet validated this migration.
+the canonical roles. The paired hosted candidate and publish-only runs (#142
+and #143) validated and published the `.1.16` package for both native targets.
+A separate Installer release-marker regression was found afterward and fixed
+on `dev`; that fix still needs its own paired candidate.
 
 The current cross-repository sample confirms the ownership ambiguity:
 
@@ -662,15 +689,16 @@ reform, so the following is the chosen migration contract:
    filenames and duplicate fields in the same migration. No alias filenames or
    legacy identity fallback are part of the target design.
 
-The Vapor manifest-role migration is underway under
-`docs/superpowers/plans/2026-12-15-vapor-manifest-role-reform.md`. Its new
-release and receipt roles are implemented in Core, Installer, CLI, GUI,
-candidate packaging, hosted archive verification, and user-facing docs. The
-affected Rust suites and Python release-contract tests pass. The source-built
-Linux Developer install was locally refreshed from the selected root, and its
-source listing now identifies `vapor-client` and `loo-cast` separately. An
-actual staged standalone artifact still needs receipt inspection and Installer
-validation; paired native Linux/Windows hosted validation is also outstanding.
+The core manifest-role migration is implemented across Core, Installer, CLI,
+GUI, candidate packaging, hosted archive verification, and user-facing docs.
+The affected Rust suites and Python release-contract tests pass. Generated
+Linux and Windows archives were inspected for product receipt, target, docs,
+and examples, then the signed `.1.16` candidate passed paired native
+Linux/Windows install gates and was published without rebuilding. The local
+Linux Developer source listing distinguishes `vapor-client` and `loo-cast`.
+The later Installer marker-validation fix is pushed to `dev` and passes its
+37-test suite plus a local `.1.16` install smoke, but is not in the published
+release yet; a paired candidate is still required for that fix.
 
 The first source/delivery filename split is now implemented: Loo-Cast identity
 comes only from `Workspace.vapor.toml`; `Steam-Delivery.vapor.toml` is a
@@ -838,11 +866,14 @@ source using the existing HDD target.
 
 ## Update — 2026-12-15 root-local entrypoint checkpoint
 
-- Setup/install/repair and the explicit `ensure-launcher` operation create a
-  stable launcher inside the chosen root (`bin/vapor` or `bin/vapor.cmd`). They
-  no longer write the user's shell profiles or PATH. Vapor root discovery uses explicit
-  `VAPOR_ROOT` or the running executable's marked-root ancestry; the home-root
-  locator is no longer consulted.
+- Install/repair and the explicit `ensure-launcher` operation create a stable
+  launcher inside the chosen root (`bin/vapor` or `bin/vapor.cmd`) and register
+  it for command discovery. Linux uses marked shell-profile blocks; Windows
+  uses the selected root's User PATH and `VAPOR_ROOT`. Setup role changes do
+  not own this registration. Uninstall removes only the selected root's
+  managed entries. Vapor root discovery uses explicit `VAPOR_ROOT` or the
+  running executable's marked-root ancestry; the home-root locator is not
+  consulted.
 - Root relocation is now copy-and-verify only. The root-local launcher travels
   with the copy; relocation no longer writes or repoints an external home file.
   Previously-created `.vapor-root` files are recognized only by explicit
@@ -875,3 +906,202 @@ source using the existing HDD target.
 - The source changes remain uncommitted and unpublished. The prior successful
   Client stable run #140 and following failed run #141 predate this package fix;
   neither validates it.
+
+## Update — 2026-12-15 installation and setup boundary
+
+- Vapor Core now names the Player workspace operation `prepare_player_setup`;
+  the Installer service exposes the same `prepare_player_setup` name to both
+  CLI and GUI. It prepares the Player workspace receipt and canonical
+  Superworkspace; app acquisition, root launcher registration, and app removal
+  remain owned by the independent installation lifecycle. Installer copy now
+  calls command discovery “Vapor command registration,” not legacy integration.
+- Linux command registration rejects a non-UTF-8 selected root instead of
+  silently writing a lossy path into shell profiles. The regression test
+  verifies the typed error and preserves the exact path.
+- Focused local verification passed: Vapor Core (358 tests), Installer (37),
+  and Installer UI (9). Installer and UI were rerun offline with the canonical
+  Cargo home. All used existing root-managed debug target trees; no new profile
+  or target root was created.
+- The preinstalled CLI initially could not discover the current nested Vapor
+  source layout. Rebuilding the source CLI on the existing debug target allowed
+  `vapor client deploy local` to complete. Its Linux binaries were refreshed in
+  the selected root's existing `0.5.0-pre-alpha-0.1.18` app instance; this is a
+  local deployment, not a public release. Windows registration/runtime and a
+  Windows local deployment remain unverified.
+- The parent Client and nested Vapor and Vapor-Installer `dev` checkouts are
+  clean with these changes committed locally. They remain ahead of their
+  GitHub `origin/dev` refs; nothing in this update was pushed or published.
+
+## Update — 2026-12-15 unified command and local deployment verification
+
+- The top-level `vapor` CLI now routes setup, app lifecycle, workspace creation,
+  source cloning, and RustRover operations through the bundled Installer
+  service; native inspection/export/restore operations stay in the CLI where
+  they already have a shared implementation. Linux and Windows launchers route
+  `ide status|repair|sync|run` to the CLI while bare `ide` still opens the IDE.
+- Source discovery now prioritizes the selected root's `sources/` checkout,
+  avoiding the installed app release's decoy Superworkspace marker when
+  commands are started from the root launcher. A successful local Client
+  deployment refreshes the root-local launcher from the promoted app wrapper.
+- Verification: `vapor_core` (358 tests), Installer core (38), Installer UI
+  (9), Vapor CLI (177), product-layout (31), scoped formatting checks, Windows
+  CLI cross-check with the managed LLVM-MinGW compiler, and Linux CLI build
+  pass.
+  A local `vapor client deploy local` completed and updated the selected root's
+  existing `0.5.0-pre-alpha-0.1.18` instance. `vapor ide status` resolves the
+  expected root/source and reports current project settings; the root launcher
+  matches the installed wrapper. This is a local deploy only, not a public
+  release.
+- The deploy reused Vapor's workspace-specific target root under the selected
+  HDD root. An initial manual Windows cross-check omitted the managed C
+  compiler from `PATH`; rerunning with the provisioned LLVM-MinGW toolchain
+  passed. The interrupted first deploy was stopped before completion and was
+  then rerun successfully; no target data was deleted.
+- The installed root-local `vapor` command is discoverable in a fresh
+  interactive shell. Live `vapor --help`, `vapor setup status`,
+  `vapor setup developer install --dry-run`, `vapor source status`, and
+  `vapor app versions` all route through the selected root. The current setup
+  reports Developer role, 15 current RustRover Cargo projects, and the expected
+  seven-workspace source tree.
+- A read-only local inventory found a stale 16 KB `~/.local/share/vapor`
+  state/log tree. Its saved source path pointed to the old `/home/leslieghf/Vapor`
+  workspace; the two saved composition entries were already present in newer
+  root-local Studio state, and current root-local logs were being updated. No
+  Vapor process was using the old tree, so it was removed. The separate old
+  `/home/leslieghf/Vapor` workspace remains untouched: it has no source
+  checkouts or Vapor root marker, but it does contain personal RustRover state
+  and run configurations, including a stale absolute app-version path and a
+  Loo-Cast configuration not present in the selected root. Reconcile those IDE
+  files deliberately before removing that workspace.
+- Local checkpoints: Client `613735c`, Vapor `efd219d`, CLI `c45139f`, and
+  Installer `24ef6e0`. These repositories and their active worktrees are clean;
+  their `dev` branches remain ahead of GitHub. Nothing was pushed or publicly
+  published in this update.
+  Windows runtime/install behavior and the broader delivery reform remain
+  open; do not treat the Linux local deploy as a paired release.
+
+## Update — 2026-12-15 RustRover run-config update stability
+
+- Generated run configurations for the selected Vapor root now invoke its
+  root-local `$PROJECT_DIR$/bin/vapor` launcher, so an app version update does
+  not leave those configurations pinned to an obsolete versioned executable.
+  External workspaces continue to use the selected installation's executable.
+- Added focused regression coverage for both selected-root and external
+  workspace paths. The complete `vapor_core` suite passes (360 tests), and the
+  scoped formatting check passes.
+- `vapor client deploy local` completed against the existing debug target and
+  deployed into the selected root's existing `0.5.0-pre-alpha-0.1.18` app
+  instance. `vapor ide sync` and `vapor ide status` both report the 15-project
+  selected-root configuration as current; the generated Client Build run
+  configuration uses `$PROJECT_DIR$/bin/vapor`. No second build profile or
+  Cargo target was created, and no existing target was removed.
+- This checkpoint remains local. No paired Windows release gate, public
+  publication, or remote deployment was run.
+- Removed the obsolete generated `targets/path-reform` Cargo tree after
+  confirming current code resolves targets under
+  `targets/linux/<stable-workspace-id>`. Its apparent size was 45 GB; the active
+  71 GB `targets/linux` tree and current debug/release outputs were preserved.
+  Filesystem free space increased by 45 GB after it finished reclaiming the
+  removed tree's blocks.
+- CLI setup documentation now calls Player and Developer **setup roles** and
+  states that `vapor app ...` manages installation while `vapor setup ...`
+  configures the installed instance. `git diff --check` passes; no app build was
+  needed for this documentation-only correction.
+- Local checkpoints now include Vapor `ec0debf`, Vapor-CLI `84ed6e6`, and Client
+  parent `d247f0e` plus this follow-up. The worktrees remain clean and the
+  branches are still local, ahead of GitHub.
+
+## Update — 2026-12-15 RustRover run discovery follows the workspace graph
+
+- RustRover run configurations for Vapor workspaces now come from the selected
+  `VaporSuperworkspace` repository inventory, filtered to repositories declared
+  as Vapor Workspaces. This replaces immediate-child filesystem scanning, so
+  registered workspaces below `sources/` are included without another
+  path-specific exception.
+- Added a regression fixture with `sources/Loo-Cast/Workspace.vapor.toml`; it
+  verifies that the generated run entry invokes the selected root's stable
+  launcher and uses the root-relative workspace directory.
+- Verification: the focused regression passes; all 361 `vapor_core` tests pass
+  serially; formatting and diff checks pass. One parallel suite run had an
+  intermittent Git-version assertion, which passed when isolated and in the
+  serial suite.
+- The local deployment operation compiled the updated Client binaries, but its
+  source-authority promotion did not complete visibly in this session. The
+  existing app instance has not been verified as updated; inspect the pending
+  deployment authority before retrying. No public release or remote deployment
+  occurred.
+- Local Vapor submodule checkpoint: `92e83fa` (`fix(ide): generate runs from
+  workspace graph`). The parent Client pointer and this progress record are
+  still uncommitted; no changes were pushed.
+
+## Update — 2026-12-15 local deployment completed
+
+- Retried `vapor client deploy local`; the source-built authority completed and
+  promoted the Linux Client binaries into the existing app instance
+  `0.5.0-pre-alpha-0.1.18`. The temporary authority from the interrupted first
+  attempt was verified unused and removed before retrying.
+- `vapor ide sync` and `vapor ide status` now report current settings with 15
+  Cargo projects. RustRover generated run configurations for Loo-Cast and
+  Vapor Examples from their registered `sources/` workspace entries, using the
+  root-local launcher and relative workspace paths.
+- This is a local Linux deployment only. No public release, push, Windows gate,
+  or remote deployment occurred.
+
+- During the final IDE check, corrected the status hint from the unsupported
+  `validate` command to the supported `vapor ide sync` operation. The existing
+  CLI parser regression passes. Local CLI checkpoint: `8cfd06b`; refreshed
+  local Client deployment is in progress.
+
+- The follow-up local deployment completed. `vapor ide status` now reports the
+  supported `vapor ide sync` hint, and the 15-project IDE configuration remains
+  current. Both local-only changes are present in the selected app instance.
+- Final local Vapor checkpoint: `1c1b48a` keeps the Superworkspace type import
+  available on Windows as well as Linux. The Client parent pin is being advanced
+  to this commit; no new rebuild was needed for the import-only adjustment.
+
+## Update — 2026-12-15 live setup lifecycle check
+
+- The selected-root app is installed and reports `0.5.0-pre-alpha-0.1.18` as
+  active. `vapor setup status` independently reports Developer role, the same
+  app/root pair, current RustRover state, and 15 Cargo projects. The app-version
+  listing and setup inspection are distinct operations in the live CLI.
+- Current Developer readiness: managed Rust, both cross-targets/linkers,
+  SteamCMD, and Tracy report ready; managed OpenSSH is missing. No setup repair
+  or provisioning mutation was run.
+- Two UX gaps are now evidenced: linker readiness appears twice in the status
+  summary, and `setup developer install --dry-run` prints only a generic
+  precompiled-maintenance message rather than the concrete planned changes.
+  Improve those before treating the setup flow as reviewable/recoverable.
+
+## Security update — selected-root SSH authorization state — 2026-12-15
+
+- Requester SSH keys, pinned host keys, and local status bearer proofs remain
+  under `<root>/platform/ssh-access/`. Linux uses owner-only directory/file
+  modes. Windows creates that directory with a protected DACL granting access
+  only to the current user and SYSTEM; new secret files inherit that boundary.
+  Existing state is secured before reads, and callers reject symlinked files.
+- This closes the source-level platform permission gap. Linux regression tests
+  and Windows cross-compilation pass; native Windows ACL behavior remains to be
+  exercised before calling the auth portion fully verified on both platforms.
+
+## Path audit — remove repository-local toolchain scratch — 2026-12-15
+
+Removed the unreferenced `Vapor/aaaaaaaaaa.sh` diagnostic, which created
+`.vapor/{cargo-home,rustup-home}` inside a source checkout and started by
+running `sudo rm -rf .vapor`. No callers or current scratch directory existed.
+Vapor's supported toolchain and Cargo state remain under the explicitly selected
+root; no existing cache or target was moved or deleted.
+
+## Runtime root identity — 2026-12-15
+
+- `VAPOR_ROOT` is the movable selected root; `VAPOR_INSTALL_ROOT` identifies
+  the active app release. Managed Rust/Cargo and Steam provider child processes
+  receive both explicitly, and stale inherited `VAPOR_HOME` is removed.
+- SteamCMD state belongs under `<VAPOR_ROOT>/steam`, never under a versioned
+  app release. SDK status reports the app installation root and selected root
+  separately. Root-local launchers require no global shell/PATH/registry
+  mutation, and the lifecycle table above now reflects that policy.
+- Existing HDD debug-target verification: Core 361/361, SDK Core 13/13, Steam
+  provider 7/7, CLI formatting and `cargo check -p vapor_sdk_cli` pass. The
+  Steam provider test asserts both root values and rejects ambient `VAPOR_HOME`.
+  Native Windows runtime setup and root relocation remain unverified.

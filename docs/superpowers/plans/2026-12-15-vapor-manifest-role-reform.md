@@ -69,6 +69,23 @@
 - [x] Verify the installed source listing distinguishes Vapor-Client and Loo-Cast. Package receipt generation and Installer receipt-validation regression tests pass.
 - [x] Inspect generated Linux and Windows standalone archives: each carries the expected Vapor product receipt, exact target, offline docs, and curated examples; neither contains Git metadata or agent instructions.
 - [x] Run the Installer product-instance receipt regression and validate both actual archive receipts against the generated version/target values.
-- [ ] Run an actual signed release through Installer install/activation. Local candidates are intentionally unsigned; hosted signing and paired native validation remain required first.
-- [ ] Reconcile, commit, and push the source changes, then record hosted paired Linux/Windows results in the architecture map and foreground workstream.
+- [x] Run an actual signed candidate through hosted signing and native Linux/Windows Installer install lifecycle gates (Client run #142, `49487290030`). Publish that exact candidate without rebuilding (run #143, `49497411896`); detached Windows setup smoke and temporary role-bootstrap retirement passed. The stable downloads page lists `0.5.0-pre-alpha-0.1.16` for both platforms.
+- [x] Reconcile, commit, and push the source changes; record the paired hosted Linux/Windows candidate and publication results in the architecture map and foreground workstream. Follow-up: the published `.1.16` setup exposed a separate Installer marker-validation bug; its fix is now pushed and locally verified, but still needs a new paired candidate before it reaches users.
+
+### Follow-up — Current release marker acceptance — 2026-12-15
+
+- The installed `0.1.16` Developer setup hit a stale exact-text check in
+  `resources/vapor/tools/_shared/vapor_tools/discovery_paths.rs`. The release
+  correctly carries `[home].product`; the checker expected the retired
+  `[vapor].id` shape. A schema/product TOML check now matches the canonical
+  contract. Regression coverage reproduced the failure, then all 37 Installer
+  tests passed on the existing Linux debug target. A locally built debug
+  Installer completed `dev-env install` against `.1.16` without the marker
+  error; status still lists managed OpenSSH as missing, so setup readiness
+  needs separate reconciliation. The stable release does not yet include this
+  fix. The fix is committed in Vapor-Installer `6abfa2e` (included in current `dev` at `5d03435`) and pinned by the
+  current Client `dev` checkout; all 37 Installer tests passed and the local
+  `.1.16` install smoke no longer reports the marker error. The published
+  `.1.16` release remains unchanged; validate the fix with the next paired
+  Linux/Windows candidate.
 

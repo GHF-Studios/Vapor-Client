@@ -289,7 +289,7 @@ from form fields alone. It includes credentials/account identity without
 exposing secrets, exact destination IDs, branch/visibility, version, content
 graph, files to upload, and the resulting public/user-visible change. The final
 button names the real action (for example, “Publish 3 Workshop items” or
-“Publish Vapor root to `vapor-dev`”). No publish occurs on preview, navigation,
+“Publish Vapor root to `dev`”). No publish occurs on preview, navigation,
 or closing the review. SteamPipe root publishing and Workshop publishing never
 share a generic ambiguous “Publish” handler.
 

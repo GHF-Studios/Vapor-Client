@@ -203,7 +203,7 @@
 - Managed Windows root build and local promotion passed. Full Steam release gates
   passed for both Linux and Windows across Vapor, GUI, CLI, Installer, and Steam
   Entrypoint. Split app staging contained 5,551 files across all three depots.
-  SteamCMD accepted AppID 2122620 BuildID 26095279; the VDF set `vapor-dev` live.
+  SteamCMD accepted AppID 2122620 BuildID 26095279; the VDF set `dev` live.
 - Native Windows still needs Leslie's direct confirmation. Restored the active
   Vapor source to Loo-Cast after publishing. Changes remain uncommitted;
   pre-existing dirty edits were preserved.
@@ -218,7 +218,7 @@
 - Added regression coverage for Windows GNU mapping and rejected host tuples.
   Vapor-managed validation passed, including tests, Clippy, and Rustdoc. The
   full Linux+Windows root release preview staged 5,923 files across three
-  depots; Steam accepted BuildID 26142566 with `SetLive` set to `vapor-dev`.
+  depots; Steam accepted BuildID 26142566 with `SetLive` set to `dev`.
 - Native Windows installer/role setup still needs confirmation on Leslie's
   laptop after Steam delivers the update.
 
@@ -842,7 +842,7 @@ lifecycle execution remain.
   that `launch loo-cast --account ghf_vapor_build` downloaded all three live
   Workshop IDs, installed dependencies, selected the packagepack, and reached
   the game handoff.
-- Published the refreshed runtime-only Steam app/depot to `vapor-dev` as build
+- Published the refreshed runtime-only Steam app/depot to `dev` as build
   `24258893`, depot manifest `7291224128649500980`.
 - Added a first friend-grade source bootstrap path: `source init basic-content
   PATH --organization ORG --name NAME [--app-id APPID]` creates a normal
@@ -856,7 +856,7 @@ lifecycle execution remain.
 - Registered `Vapor-Examples` projects as real content examples and staged
   `examples/vapor-examples/` in the runtime app payload while excluding `.git`
   and `target`.
-- Published the template/examples app/depot slice to `vapor-dev` as Steam build
+- Published the template/examples app/depot slice to `dev` as Steam build
   `24259447`, depot manifest `3853568432132708180`, baseline
   `7291224128649500980`.
 - Verified the template slice with focused Vapor-Shell tests, strict clippy,
@@ -963,18 +963,18 @@ lifecycle execution remain.
 - Built/promoted Linux and Windows runtime-matrix binaries for `vapor` and
   `vapor-installer` into the local Steam app root, staged a runtime-only depot
   containing both platform launch wrappers and no `packages/setup`, and
-  published AppID `2122620` to `vapor-dev` as build `24274710`; depot
+  published AppID `2122620` to `dev` as build `24274710`; depot
   `2122621` manifest `6914390332829415382`.
 - Ran the newly shipped local `vapor-installer install` against the
   local Steam app root. Local player-mode status is ready: app-local Git,
   SteamCMD, Vapor-Registry, and generated state directories are present.
 - Republished the simplified installer command model to Steam AppID `2122620`
-  branch `vapor-dev` as build `24275153`; depot `2122621` manifest
+  branch `dev` as build `24275153`; depot `2122621` manifest
   `7777478068318923421`, baseline manifest `6914390332829415382`.
 - Added a first-class Steam Installer wrapper mode. Linux/Windows wrapper
   argument `installer` opens `vapor-installer` directly and skips the quiet
   player-mode install used by Play/Shell. Published to Steam AppID `2122620`
-  branch `vapor-dev` as build `24275599`; depot `2122621` manifest
+  branch `dev` as build `24275599`; depot `2122621` manifest
   `8367995713019312839`, baseline manifest `7777478068318923421`.
 - Began the hard pivot away from the mono-depot runtime shape: `Vapor.toml`
   now requires `[root.steam.depots.<name>]` with common, Linux, and Windows
@@ -1429,7 +1429,7 @@ lifecycle execution remain.
   published terminal-proof-in-Loo-Cast state.
 - Verify the published root app in Steam on a non-development Windows
   machine, including Studio, Play, Shell, and Installer entrypoints. BuildID
-  `25970591` was accepted for `vapor-dev`; runtime behavior on Windows remains
+  `25970591` was accepted for `dev`; runtime behavior on Windows remains
   unverified.
 - Implement and test the Windows/MSVC content build/runtime path before friend
   testing: Windows depot binary availability, app-local setup, target-specific
@@ -1490,7 +1490,7 @@ source-only edits are not compiler-verified.
   smoke-checked the payload. SteamCMD logged in as `ghf_vapor_build` using
   cached credentials and accepted app `2122620` BuildID `25970591` with
   `SetLive` set to
-  `vapor-dev`; common, Linux, and Windows depots were uploaded.
+  `dev`; common, Linux, and Windows depots were uploaded.
 - The Steam app is locally deployed at
   `/home/leslieghf/.local/share/Steam/steamapps/common/Loo Cast`. No game or
   Steam client was launched; Linux/Windows runtime behavior remains unverified
@@ -4060,7 +4060,7 @@ The source-only content-authoring checkpoint is pushed across Vapor-CLI (`768b66
   targets so Composers can reuse those constituents in new Packagepacks.
 - Vapor's full Linux/Windows release preview passed with 5,658 staged files
   across common, Linux, and Windows depots. Steam accepted build 26115574 on
-  branch `vapor-dev`; SteamPipe metadata confirms depot IDs 2122621, 2122622,
+  branch `dev`; SteamPipe metadata confirms depot IDs 2122621, 2122622,
   and 2122623. All three Loo-Cast Workshop items (3762162251, 3762162407,
   3762162548) were updated with both runtime targets.
 - Needs owner runtime check: update/acquire the Loo-Cast composition on the
@@ -4152,7 +4152,7 @@ The source-only content-authoring checkpoint is pushed across Vapor-CLI (`768b66
   Visual verification at varied window sizes and owner testing of live Steam
   account behavior remain outstanding.
 - The corrected full app root publish was accepted as Steam BuildID `26120830`
-  with `SetLive` configured to `vapor-dev`, after Linux+Windows staging and
+  with `SetLive` configured to `dev`, after Linux+Windows staging and
   validation: 5,865 files across the three app depots. Steam logs confirm all
   three depot manifests uploaded successfully. `client deploy local` rebuilt
   and deployed the same corrected GUI refs to the Linux Steam install. This
@@ -4195,7 +4195,7 @@ The source-only content-authoring checkpoint is pushed across Vapor-CLI (`768b66
 - Managed validation passed for `vapor`, `vapor-gui`, and `vapor-studio`; the
   Launcher workspace now has 15 tests. Local deployment succeeded. Full Steam
   release validation/build passed for Linux and Windows GNU, and Steam accepted
-  BuildID `26130592` with `SetLive` to `vapor-dev`; all three depot manifests
+  BuildID `26130592` with `SetLive` to `dev`; all three depot manifests
   uploaded successfully (5,865 staged files). No Workshop payload changed.
 - Pushed commits: Vapor `b32fec7`, GUI `b582a8c`, Studio `122fbab`, and parent
   Vapor-Client `d429915`. Alpha stays at `0.5.0`. Visual review at varied
@@ -4233,10 +4233,10 @@ The source-only content-authoring checkpoint is pushed across Vapor-CLI (`768b66
   the local Library copy available. Vapor-managed validation passed again.
 
 - Published the validated Linux and Windows GNU application payload to Steam's
-  `vapor-dev` branch through Vapor's managed release flow. Steam accepted
+  `dev` branch through Vapor's managed release flow. Steam accepted
   BuildID `26131117`; all three depot logs report successful manifests. This
   was app publication only; no Workshop content items were changed. The release
-  manifest contains `SetLive = vapor-dev`.
+  manifest contains `SetLive = dev`.
 
 ### 2026-10-22 Auto-Install ownership and player operation console
 
@@ -4322,7 +4322,7 @@ The source-only content-authoring checkpoint is pushed across Vapor-CLI (`768b66
 - Added a required installation-to-common-depot mapping for only that file. A
   Vapor-managed dry-run confirmed the staged file contains schema 1 and Rust
   1.97.0; the full Linux+Windows release matrix passed.
-- Steam accepted BuildID `26142082` on `vapor-dev`, with 5,922 files across all
+- Steam accepted BuildID `26142082` on `dev`, with 5,922 files across all
   three depots. Windows runtime confirmation remains pending on the user's
   laptop.
 
@@ -4388,7 +4388,7 @@ The source-only content-authoring checkpoint is pushed across Vapor-CLI (`768b66
 - Vapor-managed release validation passed for Linux and Windows GNU across
   Vapor, GUI/Launcher/IDE, CLI, Installer, and the Steam entrypoint. The Steam
   preview staged 5,952 files across common, Linux, and Windows depots.
-- Steam accepted BuildID `26144936` for app 2122620 and set `vapor-dev` live.
+- Steam accepted BuildID `26144936` for app 2122620 and set `dev` live.
   Depot manifests succeeded: common `4938012567065881315`, Linux
   `5842554345963014808`, Windows `2202123248717947467`. This is the configured
   beta channel, not the default Steam branch. User runtime checks on Linux and

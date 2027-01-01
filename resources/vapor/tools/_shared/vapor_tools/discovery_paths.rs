@@ -171,6 +171,10 @@ fn candidate_app_root_from_exe() -> Option<PathBuf> {
 
 fn require_app_root(path: &Path) -> Result<(), String> {
     let selected_root = vapor_root()?;
+    require_app_root_for_selected_root(path, &selected_root)
+}
+
+fn require_app_root_for_selected_root(path: &Path, selected_root: &Path) -> Result<(), String> {
     let selected_root = fs::canonicalize(&selected_root)
         .map_err(io("resolve selected Vapor root", &selected_root))?;
     let releases =
@@ -190,13 +194,7 @@ fn require_app_root(path: &Path) -> Result<(), String> {
     }
     let source =
         fs::read_to_string(&marker).map_err(io("read Vapor app release marker", &marker))?;
-    let mut lines = source.lines().map(str::trim);
-    if lines.next() == Some("schema = 1")
-        && lines.next() == Some("")
-        && lines.next() == Some("[vapor]")
-        && lines.next() == Some("id = \"ghf-studios/vapor\"")
-        && lines.next().is_none()
-    {
+    if has_supported_app_release_identity(&source) {
         Ok(())
     } else {
         Err(format!(
@@ -204,6 +202,18 @@ fn require_app_root(path: &Path) -> Result<(), String> {
             marker.display()
         ))
     }
+}
+
+fn has_supported_app_release_identity(source: &str) -> bool {
+    let Ok(manifest) = toml::from_str::<toml::Value>(source) else {
+        return false;
+    };
+    manifest.get("schema").and_then(toml::Value::as_integer) == Some(1)
+        && manifest
+            .get("home")
+            .and_then(|home| home.get("product"))
+            .and_then(toml::Value::as_str)
+            == Some("ghf-studios/vapor")
 }
 
 fn dedupe_candidates(candidates: Vec<(String, PathBuf)>) -> Vec<(String, PathBuf)> {
@@ -217,6 +227,48 @@ fn dedupe_candidates(candidates: Vec<(String, PathBuf)>) -> Vec<(String, PathBuf
         }
     }
     deduped
+}
+
+#[cfg(test)]
+mod app_root_tests {
+    use super::{has_supported_app_release_identity, require_app_root_for_selected_root};
+    use std::{env, fs, time::SystemTime};
+
+    #[test]
+    fn app_root_accepts_the_canonical_home_manifest() {
+        let unique = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .expect("clock should be after Unix epoch")
+            .as_nanos();
+        let root = env::temp_dir().join(format!("vapor-app-root-test-{unique}"));
+        let release = root.join("apps/vapor/releases/test-release");
+        fs::create_dir_all(&release).expect("create marked test release");
+        fs::write(
+            root.join(vapor_product_layout::VAPOR_ROOT_MARKER_FILE_NAME),
+            vapor_product_layout::VAPOR_ROOT_MARKER_CONTENT,
+        )
+        .expect("write selected-root marker");
+        fs::write(
+            release.join("Vapor-Home.toml"),
+            "schema = 1\n\n[home]\nproduct = \"ghf-studios/vapor\"\n",
+        )
+        .expect("write canonical release marker");
+
+        let result = require_app_root_for_selected_root(&release, &root);
+        fs::remove_dir_all(&root).expect("remove test root");
+
+        assert!(
+            result.is_ok(),
+            "canonical release marker rejected: {result:?}"
+        );
+    }
+
+    #[test]
+    fn app_root_rejects_the_retired_release_identity_shape() {
+        assert!(!has_supported_app_release_identity(
+            "schema = 1\n\n[vapor]\nid = \"ghf-studios/vapor\"\n"
+        ));
+    }
 }
 
 fn dedupe_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {

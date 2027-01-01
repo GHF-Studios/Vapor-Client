@@ -1,5 +1,89 @@
 # Workstream — Standalone Vapor and Packagepack-Only Steam Mount
 
+## Current checkpoint — protect Windows SSH authorization state — 2026-12-15
+
+- Vapor now creates the selected-root SSH access directory with a protected
+  Windows DACL for the current user and SYSTEM from the first instant, so key
+  and status-proof files inherit that boundary. Existing key/proof files are
+  secured before reading, and symlinked state paths are rejected by the path
+  validator. Linux retains its 0700/0600 protections.
+- Regression coverage: the policy test asserts protected Windows ACL entries; a
+  Linux test verifies a symlinked bearer proof is rejected. `vapor_client_application`
+  library tests pass 30/30, selected-root tests 5/5, typed manifest tests 15/15,
+  and package-receipt tests 8/8. Windows cross-target `cargo check` passes
+  using the already-installed managed target/compiler. No Windows-native runtime
+  test or release was run, so the ACL application still needs execution on
+  Windows before claiming cross-platform completion.
+- All checks reused the selected `/mnt/storage_alpha/Vapor` debug target.
+  No root, target, profile, or live installation was moved.
+
+## Current checkpoint — remove repository-local Rustup scratch script — 2026-12-15
+
+- The selected-root audit found a tracked, unreferenced `Vapor/aaaaaaaaaa.sh`
+  diagnostic that ran `sudo rm -rf .vapor` and created repository-local Cargo
+  and Rustup homes. No active caller or matching scratch directory exists; the
+  script is removed so this one-off path cannot be mistaken for Vapor's
+  supported toolchain setup. Existing root-managed Rust/Cargo homes and targets
+  were untouched.
+
+## Current checkpoint — RustRover guide follows root ownership — 2026-12-15
+
+- Rewrote `docs/rustrover-setup.md` to match the current selected-root
+  implementation: toolchain paths derive from `<VAPOR_ROOT>`, Cargo manifests
+  are reconciled in `.idea/workspace.xml`, repository roots in `.idea/vcs.xml`,
+  and Vapor task run configurations under `.run/Vapor/`. Clarified that Vapor
+  does not generate `modules.xml` or a Vapor module per crate, and described
+  the actual ongoing source/setup/Installer reconciliation triggers.
+- Source evidence: `Vapor/crates/vapor_core/src/ide.rs`, Installer RustRover
+  status/sync operations, and CLI source registration hooks. The old guide's
+  `~/Vapor`, XDG/User Data location, and one-time-only framing were stale.
+- `git diff --check` passes. No runtime code changed; pending commit/push.
+
+## Current checkpoint — Remove obsolete shell PATH writer — 2026-12-15
+
+- Removed the unreferenced `Vapor-CLI/crates/vapor_cli/scripts/register-vapor-path.sh`,
+  which edited `$HOME/.profile` and `$HOME/.bashrc` to expose Vapor outside its
+  selected root. The current Installer writes and launches through
+  `<VAPOR_ROOT>/bin`; source search found no caller or other reference to the
+  removed helper. Historical uninstall cleanup for previously created marked
+  profile entries remains intentionally separate so uninstall can remove old
+  Vapor-owned entries without altering unrelated profile content.
+- Verification: the release contract suite passed 20/20; source search found no
+  remaining helper references; `git diff --check` passed. Pushed Vapor-CLI
+  `c9ca2bc` and Client gitlink/workstream update `0eee0f9` to their existing
+  `dev` branches. No binary rebuild or release was needed for deleting an
+  unreferenced helper.
+
+## Current checkpoint — Steam branch naming and release-marker regression — 2026-12-15
+
+- Steam development-branch configuration is `dev`. Loo Cast's
+  `Steam-Delivery.vapor.toml` declares `development-branch = "dev"`; its local
+  and remote branch refs are only `main` and `dev`. A boundary-aware search of
+  the source checkouts found no stale Steam development-branch label. Leslie is
+  changing the Steamworks dashboard branch separately.
+- The published `0.5.0-pre-alpha-0.1.16` release exposed a stale duplicate
+  validator in shared Installer tools: it accepted the retired `[vapor] id`
+  release marker and rejected the canonical `[home] product` marker. Added a
+  semantic TOML identity check and regression tests (canonical accepted,
+  retired shape rejected). The new test first reproduced the published-release
+  failure, then the complete Installer suite passed 37/37 on the existing
+  `targets/linux/f5a9ad66645cce1da80a600de9ea3291ab0da4e865b2ed4fa8f4f7dd7ae13309`
+  debug target. A fresh rerun with the managed Rust 1.97 toolchain reused that
+  target, fetched the missing lockfile-pinned crates into the selected-root
+  Cargo cache, and again passed all 37 tests. No target/profile was added.
+- Built a debug Installer from the changed source and ran `dev-env install`
+  against the existing `.1.16` release. A fresh run completed without the
+  manifest error and reported Player setup ready plus Developer environment
+  already ready. Status reports managed OpenSSH missing; source shows it is
+  acquired lazily by the Platform SSH operations that need it through
+  `ensure_installed`, not by general Developer setup. No OpenSSH payload was
+  installed by this check.
+- The stable `.1.16` release itself is unchanged. The validator fix was
+  committed as Vapor-Installer `6abfa2e`, is included in current `dev` at
+  `5d03435`, and is pinned by Client `658bede`; all affected trees are clean.
+  The published `.1.16` release remains unchanged. Send this fix through a new
+  paired Linux/Windows candidate before claiming it is in a published build.
+
 # Current checkpoint — Source/product identity split — 2026-12-15
 
 - Client now declares source identity in `Source.vapor.toml` and shipped Vapor
@@ -4856,3 +4940,54 @@ Core-owned portable restore follow-up on 2026-12-06:
   scripts still read the old locator, but new setup does not create it; absent
   that file the existing bundled chooser is used. Do not restore global Vapor
   state to solve this integration.
+
+
+## Update — 2026-12-15 paired candidate publication
+
+- Candidate `05352636b265cc1495c79bf8ec1a3291008f45be6e7024b131d93ec23c703a39` from Client source commit `5600d53` passed signed verification and native Linux/Windows install lifecycle gates in run #142 (`49487290030`). Publish-only run #143 (`49497411896`) succeeded after retrying a transient GitHub API 502; the exact candidate was published, the detached Windows setup smoke passed, and the temporary role bootstrap was retired. The downloads page now lists setup `0.5.0-pre-alpha-0.1.16` on both platforms. No rebuild was performed during publication.
+- This closes the hosted paired-candidate-to-publication checkpoint for that candidate. It does not prove a clean selected-root setup/restore on both operating systems or complete the broader root and task-workbench reform.
+
+### Selected-root terminology and branch naming — 2026-12-15
+
+- Confirmed the live Client local and remote branch set is exactly `main` and
+  `dev`. Similar text elsewhere is an unrelated crate/application name, not a
+  branch reference. Steamworks dashboard branch renaming remains Leslie's
+  separate manual action.
+- Updated current CLI/Installer/Steam-entrypoint guides and user-facing
+  messages to describe one selected Vapor root instead of the obsolete “Vapor
+  User Data” split. The discovery guide now accurately says `.vapor-root` is
+  only stale-locator cleanup and not launch discovery; the separate Steam
+  depot-to-selected-root handoff remains open.
+- Installer product-root creation now obtains the selected root through
+  `StandaloneProductLayout::vapor_root()` instead of reconstructing it by
+  walking up two parents. This keeps path ownership attached to the shared
+  layout contract.
+- Validation on the existing HDD debug target: Installer 37/37 tests and CLI
+  170/170 tests pass; scoped rustfmt and all three submodule diff checks pass.
+  No new Cargo target or profile was created. Warnings are existing dead-code
+  warnings in Steam cleanup and an unrelated provider parameter.
+
+### Root-local command discovery and runtime identity correction — 2026-12-15
+
+- This checkpoint supersedes earlier notes in this workstream that said setup
+  writes shell-profile blocks, global/user PATH entries, or a home-root pointer.
+  Current policy is root-local launch only: install/repair writes
+  `<root>/bin/vapor[.cmd]`; Vapor does not edit shell profiles, global PATH,
+  registry, or user environment variables. Root relocation is copy, verify,
+  and invoke the copied root-local launcher.
+- Runtime identity now has two separate environment values: `VAPOR_ROOT` is
+  the explicitly selected, relocatable data/toolchain root; `VAPOR_INSTALL_ROOT`
+  identifies the active app release. Core Cargo processes, SDK status, generated
+  activation scripts, and Steam provider invocation use that distinction.
+  Inherited `VAPOR_HOME` is removed from managed Rust and Steam child processes;
+  it remains only in uninstall/migration cleanup for older installs.
+- SteamCMD persistent/login state now resolves beneath `<VAPOR_ROOT>/steam`,
+  independent of which versioned app release is active. The architecture map
+  and SDK workspace help text were corrected to match root-local command
+  discovery and the two-root contract.
+- Verification: Core 361/361 and SDK Core 13/13 passed in the existing HDD
+  debug target in the preceding work slice; the CLI workspace check passed
+  after formatting; Steam provider tests pass 7/7, including a regression for
+  distinct install/root environment values. No additional target/profile was
+  created. Native Windows runtime behavior and live install/relocation remain
+  unverified. No commit, push, publication, or deployment was performed.

@@ -21,6 +21,7 @@ class StableReleasePlatformPackagingTests(unittest.TestCase):
         self.assertIn('--linux-stage-root "$linux_stage"', step)
         self.assertIn('--windows-stage-root "$windows_stage"', step)
         self.assertIn('--platform-source-root "$platform"', step)
+        self.assertIn('release_args+=(--release-version "$RELEASE_VERSION")', step)
         self.assertIn('chmod a+x "$linux_vapor"', step)
         self.assertIn('test -x "$linux_vapor"', step)
         self.assertNotIn('root package-standalone', step)
