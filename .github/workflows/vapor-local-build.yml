@@ -478,7 +478,7 @@ jobs:
         if: ${{ inputs.validation == 'snapshot-publish' }}
         uses: actions/download-artifact@v8
         with:
-          name: vapor-linux-snapshot-candidate-${{ inputs.source_revision || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: vapor-linux-snapshot-candidate-${{ inputs.snapshot_profile }}-${{ inputs.source_revision || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/vapor-snapshot
 
       - name: Download candidate from a previous snapshot-publish run
