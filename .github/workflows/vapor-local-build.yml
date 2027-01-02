@@ -274,7 +274,7 @@ jobs:
         run: |
           set -euo pipefail
           installer="$VAPOR_INSTALL_ROOT/bin/x86_64-unknown-linux-gnu/vapor-installer"
-          "$VAPOR_RELEASE_CLI" sdk --yes toolchain install
+          xvfb-run -a "$VAPOR_RELEASE_CLI" source add "$VAPOR_CI_CLIENT_SOURCE/Vapor" && xvfb-run -a "$VAPOR_RELEASE_CLI" source open "$VAPOR_CI_CLIENT_SOURCE/Vapor" && "$VAPOR_RELEASE_CLI" sdk --yes toolchain install
           status="$(xvfb-run -a "$VAPOR_RELEASE_CLI" sdk --verbose toolchain status)"
           printf '%s\n' "$status"
           toolchain="$(sed -n 's/^toolchain: //p' <<< "$status" | head -n 1)"
