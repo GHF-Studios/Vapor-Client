@@ -322,8 +322,11 @@ jobs:
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination/Vapor" fetch --no-tags https://github.com/GHF-Studios/Vapor.git c8f63e6128f54116d4deb661346b10789027d741
           
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination/Vapor" checkout --detach c8f63e6128f54116d4deb661346b10789027d741
-            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" update-index --cacheinfo 160000,c8f63e6128f54116d4deb661346b10789027d741,Vapor
-            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" -c user.name='Vapor CI' -c user.email='vapor-ci@users.noreply.github.com' commit -m 'ci: pin Vapor fix for ephemeral snapshot measurement'
+            recorded_vapor_revision="$("$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" rev-parse HEAD:Vapor)"
+            if [[ "$recorded_vapor_revision" != 'c8f63e6128f54116d4deb661346b10789027d741' ]]; then
+              "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" update-index --cacheinfo 160000,c8f63e6128f54116d4deb661346b10789027d741,Vapor
+              "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" -c user.name='Vapor CI' -c user.email='vapor-ci@users.noreply.github.com' commit -m 'ci: pin Vapor fix for ephemeral snapshot measurement'
+            fi
           fi
           }
           sync_source Vapor-Client https://github.com/GHF-Studios/Vapor-Client.git "$VAPOR_CLIENT_REVISION"
