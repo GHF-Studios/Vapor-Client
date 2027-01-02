@@ -20,9 +20,14 @@ on:
           - workspace-check
           - snapshot-measurement
           - snapshot-publish
+          - snapshot-republish
         default: candidate
       source_revision:
         description: Optional exact 40-character Vapor-Client commit SHA to build instead of the selected ref
+        type: string
+        required: false
+      candidate_run_id:
+        description: Existing snapshot-publish run whose candidate artifact should be republished
         type: string
         required: false
   workflow_call:
@@ -37,6 +42,10 @@ on:
         required: true
       source_revision:
         description: Exact 40-character Vapor-Client commit SHA to build instead of the selected ref
+        type: string
+        required: false
+      candidate_run_id:
+        description: Existing snapshot-publish run whose candidate artifact should be republished
         type: string
         required: false
     outputs:
@@ -87,7 +96,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$VALIDATION" in
-            candidate|workspace-check|snapshot-measurement|snapshot-publish) ;;
+            candidate|workspace-check|snapshot-measurement|snapshot-publish|snapshot-republish) ;;
             *) echo "Unsupported validation operation: $VALIDATION" >&2; exit 2 ;;
           esac
           case "$TARGET_OS" in
@@ -96,7 +105,7 @@ jobs:
                 echo "Snapshot preparation is supported only for the native Linux baseline." >&2
                 exit 2
               fi
-              if [[ "$VALIDATION" == snapshot-measurement || "$VALIDATION" == snapshot-publish ]]; then
+              if [[ "$VALIDATION" == snapshot-measurement || "$VALIDATION" == snapshot-publish || "$VALIDATION" == snapshot-republish ]]; then
                 task="snapshot-measurement"
               else
                 task="release-build-$TARGET_OS"
@@ -278,7 +287,7 @@ jobs:
 
           
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" submodule update --init --recursive --depth=1
-                    if [[ ('${{ inputs.validation }}' == 'snapshot-measurement' || '${{ inputs.validation }}' == 'snapshot-publish') && "$name" == 'Vapor-Client' ]]; then
+                    if [[ ('${{ inputs.validation }}' == 'snapshot-measurement' || '${{ inputs.validation }}' == 'snapshot-publish' || '${{ inputs.validation }}' == 'snapshot-republish') && "$name" == 'Vapor-Client' ]]; then
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination/Vapor" fetch --no-tags https://github.com/GHF-Studios/Vapor.git f941d4ffffa7b9f20fdc372119d3d052a98089e0 
           
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination/Vapor" checkout --detach f941d4ffffa7b9f20fdc372119d3d052a98089e0
@@ -315,7 +324,7 @@ jobs:
           xvfb-run -a "$VAPOR_RELEASE_CLI" source status
 
       - name: Measure the complete Linux Cargo snapshot recipe through Vapor
-        if: ${{ startsWith(inputs.validation, 'snapshot-') }}
+        if: ${{ inputs.validation == 'snapshot-measurement' || inputs.validation == 'snapshot-publish' }}
         id: snapshot
         shell: bash
         env:
@@ -419,7 +428,7 @@ jobs:
 
   publish-linux-snapshot:
     name: Sign and publish Linux Cargo snapshot
-    if: ${{ inputs.validation == 'snapshot-publish' && github.ref == 'refs/heads/main' }}
+    if: ${{ (inputs.validation == 'snapshot-publish' || inputs.validation == 'snapshot-republish') && github.ref == 'refs/heads/main' }}
     needs: build-stage
     runs-on: ubuntu-22.04
     environment: vapor-build-cache
@@ -429,10 +438,28 @@ jobs:
       contents: read
     steps:
       - name: Download exact-run candidate
+        if: ${{ inputs.validation == 'snapshot-publish' }}
         uses: actions/download-artifact@v8
         with:
           name: vapor-linux-snapshot-candidate-${{ inputs.source_revision || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/vapor-snapshot
+
+      - name: Download candidate from a previous snapshot-publish run
+        if: ${{ inputs.validation == 'snapshot-republish' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          SOURCE_REVISION: ${{ inputs.source_revision }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          artifact_name="vapor-linux-snapshot-candidate-${SOURCE_REVISION}-${CANDIDATE_RUN_ID}-1"
+          gh run download "$CANDIDATE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$artifact_name" --dir "$RUNNER_TEMP/vapor-snapshot"
+          test -s "$RUNNER_TEMP/vapor-snapshot/snapshot.tar.zst"
+          test -s "$RUNNER_TEMP/vapor-snapshot/source-manifest.json"
+          test -s "$RUNNER_TEMP/vapor-snapshot/identity.json"
 
       - name: Validate, sign, ticket, and publish the exact Linux candidate
         shell: bash
@@ -466,6 +493,13 @@ jobs:
           data = json.loads(pathlib.Path(identity_path).read_text(encoding="utf-8"))
           source = pathlib.Path(source_path)
           archive = pathlib.Path(archive_path)
+          archive_digest = hashlib.sha256()
+          with archive.open("rb") as stream:
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  archive_digest.update(chunk)
+          if archive.stat().st_size != data["archive_size"] or archive_digest.hexdigest() != data["archive_sha256"]:
+              raise SystemExit("candidate artifact archive size or digest differs from its capture identity")
+          print(f"Candidate archive verified after artifact download: bytes={data['archive_size']} sha256={data['archive_sha256']}")
           source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
           if data["source_manifest_sha256"] != source_digest:
               raise SystemExit("source manifest digest changed after candidate capture")
@@ -556,14 +590,18 @@ jobs:
             http://127.0.0.1:17117/v1/internal/operations > "$RUNNER_TEMP/build-cache-ticket.json"
           ticket="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["credential"])' "$RUNNER_TEMP/build-cache-ticket.json")"
           echo "::add-mask::$ticket"
-          curl --fail --silent --show-error --max-time 5400 -X POST \
+          http_status="$(curl --silent --show-error --max-time 5400 \
             -H "X-Vapor-Builder-Ticket: $ticket" \
             -H "X-Vapor-Candidate-Manifest: $manifest_b64" \
             -H "X-Vapor-Candidate-Signature: $signature_hex" \
             -H 'Content-Type: application/zstd' --upload-file "$archive" \
             --request POST http://127.0.0.1:17117/v1/internal/targets/x86_64-unknown-linux-gnu/candidate \
-            -o "$RUNNER_TEMP/build-cache-publish-response.txt"
+            --output "$RUNNER_TEMP/build-cache-publish-response.txt" --write-out '%{http_code}')"
           cat "$RUNNER_TEMP/build-cache-publish-response.txt"
+          if [[ "$http_status" != 201 ]]; then
+            echo "Build Cache candidate publication returned HTTP $http_status." >&2
+            exit 1
+          fi
           rm -f "$RUNNER_TEMP/build-cache-ticket.json" "$RUNNER_TEMP/candidate-manifest.json" \
             "$RUNNER_TEMP/candidate-operation.json" "$RUNNER_TEMP/build-cache-publish-response.txt"
 
