@@ -526,7 +526,7 @@ jobs:
               "source_manifest_sha256": data["source_manifest_sha256"],
               "archive_sha256": data["archive_sha256"],
               "archive_size": data["archive_size"],
-              "created_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+              "created_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
           }
           pathlib.Path(output_root, "candidate-manifest.json").write_text(
               json.dumps(manifest, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"
