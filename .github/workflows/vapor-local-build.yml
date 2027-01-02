@@ -78,8 +78,8 @@ jobs:
     name: Vapor ${{ inputs.target_os }} ${{ inputs.validation == 'workspace-check' && 'workspace check' || 'build and stage' }}
     outputs:
       version: ${{ steps.bootstrap.outputs.version }}
-    runs-on: ${{ (inputs.validation == 'snapshot-measurement' || inputs.validation == 'snapshot-publish') && inputs.snapshot_profile == 'arch' && fromJSON('["self-hosted", "Linux", "X64", "arch-linux"]') || 'ubuntu-22.04' }}
-    timeout-minutes: ${{ (inputs.validation == 'snapshot-measurement' || inputs.validation == 'snapshot-publish') && 480 || 180 }}
+    runs-on: ${{ (inputs.validation == 'snapshot-measurement' || inputs.validation == 'snapshot-publish' || inputs.validation == 'snapshot-republish') && inputs.snapshot_profile == 'arch' && fromJSON('["self-hosted", "Linux", "X64", "arch-linux"]') || 'ubuntu-22.04' }}
+    timeout-minutes: ${{ (inputs.validation == 'snapshot-measurement' || inputs.validation == 'snapshot-publish' || inputs.validation == 'snapshot-republish') && 480 || 180 }}
     steps:
       - name: Select Vapor root and show disk space
         id: paths
