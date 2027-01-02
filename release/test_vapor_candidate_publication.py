@@ -215,6 +215,18 @@ class WorkflowBoundaryTests(unittest.TestCase):
         self.assertIn("data/state/studio/logs/client-service.log", workspace_check)
         self.assertIn('tail -n 120 "$service_log"', workspace_check)
 
+    def test_windows_build_uses_one_state_path_for_bootstrap_cli_and_service(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/vapor-stable-release.yml").read_text()
+        build_stage = workflow.split("  build-stage:", 1)[1].split("\n  linux-native-build:", 1)[0]
+        build = build_stage.split("      - name: Build and stage through the versioned Vapor task", 1)[1].split(
+            "      - name:", 1
+        )[0]
+
+        state_path = 'export VAPOR_CLIENT_STATE_DIR="$(cygpath -w "$(cygpath -u "$VAPOR_ROOT")/data/state/studio")"'
+        self.assertIn(state_path, build)
+        self.assertLess(build.index(state_path), build.index('"$VAPOR_RELEASE_CLI" task run release-build-windows'))
+
     def test_workspace_check_lanes_are_named_for_the_selected_operation(self):
         root = Path(__file__).resolve().parents[1]
         release = (root / ".github/workflows/vapor-stable-release.yml").read_text()

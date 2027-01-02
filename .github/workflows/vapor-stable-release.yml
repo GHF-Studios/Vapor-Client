@@ -498,6 +498,10 @@ jobs:
           set -euo pipefail
           client="$(cygpath -u "$VAPOR_ROOT")/sources/Vapor-Client"
           cd "$client"
+          # The signed bootstrap may predate the service's explicit --state-dir
+          # forwarding fix. Give the CLI and its child service one identical
+          # Windows state path so they derive the same local IPC endpoint.
+          export VAPOR_CLIENT_STATE_DIR="$(cygpath -w "$(cygpath -u "$VAPOR_ROOT")/data/state/studio")"
           client_windows="$(cygpath -w "$client")"
           runner_temp="$(cygpath -u "$RUNNER_TEMP")"
           # Pin this task to the exact source checkout instead of the saved
