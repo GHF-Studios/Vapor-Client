@@ -139,14 +139,23 @@ class SignedBundleTests(unittest.TestCase):
 
 
 class WorkflowBoundaryTests(unittest.TestCase):
+    def test_build_cache_candidate_timestamp_uses_whole_second_utc(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
+
+        self.assertIn(
+            'datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")',
+            workflow,
+        )
+
     def test_local_build_rejects_unsupported_branch_instead_of_skipping(self):
         root = Path(__file__).resolve().parents[1]
         workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
-        build_stage = workflow.split("  build-stage:", 1)[1].split("\n  linux-native-smoke:", 1)[0]
+        build_stage = workflow.split("  build-stage:", 1)[1].split("\n  publish-linux-snapshot:", 1)[0]
 
         self.assertNotRegex(build_stage, r"(?m)^    if:")
         self.assertIn("REF: ${{ github.ref }}", build_stage)
-        self.assertIn("""if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' ]]; then""", build_stage)
+        self.assertIn("""if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' && '${{ inputs.validation }}' != 'snapshot-measurement' && '${{ inputs.validation }}' != 'snapshot-publish' ]]; then""", build_stage)
         self.assertIn("Unsupported source branch", build_stage)
 
     def test_local_build_names_linux_and_windows_targets_explicitly(self):
@@ -155,7 +164,12 @@ class WorkflowBoundaryTests(unittest.TestCase):
         release = (root / ".github/workflows/vapor-stable-release.yml").read_text()
 
         self.assertIn("          - linux\n          - windows\n          - both", local)
-        self.assertIn('linux|windows|both) task="release-build-$TARGET_OS"', local)
+        self.assertIn("            linux|windows|both)", local)
+        self.assertIn('task="release-build-$TARGET_OS"', local)
+        self.assertIn(
+            '"$VALIDATION" == snapshot-measurement || "$VALIDATION" == snapshot-publish || "$VALIDATION" == snapshot-republish',
+            local,
+        )
         self.assertIn("inputs.target_os == 'linux'", local)
         self.assertIn("inputs.target_os == 'windows'", local)
         self.assertIn("target_os: linux", release)
