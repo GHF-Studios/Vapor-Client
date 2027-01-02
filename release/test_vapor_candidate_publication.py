@@ -227,6 +227,26 @@ class WorkflowBoundaryTests(unittest.TestCase):
         self.assertIn(state_path, build)
         self.assertLess(build.index(state_path), build.index('"$VAPOR_RELEASE_CLI" task run release-build-windows'))
 
+    def test_windows_stage_parser_accepts_vapor_task_success_prefix(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/vapor-stable-release.yml").read_text()
+        build_stage = workflow.split("  build-stage:", 1)[1].split("\n  linux-native-build:", 1)[0]
+        build = build_stage.split("      - name: Build and stage through the versioned Vapor task", 1)[1].split(
+            "      - name:", 1
+        )[0]
+        parser_pattern = re.search(r're\.findall\(r"([^"]+)"', build)
+        self.assertIsNotNone(parser_pattern, "the workflow's inline stage parser must be present")
+
+        stage_log = (
+            "[SUCCESS] [workspace.run-task] Staged standalone app "
+            "at C:\\runner\\temp\\Vapor\\staging\\0.5.0-pre-alpha-0.19.0.\n"
+        )
+        matches = re.findall(parser_pattern.group(1), stage_log, re.MULTILINE)
+        self.assertEqual(
+            matches,
+            [r"C:\runner\temp\Vapor\staging\0.5.0-pre-alpha-0.19.0"],
+        )
+
     def test_workspace_check_lanes_are_named_for_the_selected_operation(self):
         root = Path(__file__).resolve().parents[1]
         release = (root / ".github/workflows/vapor-stable-release.yml").read_text()
