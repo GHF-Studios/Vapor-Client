@@ -395,6 +395,7 @@ jobs:
           (out / "identity.json").write_text(json.dumps(values, sort_keys=True) + "\n", encoding="utf-8")
           print(f"Candidate identity captured: target={values['target_triple']} archive_bytes={values['archive_size']} sha256={archive_sha}")
           PY
+          fi
 
       - name: Upload unsigned local snapshot measurement
         if: ${{ inputs.validation == 'snapshot-measurement' }}
