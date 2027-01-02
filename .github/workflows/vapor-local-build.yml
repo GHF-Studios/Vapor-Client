@@ -268,10 +268,10 @@ jobs:
           
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" submodule update --init --recursive --depth=1
                     if [[ '${{ inputs.validation }}' == 'snapshot-measurement' && "$name" == 'Vapor-Client' ]]; then
-            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination/Vapor" fetch --no-tags https://github.com/GHF-Studios/Vapor.git 22820cbdf42adb1c0b8b09542e1b17d488d6b69c
+            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination/Vapor" fetch --no-tags https://github.com/GHF-Studios/Vapor.git ed1afeea1b74c068f7111abe6e269c805b2fd820
           
-            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination/Vapor" checkout --detach 22820cbdf42adb1c0b8b09542e1b17d488d6b69c
-                      "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" update-index --cacheinfo 160000,22820cbdf42adb1c0b8b09542e1b17d488d6b69c,Vapor
+            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination/Vapor" checkout --detach ed1afeea1b74c068f7111abe6e269c805b2fd820
+                      "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" update-index --cacheinfo 160000,ed1afeea1b74c068f7111abe6e269c805b2fd820,Vapor
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" -c user.name='Vapor CI' -c user.email='vapor-ci@users.noreply.github.com' commit -m 'ci: pin Vapor fix for ephemeral snapshot measurement'
           fi
           }
