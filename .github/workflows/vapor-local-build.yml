@@ -210,7 +210,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          installer="$VAPOR_INSTALL_ROOT/bin/x86_64-unknown-linux-gnu/vapor-installer" '/^\[toolchain\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$VAPOR_CI_CLIENT_SOURCE/Vapor/Workspace.vapor.toml" | head -n 1)"
+          installer="$VAPOR_INSTALL_ROOT/bin/x86_64-unknown-linux-gnu/vapor-installer"
           git_provider="$(command -v git)"
           test -x "$git_provider"
           echo "VAPOR_GIT=$git_provider" >> "$GITHUB_ENV"
