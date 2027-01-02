@@ -1,4 +1,4 @@
-            name: Vapor managed build
+name: Vapor managed build
 
 on:
   workflow_dispatch:
