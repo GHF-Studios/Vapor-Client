@@ -341,7 +341,7 @@ jobs:
           echo "Snapshot capture seconds: $((finished_seconds - started_seconds))"
           if [[ "$VALIDATION" == snapshot-publish ]]; then
             candidate_dir="$VAPOR_ROOT/cache/build-snapshots/candidates/local"
-            archive="$(find "$candidate_dir" -maxdepth 1 -type f -name '*.tar.zst' -print -quit)"
+            archive="$(find "$candidate_dir" -type f -name '*.tar.zst' -print -quit)"
             source_manifest="${archive%.tar.zst}.source-manifest.json"
             test -s "$archive" && test -s "$source_manifest"
             python3 - "$RUNNER_TEMP/snapshot-capture.log" "$archive" "$source_manifest" "$RUNNER_TEMP/snapshot-candidate" "${{ steps.bootstrap.outputs.version }}" <<'PY'
