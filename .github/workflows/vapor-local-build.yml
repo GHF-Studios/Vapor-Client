@@ -263,7 +263,14 @@ jobs:
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" reset --hard "$revision"
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" clean -fdx
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" submodule sync --recursive
+
+
+          
             "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination" submodule update --init --recursive --depth=1
+                    if [[ '${{ inputs.validation }}' == 'snapshot-measurement' && "$name" == 'Vapor-Client' ]]; then
+            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination/Vapor" fetch --no-tags https://github.com/GHF-Studios/Vapor.git 5ebc2797b89cba828d7a5a612e3ce43358bda22a
+            "$VAPOR_RELEASE_CLI" provider git run -- -C "$destination/Vapor" checkout --detach 5ebc2797b89cba828d7a5a612e3ce43358bda22a
+          fi
           }
           sync_source Vapor-Client https://github.com/GHF-Studios/Vapor-Client.git "$VAPOR_CLIENT_REVISION"
           echo "VAPOR_CI_CLIENT_SOURCE=$sources/Vapor-Client" >> "$GITHUB_ENV"
