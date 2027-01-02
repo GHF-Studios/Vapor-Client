@@ -560,8 +560,8 @@ jobs:
             -H "X-Vapor-Builder-Ticket: $ticket" \
             -H "X-Vapor-Candidate-Manifest: $manifest_b64" \
             -H "X-Vapor-Candidate-Signature: $signature_hex" \
-            -H 'Content-Type: application/zstd' --data-binary @"$archive" \
-            http://127.0.0.1:17117/v1/internal/targets/x86_64-unknown-linux-gnu/candidate \
+            -H 'Content-Type: application/zstd' --upload-file "$archive" \
+            --request POST http://127.0.0.1:17117/v1/internal/targets/x86_64-unknown-linux-gnu/candidate \
             -o "$RUNNER_TEMP/build-cache-publish-response.txt"
           cat "$RUNNER_TEMP/build-cache-publish-response.txt"
           rm -f "$RUNNER_TEMP/build-cache-ticket.json" "$RUNNER_TEMP/candidate-manifest.json" \
