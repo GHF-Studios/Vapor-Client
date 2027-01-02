@@ -24,14 +24,22 @@ target_policy = "recipe-declared-native-target-per-host"
 root_policy = "registered-workspace-projects-only"
 environment_policy = "vapor-managed-rust-and-native-provider-v1"
 output_layout = "cargo-target-roots-v1"
-# Snapshot eligibility is narrower than build eligibility. Linux snapshots
-# are built and consumed only on this proven OS/ABI identity. Windows can still
-# run ordinary Vapor-managed builds, but remains ineligible for snapshots
-# until a minimum baseline and cross-install portability are demonstrated.
+# Linux host profiles are separate snapshots for the same Rust target. The
+# profile is selected only after the actual OS and ABI match the full baseline.
 [[snapshot_baselines]]
+builder_profile = "ubuntu-22.04"
 target_triple = "x86_64-unknown-linux-gnu"
 builder_os = "ubuntu"
 builder_os_version = "22.04"
 abi = "glibc"
 abi_version = "2.35"
+native_provider_identity = "zig-0.16.0-linux-x86_64-sha256-70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00-glibc-2.35-wrapper-x86_64-linux-gnu-glibc-2.35-v2"
+
+[[snapshot_baselines]]
+builder_profile = "arch"
+target_triple = "x86_64-unknown-linux-gnu"
+builder_os = "arch"
+builder_os_version = "unspecified"
+abi = "glibc"
+abi_version = "2.44"
 native_provider_identity = "zig-0.16.0-linux-x86_64-sha256-70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00-glibc-2.35-wrapper-x86_64-linux-gnu-glibc-2.35-v2"
