@@ -210,7 +210,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          installer="$VAPOR_INSTALL_ROOT/bin/x86_64-unknown-linux-gnu/vapor-installer"
+          installer="$VAPOR_INSTALL_ROOT/bin/x86_64-unknown-linux-gnu/vapor-installer" '/^\[toolchain\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$VAPOR_CI_CLIENT_SOURCE/Vapor/Workspace.vapor.toml" | head -n 1)"
           git_provider="$(command -v git)"
           test -x "$git_provider"
           echo "VAPOR_GIT=$git_provider" >> "$GITHUB_ENV"
@@ -268,16 +268,16 @@ jobs:
           sync_source Vapor-Client https://github.com/GHF-Studios/Vapor-Client.git "$VAPOR_CLIENT_REVISION"
           echo "VAPOR_CI_CLIENT_SOURCE=$sources/Vapor-Client" >> "$GITHUB_ENV"
 
-      - name: Install Vapor-managed toolchain for snapshot measurement
+      - name: Install the workspace-pinned Vapor-managed Rust toolchain
         if: ${{ inputs.validation == 'snapshot-measurement' }}
         shell: bash
         run: |
           set -euo pipefail
-          installer="$VAPOR_INSTALL_ROOT/bin/x86_64-unknown-linux-gnu/vapor-installer"
-          xvfb-run -a "$VAPOR_RELEASE_CLI" source add "$VAPOR_CI_CLIENT_SOURCE/Vapor" && xvfb-run -a "$VAPOR_RELEASE_CLI" source open "$VAPOR_CI_CLIENT_SOURCE/Vapor" && "$VAPOR_RELEASE_CLI" sdk --yes toolchain install
+          toolchain="$(sed -n '/^\[toolchain\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$VAPOR_CI_CLIENT_SOURCE/Vapor/Workspace.vapor.toml" | head -n 1)"
+          xvfb-run -a "$VAPOR_RELEASE_CLI" source add "$VAPOR_CI_CLIENT_SOURCE/Vapor" && xvfb-run -a "$VAPOR_RELEASE_CLI" source open "$VAPOR_CI_CLIENT_SOURCE/Vapor" && export RUSTUP_HOME="$VAPOR_ROOT/tools/rustup/home" && export CARGO_HOME="$VAPOR_ROOT/tools/cargo/home" && "$VAPOR_ROOT/tools/rustup/bin/rustup" toolchain install "$toolchain" --profile minimal --component rustfmt --component clippy --component rust-src --no-self-update
           status="$(xvfb-run -a "$VAPOR_RELEASE_CLI" sdk --verbose toolchain status)"
           printf '%s\n' "$status"
-          toolchain="$(sed -n 's/^toolchain: //p' <<< "$status" | head -n 1)"
+          [[ "$toolchain" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ -n "$toolchain" ]]
           rustup="$VAPOR_ROOT/tools/rustup/bin/rustup"
           "$rustup" run "$toolchain" rustc --version
