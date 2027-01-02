@@ -13,11 +13,12 @@ on:
         default: both
         required: true
       validation:
-        description: Build and stage the selected target(s), or run the faster workspace checks
+        description: Build/stage, run workspace checks, or measure the Linux Cargo snapshot
         type: choice
         options:
           - candidate
           - workspace-check
+          - snapshot-measurement
         default: candidate
       source_revision:
         description: Optional exact 40-character Vapor-Client commit SHA to build instead of the selected ref
@@ -30,7 +31,7 @@ on:
         type: string
         required: true
       validation:
-        description: Build and stage the selected target(s), or run the faster workspace checks
+        description: Build/stage, run workspace checks, or measure the Linux Cargo snapshot
         type: string
         required: true
       source_revision:
@@ -55,7 +56,7 @@ jobs:
     outputs:
       version: ${{ steps.bootstrap.outputs.version }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 180
+    timeout-minutes: ${{ inputs.validation == 'snapshot-measurement' && 480 || 180 }}
     steps:
       - name: Select Vapor root and show disk space
         id: paths
@@ -64,7 +65,7 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           set -euo pipefail
-          if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' ]]; then
+          if [[ "$REF" != 'refs/heads/main' && "$REF" != 'refs/heads/dev' && '${{ inputs.validation }}' != 'snapshot-measurement' ]]; then
             echo "Unsupported source branch '$REF'; choose main or dev." >&2
             exit 1
           fi
@@ -85,11 +86,11 @@ jobs:
         run: |
           set -euo pipefail
           case "$VALIDATION" in
-            candidate|workspace-check) ;;
+            candidate|workspace-check|snapshot-measurement) ;;
             *) echo "Unsupported validation operation: $VALIDATION" >&2; exit 2 ;;
           esac
           case "$TARGET_OS" in
-            linux|windows|both) task="release-build-$TARGET_OS" ;;
+            linux|windows|both) if [[ "$VALIDATION" == snapshot-measurement && "$TARGET_OS" != linux ]]; then echo "Snapshot measurement is supported only for the native Linux baseline." >&2; exit 2; elif [[ "$VALIDATION" == snapshot-measurement ]]; then task="snapshot-measurement"; else task="release-build-$TARGET_OS"; fi ;;
             *) echo "Unsupported target_os: $TARGET_OS" >&2; exit 2 ;;
           esac
           echo "task=$task" >> "$GITHUB_OUTPUT"
@@ -267,6 +268,49 @@ jobs:
           sync_source Vapor-Client https://github.com/GHF-Studios/Vapor-Client.git "$VAPOR_CLIENT_REVISION"
           echo "VAPOR_CI_CLIENT_SOURCE=$sources/Vapor-Client" >> "$GITHUB_ENV"
 
+      - name: Register and open the exact source through Vapor
+        if: ${{ inputs.validation == 'snapshot-measurement' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$VAPOR_RELEASE_CLI" source add "$VAPOR_CI_CLIENT_SOURCE"
+          "$VAPOR_RELEASE_CLI" source open "$VAPOR_CI_CLIENT_SOURCE"
+          "$VAPOR_RELEASE_CLI" source status
+
+      - name: Measure the complete Linux Cargo snapshot recipe through Vapor
+        if: ${{ inputs.validation == 'snapshot-measurement' }}
+        id: snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$VAPOR_CI_CLIENT_SOURCE"
+          started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          started_seconds="$(date +%s)"
+          echo "Snapshot capture started: $started_at"
+          df -B1 --output=source,size,used,avail,pcent "$RUNNER_TEMP"
+          xvfb-run -a "$VAPOR_RELEASE_CLI" snapshot prepare-local \
+            --max-index-bytes 67108864 \
+            --max-entries 1000000 \
+            --max-file-bytes 68719476736 \
+            --max-path-bytes 4096 \
+            --max-compressed-bytes 17179869184
+          finished_seconds="$(date +%s)"
+          echo "capture_seconds=$((finished_seconds - started_seconds))" >> "$GITHUB_OUTPUT"
+          echo "Snapshot capture finished: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          find "$VAPOR_ROOT" -type f \( -name '*.tar.zst' -o -name '*.source-manifest.json' \) -printf '%p\t%s bytes\n'
+          du -sh "$VAPOR_ROOT"
+          echo "Snapshot capture seconds: $((finished_seconds - started_seconds))"
+
+      - name: Upload unsigned local snapshot measurement
+        if: ${{ inputs.validation == 'snapshot-measurement' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: vapor-linux-snapshot-measurement-${{ inputs.source_revision || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.paths.outputs.vapor_root }}/cache/build-snapshots/candidates/local/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
       - name: Check release workspaces through Vapor
         if: ${{ inputs.validation == 'workspace-check' }}
         shell: bash
@@ -277,7 +321,7 @@ jobs:
             --workspace "$VAPOR_CI_CLIENT_SOURCE"
 
       - name: Build and stage release targets through Vapor
-        if: ${{ inputs.validation != 'workspace-check' }}
+        if: ${{ inputs.validation == 'candidate' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -290,7 +334,7 @@ jobs:
           du -sh "$VAPOR_CI_ROOT" "$stage"
 
       - name: Upload staged output for inspection
-        if: ${{ inputs.validation != 'workspace-check' }}
+        if: ${{ inputs.validation == 'candidate' }}
         uses: actions/upload-artifact@v7
         with:
           name: vapor-stage-${{ inputs.target_os }}-${{ inputs.source_revision || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -310,7 +354,7 @@ jobs:
 
   linux-native-smoke:
     name: Native Linux setup smoke
-    if: ${{ inputs.validation != 'workspace-check' && (inputs.target_os == 'linux' || inputs.target_os == 'both') }}
+    if: ${{ inputs.validation == 'candidate' && (inputs.target_os == 'linux' || inputs.target_os == 'both') }}
     needs: build-stage
     runs-on: ubuntu-22.04
     steps:
@@ -341,7 +385,7 @@ jobs:
 
   windows-native-smoke:
     name: Native Windows setup smoke
-    if: ${{ inputs.validation != 'workspace-check' && (inputs.target_os == 'windows' || inputs.target_os == 'both') }}
+    if: ${{ inputs.validation == 'candidate' && (inputs.target_os == 'windows' || inputs.target_os == 'both') }}
     needs: build-stage
     runs-on: windows-2022
     steps:
