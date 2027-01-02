@@ -268,6 +268,22 @@ jobs:
           sync_source Vapor-Client https://github.com/GHF-Studios/Vapor-Client.git "$VAPOR_CLIENT_REVISION"
           echo "VAPOR_CI_CLIENT_SOURCE=$sources/Vapor-Client" >> "$GITHUB_ENV"
 
+      - name: Install Vapor-managed toolchain for snapshot measurement
+        if: ${{ inputs.validation == 'snapshot-measurement' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          installer="$VAPOR_INSTALL_ROOT/bin/x86_64-unknown-linux-gnu/vapor-installer"
+          "$installer" setup toolchain install
+          status="$(xvfb-run -a "$VAPOR_RELEASE_CLI" sdk toolchain status --verbose)"
+          printf '%s\n' "$status"
+          toolchain="$(sed -n 's/^toolchain: //p' <<< "$status" | head -n 1)"
+          [[ -n "$toolchain" ]]
+          rustup="$VAPOR_ROOT/tools/rustup/bin/rustup"
+          "$rustup" run "$toolchain" rustc --version
+          "$rustup" run "$toolchain" cargo --version
+          "$rustup" run "$toolchain" rustfmt --version
+
       - name: Register and open the exact source through Vapor
         if: ${{ inputs.validation == 'snapshot-measurement' }}
         shell: bash
