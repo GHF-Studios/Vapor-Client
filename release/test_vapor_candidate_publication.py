@@ -139,6 +139,15 @@ class SignedBundleTests(unittest.TestCase):
 
 
 class WorkflowBoundaryTests(unittest.TestCase):
+    def test_build_cache_candidate_timestamp_uses_whole_second_utc(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
+
+        self.assertIn(
+            'datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")',
+            workflow,
+        )
+
     def test_local_build_rejects_unsupported_branch_instead_of_skipping(self):
         root = Path(__file__).resolve().parents[1]
         workflow = (root / ".github/workflows/vapor-local-build.yml").read_text()
