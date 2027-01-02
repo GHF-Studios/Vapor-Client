@@ -273,8 +273,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xvfb-run -a "$VAPOR_RELEASE_CLI" source add "$VAPOR_CI_CLIENT_SOURCE"
-          xvfb-run -a "$VAPOR_RELEASE_CLI" source open "$VAPOR_CI_CLIENT_SOURCE"
+          xvfb-run -a "$VAPOR_RELEASE_CLI" source add "$VAPOR_CI_CLIENT_SOURCE/Vapor"
+          xvfb-run -a "$VAPOR_RELEASE_CLI" source open "$VAPOR_CI_CLIENT_SOURCE/Vapor"
           xvfb-run -a "$VAPOR_RELEASE_CLI" source status
 
       - name: Measure the complete Linux Cargo snapshot recipe through Vapor
