@@ -60,6 +60,17 @@
   contract/portability evidence in Platform docs. Expand these claims only at a
   later checkpoint after reconciling with other active workstreams.
 
+## Owner direction — 2027-01-02
+
+Leslie explicitly directed implementation of persistent cache production and
+consumption, overriding earlier scope notes that treated publication and
+ordinary restore as deferred. Preserve the existing signed snapshot and
+identity checks, and make the requested path real: durable Storage Box-backed
+archives, protected one-shot production, Vapor-managed restore on local
+Developer operations and ephemeral Actions jobs, and a cold-build fallback.
+The successful Ubuntu 22.04 measurement is capacity evidence, not publication
+or restore proof. Windows remains a separately measured target.
+
 ## Current evidence
 
 **Portability-harness and scope review — 2026-11-30:** independent API,
@@ -1445,3 +1456,14 @@ managed-tool ownership (#8 for Tracy), not a Player release or snapshot change.
 Legacy Developer teardown and release-CI's incidental SteamCMD acquisition
 remain separate open findings. Client #3, Vapor #4, Platform-Server #3, and
 Client #13 retain their distinct owners and acceptance gates.
+
+## Persistent cache continuation — 2027-01-02
+
+- State: foreground implementation; Linux identity is configured, signed publication and a production consumer run remain.
+- User direction: implement durable snapshot reuse despite prior docs/issues; ordinary build workflows may cold-build when cache is unavailable. Initial capacity baseline is GitHub Ubuntu 22.04; Windows is deferred until a native producer and lifecycle smoke gate exist.
+- Completed this continuation: Actions environment `vapor-build-cache` is restricted to custom branch `main`; a dedicated Ed25519 signer and private PKCS#8 key are stored only in that environment. Public key (raw Ed25519, base64) is `n6iUSgpTVCsh5JffA+ith2z7WyAoZ3NYsMPsfDeAe10=`; key ID is `vapor-build-cache-2027-01-02`. A separate SSH key is restricted to local forwarding for `127.0.0.1:7117`; GitHub Actions holds its private half. The primary host’s `vapor-build-cache.service` is active and the authenticated tunnel health check succeeded.
+- Host evidence: public status reports Linux `configured=true`, `current=false`; Windows remains unconfigured. `/srv/vapor-storage` is mounted from the Storage Box, with no service credentials or secret values read.
+- Existing measured baseline is Actions run `53271628724` (job `164973372297`): Ubuntu 22.04, 7 snapshot roots, 54,130 entries, 20,337,732,608 expanded bytes, 8,417,840,127 compressed bytes, 2,173 seconds. The unsigned diagnostic artifact remains available; it is not a published cache.
+- Vapor restore implementation is merged to Vapor main as PR #22 (`edc16961be8ea9bb02650fd92064920358d43e29`). It pins the Linux Build Cache trust key and measured limits, invokes restore before ordinary workspace builds, reports cache hits and cold fallbacks, and keeps non-Linux targets on their managed build path.
+- The Vapor-Client measurement PR #79 is being extended with the protected `snapshot-publish` mode. It preserves the proven Linux source pin and managed Rust 1.101.0 install, validates exact candidate identity, signs with the dedicated key, and publishes through a one-use ticket over the restricted tunnel.
+- Remaining proof: finish and merge PR #79; publish the exact Linux snapshot through the protected workflow; confirm cache status becomes current; then run a fresh Vapor-managed build and verify a cache hit and cold fallback. Windows remains deferred. The real user checkout and unrelated dirty worktrees are preserved.
