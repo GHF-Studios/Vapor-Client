@@ -514,7 +514,11 @@ jobs:
           import sys
           from pathlib import Path
           log = Path(sys.argv[1]).read_text()
-          matches = re.findall(r"^\[SUCCESS\] \[workspace\.run-task\] Staged .* at (.+)\.$", log, re.MULTILINE)
+          matches = re.findall(
+              r"^\[SUCCESS\] \[workspace\.run-task\] Staged .* at (.+?)\.(?:\s+origin=.*)?$",
+              log,
+              re.MULTILINE,
+          )
           if len(matches) != 1:
               raise SystemExit("Vapor did not report exactly one standalone stage root")
           with Path(sys.argv[2]).open("a") as env:
